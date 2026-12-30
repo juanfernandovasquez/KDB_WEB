@@ -35,7 +35,7 @@ window.renderFooterCta = function (cta) {
 async function loadFooter() {
   const target = document.getElementById('site-footer');
   if (!target) return;
-  const resp = await fetch('./partials/footer.html');
+  const resp = await fetch('./partials/footer.html', { cache: 'no-cache' });
   const html = await resp.text();
   target.outerHTML = html;
   if (document.body.hasAttribute('data-footer-cta')) {

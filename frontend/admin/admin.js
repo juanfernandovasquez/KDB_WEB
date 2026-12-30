@@ -1,5 +1,5 @@
-import { confirmDialog, initUi, promptDialog, repTools, toast } from "./ui.js?v=20261230";
-import { createCatalogEditor, createHomeEditor } from "./page-editors.js?v=20261230";
+import { confirmDialog, initUi, promptDialog, repTools, toast } from "./ui.js?v=20261231";
+import { createCatalogEditor, createHomeEditor } from "./page-editors.js?v=20261231";
 
 (() => {
 

@@ -4,7 +4,7 @@ let heroTimer;
 async function loadHero() {
   const target = document.getElementById('site-hero');
   if (!target) return;
-  const resp = await fetch('./partials/hero.html');
+  const resp = await fetch('./partials/hero.html', { cache: 'no-cache' });
   const html = await resp.text();
   target.outerHTML = html;
   const page = document.body?.dataset?.page || 'home';

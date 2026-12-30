@@ -2,7 +2,7 @@ async function loadHeader() {
   const target = document.getElementById('site-header');
   if (!target) return;
   const pages = await fetchPageVisibility();
-  const resp = await fetch('./partials/header.html');
+  const resp = await fetch('./partials/header.html', { cache: 'no-cache' });
   const html = await resp.text();
   target.outerHTML = html;
   initHeaderEvents();

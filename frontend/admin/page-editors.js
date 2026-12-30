@@ -1,5 +1,5 @@
 // Editores de la portada y de la página de cursos.
-import { repItem } from "./ui.js?v=20261230";
+import { repItem } from "./ui.js?v=20261231";
 
 const q = (id) => document.getElementById(id);
 const SITE_ROOT = new URL("../", document.baseURI).href;
@@ -65,7 +65,7 @@ export function createHomeEditor({ apiFetch, setImgPicker, pages }) {
   // Los textos por defecto son los que trae el propio HTML del sitio
   async function loadDefaults() {
     const parse = async (path) => {
-      const res = await fetch(SITE_ROOT + path);
+      const res = await fetch(SITE_ROOT + path, { cache: "no-cache" });
       if (!res.ok) throw new Error(`No se pudo leer ${path}`);
       return new DOMParser().parseFromString(await res.text(), "text/html");
     };
@@ -251,7 +251,7 @@ export function createCatalogEditor({ apiFetch }) {
     <div class="form-grid">${field("author", "Nombre")}${field("role", "Cargo o empresa")}</div>`), data);
 
   async function loadDefaults() {
-    const res = await fetch(`${SITE_ROOT}academia.html`);
+    const res = await fetch(`${SITE_ROOT}academia.html`, { cache: "no-cache" });
     const doc = new DOMParser().parseFromString(await res.text(), "text/html");
     return {
       title: doc.querySelector(".catalog-hero h1")?.textContent.trim() || "",
