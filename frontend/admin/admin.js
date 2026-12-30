@@ -1,12 +1,7 @@
-"use strict";
+import { confirmDialog, initUi, promptDialog, repTools, toast } from "./ui.js?v=20261230";
+import { createCatalogEditor, createHomeEditor } from "./page-editors.js?v=20261230";
 
 (() => {
-  if (window.__KDB_ADMIN_BOOTED__) {
-    console.warn("admin.js already initialized");
-    return;
-  }
-  window.__KDB_ADMIN_BOOTED__ = true;
-  console.log("admin.js bootstrap");
 
   const API_BASE = window.API_BASE || "";
   let adminToken = "";
@@ -17,11 +12,18 @@
     window.__katwebAdminToken__ = adminToken;
     document.dispatchEvent(new CustomEvent("katweb:token-ready", { detail: adminToken }));
   };
-  const apiFetch = (path, options = {}) => {
+  const apiFetch = async (path, options = {}) => {
     const token = getAuthToken();
     const headers = new Headers(options.headers || {});
     if (token) headers.set("Authorization", `Bearer ${token}`);
-    return window.fetch(`${API_BASE}${path}`, { ...options, headers });
+    const res = await window.fetch(`${API_BASE}${path}`, { ...options, headers });
+    // La sesión dura 8 horas: al vencer se pide ingresar otra vez sin perder lo escrito
+    if (res.status === 401 && !path.startsWith("/auth/")) {
+      setText("admin-login-status", "Tu sesión venció. Ingresa otra vez para continuar.");
+      showAuthOverlay(true);
+      bindAuthHandlers();
+    }
+    return res;
   };
 
   window.addEventListener("error", (ev) => {
@@ -33,10 +35,7 @@
   const getVal = (id) => (q(id)?.value || "").trim();
   const setVal = (id, val) => {
     const el = q(id);
-    if (el) {
-      el.value = val || "";
-      el.placeholder = val || "";
-    }
+    if (el) el.value = val || "";
   };
   const setText = (id, val) => {
     const el = q(id);
@@ -94,10 +93,6 @@
     selectedImage = null;
   };
   const linkEnsurers = {};
-  const getEditorHTML = (id) => {
-    const el = q(id);
-    return el ? el.innerHTML : "";
-  };
   const PUBLICATION_TEXT_COLORS = {
     "#0b3b91": "text-color-brand-blue",
     "#b07d2f": "text-color-brand-gold",
@@ -123,8 +118,6 @@
   let mediaCache = [];
   let mediaFolders = [];
   let currentMediaPrefix = "";
-  let logoGalleryPrefix = "logos/";
-  let faviconGalleryPrefix = "favicons/";
   let mediaViewMode = "grid";
   let mediaNavHistory = [];
   let mediaNavFuture = [];
@@ -163,11 +156,11 @@
         <input type="hidden" data-field="${fieldName}" value="${safe(url)}">
         <div class="img-picker-preview">
           <img class="img-picker-thumb" src="${safe(url)}" alt="Vista previa" style="display:${hasImg ? "block" : "none"}">
-          <span class="img-picker-empty" style="display:${hasImg ? "none" : ""}">Sin imagen seleccionada</span>
+          <span class="img-picker-empty" style="display:${hasImg ? "none" : ""}">Sin imagen</span>
         </div>
         <div class="img-picker-actions">
           <button type="button" class="secondary small-btn media-picker-btn">Elegir imagen</button>
-          <button type="button" class="secondary small-btn danger img-picker-clear" style="display:${hasImg ? "" : "none"}">&#10005; Quitar</button>
+          <button type="button" class="ghost small-btn img-picker-clear" style="display:${hasImg ? "" : "none"}">Quitar</button>
         </div>
       </div>
     `;
@@ -185,7 +178,8 @@
     const empty = field.querySelector(".img-picker-empty");
     const clearBtn = field.querySelector(".img-picker-clear");
     const hasImg = !!cleanUrl;
-    if (thumb) { thumb.src = cleanUrl; thumb.style.display = hasImg ? "block" : "none"; }
+    // Las imágenes propias del sitio se guardan como "./assets/..." y el panel vive en /admin/
+    if (thumb) { thumb.src = cleanUrl.replace(/^\.\//, "../"); thumb.style.display = hasImg ? "block" : "none"; }
     if (empty) empty.style.display = hasImg ? "none" : "";
     if (clearBtn) clearBtn.style.display = hasImg ? "" : "none";
   };
@@ -193,7 +187,7 @@
     const cleanUrl = (url || "").trim();
     if (!cleanUrl) return;
     if (!isHttpUrl(cleanUrl)) {
-      alert("Solo se aceptan URLs http/https para las imagenes.");
+      toast("La dirección de la imagen debe empezar con http:// o https://", "error");
       return;
     }
     editor.focus();
@@ -227,7 +221,7 @@
     if (!cleanUrl) return;
     if (mediaTargetInput) {
       if (!isHttpUrl(cleanUrl)) {
-        alert("Solo se aceptan URLs http/https para las imagenes.");
+        toast("La dirección de la imagen debe empezar con http:// o https://", "error");
         return;
       }
       mediaTargetInput.value = cleanUrl;
@@ -241,12 +235,6 @@
         if (thumb) { thumb.src = cleanUrl; thumb.style.display = "block"; }
         if (empty) empty.style.display = "none";
         if (clearBtn) clearBtn.style.display = "";
-      }
-      if (mediaTargetInput.id === "c-logo-url") {
-        setLogoPreview(cleanUrl);
-      }
-      if (mediaTargetInput.id === "c-favicon-url") {
-        setFaviconPreview(cleanUrl);
       }
       return;
     }
@@ -882,7 +870,7 @@
   const applyFontSize = (editor, sizePx) => {
     const size = Number.parseInt(sizePx, 10);
     if (!editor || !Number.isFinite(size) || size < 8 || size > 96) {
-      alert("Tamano invalido. Usa un valor entre 8 y 96.");
+      toast("Usa un tamaño entre 8 y 96.", "error");
       return;
     }
     applyInlineStyle(editor, "fontSize", `${size}px`);
@@ -924,10 +912,10 @@
   };
 
   const insertTableAtSelection = (editor) => {
-    const rows = Number.parseInt(prompt("Numero de filas:", "3"), 10);
-    const cols = Number.parseInt(prompt("Numero de columnas:", "3"), 10);
+    const rows = Number.parseInt(prompt("Número de filas:", "3"), 10);
+    const cols = Number.parseInt(prompt("Número de columnas:", "3"), 10);
     if (!Number.isFinite(rows) || !Number.isFinite(cols) || rows < 1 || cols < 1 || rows > 12 || cols > 8) {
-      alert("Usa un rango valido: filas 1-12, columnas 1-8.");
+      toast("Usa entre 1 y 12 filas, y entre 1 y 8 columnas.", "error");
       return;
     }
     const header = `<tr>${Array.from({ length: cols }, (_, i) => `<th>Columna ${i + 1}</th>`).join("")}</tr>`;
@@ -1014,28 +1002,13 @@
   const requireImage = (editor) => {
     const img = getSelectedOrAnchoredImage(editor);
     if (!img) {
-      alert("Selecciona una imagen para esta acción.");
+      toast("Primero selecciona una imagen del contenido.", "error");
       return null;
     }
     return img;
   };
   let currentPage = null;
-  let currentSection = "company";
-  const adminSections = new Set([
-    "company",
-    "home",
-    "nosotros",
-    "servicios",
-    "productos",
-    "publicaciones",
-    "academia",
-    "pagos",
-    "kdbweb",
-    "subs",
-    "contacto",
-    "legales",
-    "usuarios",
-  ]);
+  let currentSection = null;
   const getSectionFromPath = () => {
     const params = new URLSearchParams(window.location.search);
     const fromQuery = params.get("section");
@@ -1043,18 +1016,19 @@
       currentLegalPage = fromQuery;
       return "legales";
     }
-    if (fromQuery && adminSections.has(fromQuery)) return fromQuery;
+    if (fromQuery === "academia") return "cursos";
+    if (fromQuery && SECTIONS[fromQuery]) return fromQuery;
     const hash = (window.location.hash || "").replace(/^#/, "");
     if (hash && LEGAL_PAGE_SET.has(hash)) {
       currentLegalPage = hash;
       return "legales";
     }
-    if (hash && adminSections.has(hash)) return hash;
-    return "company";
+    if (hash && SECTIONS[hash]) return hash;
+    return "home";
   };
   const buildAdminUrl = (section) => {
     const base = window.location.pathname;
-    return section === "company" ? base : `${base}?section=${encodeURIComponent(section)}`;
+    return section === "home" ? base : `${base}?section=${encodeURIComponent(section)}`;
   };
   const pushAdminState = (section, replace = false) => {
     const url = buildAdminUrl(section);
@@ -1093,13 +1067,14 @@ let currentAdminUserId = null;
   let adminInitialized = false;
 
   const HERO_PAGES = [
-    { value: '', label: '— Sin enlace —' },
-    { value: 'index.html', label: 'Inicio' },
+    { value: '', label: 'Sin enlace' },
+    { value: 'index.html', label: 'Portada' },
+    { value: 'academia.html', label: 'Página de cursos' },
+    { value: 'kdbweb.html', label: 'KATWeb' },
+    { value: 'contacto.html', label: 'Contacto' },
     { value: 'nosotros.html', label: 'Nosotros' },
     { value: 'servicios.html', label: 'Servicios' },
     { value: 'publicaciones.html', label: 'Publicaciones' },
-    { value: 'kdbweb.html', label: 'KDBWEB' },
-    { value: 'contacto.html', label: 'Contacto' },
   ];
 
   function heroHrefField(fieldName, currentValue) {
@@ -1112,100 +1087,83 @@ let currentAdminUserId = null;
     return `
       <select class="hero-href-select" data-href-field="${fieldName}">
         ${options}
-        <option value="__custom__"${isCustom ? ' selected' : ''}>Otro (URL personalizada)</option>
+        <option value="__custom__"${isCustom ? ' selected' : ''}>Otra dirección…</option>
       </select>
       <input type="text" data-field="${fieldName}" value="${safe(cv)}"
              class="hero-href-custom" style="${isCustom ? '' : 'display:none;'}"
              placeholder="https://...">`;
   }
 
-  const heroCard = (slide = {}, idx = 0) => {
+  const heroCard = (slide = {}) => {
     const val = (field) => safe(slide[field]);
     return `
-      <div class="card hero-card" draggable="true">
-        <div class="row between">
-          <span class="small"></span>
-          <button type="button" class="danger small-btn" data-action="remove-hero">Eliminar</button>
+      <div class="rep-item hero-card" data-rep-item>
+        <div class="rep-body">
+          <div class="form-grid">
+            <div class="field full"><label>Título</label><input type="text" data-field="title" value="${val("title")}"></div>
+            <div class="field full"><label>Texto</label><textarea rows="3" data-field="description">${val("description")}</textarea></div>
+            <div class="field"><label>Botón principal: texto</label><input type="text" data-field="primary_label" value="${val("primary_label")}"></div>
+            <div class="field"><label>Botón principal: lleva a</label>${heroHrefField('primary_href', slide.primary_href)}</div>
+            <div class="field"><label>Botón secundario: texto</label><input type="text" data-field="secondary_label" value="${val("secondary_label")}"></div>
+            <div class="field"><label>Botón secundario: lleva a</label>${heroHrefField('secondary_href', slide.secondary_href)}</div>
+            <div class="field"><label>Imagen</label>${imgPickerField("image_url", slide.image_url)}</div>
+          </div>
         </div>
-        <label>Titulo</label><input type="text" data-field="title" value="${val("title")}" placeholder="${val("title")}">
-        <label>Texto</label><textarea data-field="description" placeholder="${val("description")}">${val("description")}</textarea>
-        <div class="grid-2">
-          <div><label>Boton primario</label><input type="text" data-field="primary_label" value="${val("primary_label")}" placeholder="${val("primary_label")}"></div>
-          <div><label>Enlace primario</label>${heroHrefField('primary_href', slide.primary_href)}</div>
-          <div><label>Boton secundario</label><input type="text" data-field="secondary_label" value="${val("secondary_label")}" placeholder="${val("secondary_label")}"></div>
-          <div><label>Enlace secundario</label>${heroHrefField('secondary_href', slide.secondary_href)}</div>
-        </div>
-        <label>Imagen</label>
-        ${imgPickerField("image_url", slide.image_url)}
+        ${repTools()}
       </div>
     `;
   };
 
+  const richDescription = (kind, uid, fieldName, html) => `
+    <div class="rich-editor">
+      <div class="editor-toolbar" id="${kind}-description-toolbar-${uid}">
+        <button type="button" data-cmd="bold" title="Negrita"><strong>B</strong></button>
+        <button type="button" data-cmd="italic" title="Cursiva"><em>I</em></button>
+        <button type="button" data-cmd="underline" title="Subrayado"><u>U</u></button>
+        <button type="button" data-cmd="insertUnorderedList" title="Lista con viñetas">• Lista</button>
+        <button type="button" data-cmd="insertOrderedList" title="Lista numerada">1. Lista</button>
+        <button type="button" data-cmd="createLink" title="Insertar enlace">Enlace</button>
+        <button type="button" data-cmd="unlink">Quitar enlace</button>
+        <button type="button" data-cmd="removeFormat" title="Limpiar formato">Limpiar</button>
+      </div>
+      <div id="${kind}-description-editor-${uid}" class="editor-surface" contenteditable="true" data-editor-field="${fieldName}">${html || ""}</div>
+    </div>`;
+
   const serviceCard = (svc = {}, idx = 0) => {
-    const val = (field) => safe(svc[field]);
-    const bullets = Array.isArray(svc.bullets) ? svc.bullets.join("\n") : "";
     const uid = safe(svc._uid || svc.id || `service-${idx}-${Date.now()}`);
     return `
-      <div class="card service-card-admin" draggable="true" data-uid="${uid}">
-        <div class="row between">
-          <span class="small"></span>
-          <button type="button" class="danger small-btn" data-action="remove-service">Eliminar</button>
-        </div>
-        <label>Titulo</label><input type="text" data-field="title" value="${val("title")}" placeholder="${val("title")}">
-        <label>Descripcion</label>
-        <div class="rich-editor service-description-editor">
-          <div class="editor-toolbar" id="service-description-toolbar-${uid}">
-            <button type="button" data-cmd="bold"><strong>B</strong></button>
-            <button type="button" data-cmd="italic"><em>I</em></button>
-            <button type="button" data-cmd="underline"><u>U</u></button>
-            <button type="button" data-cmd="insertUnorderedList">Lista</button>
-            <button type="button" data-cmd="insertOrderedList">1. Lista</button>
-            <button type="button" data-cmd="createLink">Enlace</button>
-            <button type="button" data-cmd="unlink">Quitar enlace</button>
-            <button type="button" data-cmd="removeFormat">Limpiar</button>
+      <div class="rep-item service-card-admin" data-rep-item data-uid="${uid}">
+        <div class="rep-body">
+          <div class="form-grid">
+            <div class="field full"><label>Título</label><input type="text" data-field="title" value="${safe(svc.title)}"></div>
+            <div class="field full"><label>Descripción</label>${richDescription("service", uid, "description", svc.description)}</div>
+            <div class="field"><label>Imagen</label>${imgPickerField("image_url", svc.image_url)}</div>
+            <div class="field"><label>Ícono</label>${imgPickerField("icon_url", svc.icon_url)}</div>
           </div>
-          <div id="service-description-editor-${uid}" class="editor-surface" contenteditable="true" data-editor-field="description">${svc.description || ""}</div>
         </div>
-        <label>Imagen del servicio</label>
-        ${imgPickerField("image_url", svc.image_url)}
-        <label>Icono del servicio</label>
-        ${imgPickerField("icon_url", svc.icon_url)}
+        ${repTools()}
       </div>
     `;
   };
 
   const teamCard = (member = {}, idx = 0) => {
-      const val = (field) => safe(member[field]);
-      const uid = safe(member._uid || member.id || `member-${idx}-${Date.now()}`);
-      return `
-        <div class="card team-card-admin" draggable="true" data-uid="${uid}">
-        <div class="row between">
-          <div class="small">Miembro</div>
-          <button type="button" class="danger small-btn" data-action="remove-team">Eliminar</button>
-        </div>
-        <label>Nombre</label><input type="text" data-field="name" value="${val("name")}" placeholder="${val("name")}">
-        <label>Cargo</label><input type="text" data-field="role" value="${val("role")}" placeholder="${val("role")}">
-        <label>Imagen</label>
-          ${imgPickerField("image_url", member.image_url)}
-          <label>LinkedIn</label><input type="text" data-field="linkedin" value="${val("linkedin")}" placeholder="${val("linkedin")}">
-          <label>Descripcion completa</label>
-          <div class="rich-editor team-description-editor">
-            <div class="editor-toolbar" id="team-description-toolbar-${uid}">
-              <button type="button" data-cmd="bold"><strong>B</strong></button>
-              <button type="button" data-cmd="italic"><em>I</em></button>
-              <button type="button" data-cmd="underline"><u>U</u></button>
-              <button type="button" data-cmd="insertUnorderedList">Lista</button>
-              <button type="button" data-cmd="insertOrderedList">1. Lista</button>
-              <button type="button" data-cmd="createLink">Enlace</button>
-              <button type="button" data-cmd="unlink">Quitar enlace</button>
-              <button type="button" data-cmd="removeFormat">Limpiar</button>
-            </div>
-            <div id="team-description-editor-${uid}" class="editor-surface" contenteditable="true" data-editor-field="more_url">${member.more_url || ""}</div>
+    const uid = safe(member._uid || member.id || `member-${idx}-${Date.now()}`);
+    return `
+      <div class="rep-item team-card-admin" data-rep-item data-uid="${uid}">
+        <div class="rep-body">
+          <div class="form-grid">
+            <div class="field"><label>Nombre</label><input type="text" data-field="name" value="${safe(member.name)}"></div>
+            <div class="field"><label>Cargo</label><input type="text" data-field="role" value="${safe(member.role)}"></div>
+            <div class="field"><label>Foto</label>${imgPickerField("image_url", member.image_url)}</div>
+            <div class="field"><label>LinkedIn</label><input type="url" data-field="linkedin" value="${safe(member.linkedin)}"></div>
+            <div class="field full"><label>Descripción</label>${richDescription("team", uid, "more_url", member.more_url)}</div>
           </div>
         </div>
-      `;
-    };
-  
+        ${repTools()}
+      </div>
+    `;
+  };
+
     function serializeCards(selector) {
       return Array.from(document.querySelectorAll(selector)).map((card) => {
         const inputs = card.querySelectorAll("input, textarea");
@@ -1246,267 +1204,136 @@ let currentAdminUserId = null;
     });
   }
 
+  // Lo que el formulario no muestra (logo antiguo, Facebook) se reenvía tal como estaba
+  let companyData = {};
+
   async function loadCompany() {
     const res = await apiFetch("/config/company");
-    const data = await res.json();
-    setVal("c-name", data.name);
-    setVal("c-tagline", data.tagline);
-    setVal("c-phone", data.phone);
-    setVal("c-email", data.email);
-    setVal("c-address", data.address);
-    setVal("c-linkedin", data.linkedin);
-    setVal("c-facebook", data.facebook);
-    setVal("c-instagram", data.instagram);
-    setVal("c-logo-url", data.logo_url);
-    setLogoPreview(data.logo_url);
-    setVal("c-favicon-url", data.favicon_url);
-    setFaviconPreview(data.favicon_url);
-    const brochureDisplay = q("c-brochure-display");
-    if (brochureDisplay) brochureDisplay.textContent = data.brochure_url ? "brochure.pdf" : "Sin archivo";
+    if (!res.ok) throw new Error("No se pudieron cargar los datos de la empresa");
+    companyData = await res.json();
+    const url = (value) => (value === "#" ? "" : value);
+    setVal("c-name", companyData.name);
+    setVal("c-tagline", companyData.tagline);
+    setVal("c-phone", companyData.phone);
+    setVal("c-email", companyData.email);
+    setVal("c-address", companyData.address);
+    setVal("c-instagram", url(companyData.instagram));
+    setVal("c-tiktok", url(companyData.tiktok));
+    setVal("c-linkedin", url(companyData.linkedin));
+    setImgPicker("c-favicon-url", companyData.favicon_url);
+    setText("c-brochure-display", companyData.brochure_url ? "brochure.pdf" : "Sin archivo");
   }
 
-  const setLogoPreview = (url) => {
-    const img = q("c-logo-preview");
-    if (!img) return;
-    if (url) {
-      img.src = url;
-      img.style.opacity = "1";
-    } else {
-      img.removeAttribute("src");
-      img.style.opacity = "0.4";
-    }
-    const label = q("c-logo-url-display");
-    if (label) label.textContent = url ? url : "Sin seleccionar";
-  };
-
-  const setFaviconPreview = (url) => {
-    const img = q("c-favicon-preview");
-    if (!img) return;
-    if (url) {
-      img.src = url;
-      img.style.opacity = "1";
-    } else {
-      img.removeAttribute("src");
-      img.style.opacity = "0.4";
-    }
-    const label = q("c-favicon-display");
-    if (label) label.textContent = url ? url : "Sin seleccionar";
-  };
-  const openLogoPicker = () => {
-    const input = q("c-logo-url");
-    if (!input) return;
-    currentMediaPrefix = normalizePrefix(logoGalleryPrefix || "logos/");
-    const prefixInput = q("media-prefix");
-    if (prefixInput) prefixInput.value = currentMediaPrefix;
-    openMediaModalForInput(input);
-  };
-
-  const openFaviconPicker = () => {
-    const input = q("c-favicon-url");
-    if (!input) return;
-    currentMediaPrefix = normalizePrefix(faviconGalleryPrefix || "favicons/");
-    const prefixInput = q("media-prefix");
-    if (prefixInput) prefixInput.value = currentMediaPrefix;
-    openMediaModalForInput(input);
-  };
-
   async function saveCompany() {
+    const socials = { instagram: "Instagram", tiktok: "TikTok", linkedin: "LinkedIn" };
     const payload = {
+      ...companyData,
       name: getVal("c-name"),
       tagline: getVal("c-tagline"),
       phone: getVal("c-phone"),
       email: getVal("c-email"),
       address: getVal("c-address"),
-      logo_url: getVal("c-logo-url"),
       favicon_url: getVal("c-favicon-url"),
-      linkedin: getVal("c-linkedin"),
-      facebook: getVal("c-facebook"),
-      instagram: getVal("c-instagram"),
     };
-    const status = q("status-company");
-    status.textContent = "Guardando...";
+    Object.entries(socials).forEach(([key, label]) => {
+      payload[key] = getVal(`c-${key}`);
+      if (payload[key] && !isHttpUrl(payload[key])) {
+        q(`c-${key}`).focus();
+        throw new Error(`El enlace de ${label} debe empezar con https://`);
+      }
+    });
     const res = await apiFetch("/config/company", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });
-    status.textContent = res.ok ? "Datos guardados" : "Error al guardar";
+    if (!res.ok) throw new Error("No se pudieron guardar los datos");
+    companyData = payload;
   }
 
   const PAGE_LABELS = {
-    home: "Inicio",
+    home: "Portada",
+    academia: "Página de cursos",
     nosotros: "Nosotros",
     servicios: "Servicios",
     publicaciones: "Publicaciones",
-    kdbweb: "KDBWEB",
+    kdbweb: "KATWeb",
     contacto: "Contacto",
-    productos: "Productos",
-    cookies: "Politica de cookies",
-    terminos: "Terminos y condiciones",
-    privacidad: "Politica de privacidad",
+    cookies: "Política de cookies",
+    terminos: "Términos y condiciones",
+    privacidad: "Política de privacidad",
   };
   const LEGAL_PAGE_KEYS = ["cookies", "terminos", "privacidad"];
   const LEGAL_PAGE_SET = new Set(LEGAL_PAGE_KEYS);
 
   function renderPageVisibility(pages) {
-    const grid = q("page-visibility-grid");
-    if (!grid) return;
-    grid.innerHTML = "";
-    const keys = Object.keys(pages || {});
-    keys.forEach((key) => {
-      const label = PAGE_LABELS[key] || key;
-      const checked = pages[key] !== false;
-      grid.insertAdjacentHTML(
-        "beforeend",
-        `
-          <div class="page-toggle-item">
-            <label for="page-toggle-${safe(key)}">${safe(label)}</label>
-            <input type="checkbox" id="page-toggle-${safe(key)}" data-page="${safe(key)}" ${checked ? "checked" : ""}>
-          </div>
-        `,
-      );
+    q("page-visibility-grid").innerHTML = Object.keys(PAGE_LABELS).filter((key) => key in pages).map((key) => `
+      <label class="page-toggle-item pay-toggle">
+        <span>${safe(PAGE_LABELS[key] || key)}</span>
+        <input type="checkbox" data-page-toggle="${safe(key)}" ${pages[key] !== false ? "checked" : ""}>
+        <span class="pay-toggle-track"><span class="pay-toggle-thumb"></span></span>
+      </label>`).join("");
+  }
+
+  // Marca en el menú las páginas que los visitantes no pueden ver
+  function markHiddenPages() {
+    const pageOf = { catalogo: "academia" };
+    document.querySelectorAll(".sidebar [data-page]").forEach((btn) => {
+      const key = pageOf[btn.dataset.page] || btn.dataset.page;
+      btn.classList.toggle("is-hidden-page", pageVisibility[key] === false);
     });
+    q("page-hidden-notice").classList.toggle("hidden", pageVisibility[currentPage] !== false);
   }
 
   async function loadPageVisibility() {
-    const status = q("status-page-visibility");
-    if (status) status.textContent = "Cargando...";
-    try {
-      const res = await apiFetch("/config/pages");
-      if (!res.ok) throw new Error("pages");
-      const data = await res.json();
-      pageVisibility = data.pages || {};
-      renderPageVisibility(pageVisibility);
-      if (status) status.textContent = "";
-    } catch (err) {
-      console.error("Error cargando visibilidad", err);
-      if (status) status.textContent = "Error al cargar visibilidad";
-    }
+    const res = await apiFetch("/config/pages");
+    if (!res.ok) throw new Error("No se pudo cargar la visibilidad de las páginas");
+    pageVisibility = (await res.json()).pages || {};
+    renderPageVisibility(pageVisibility);
+    markHiddenPages();
   }
 
   async function savePageVisibility() {
-    const status = q("status-page-visibility");
-    if (status) status.textContent = "Guardando...";
-    const grid = q("page-visibility-grid");
-    if (!grid) return;
-    const pages = {};
-    grid.querySelectorAll('input[data-page]').forEach((input) => {
-      pages[input.dataset.page] = input.checked;
+    const pages = { ...pageVisibility };
+    document.querySelectorAll("[data-page-toggle]").forEach((input) => {
+      pages[input.dataset.pageToggle] = input.checked;
     });
-    try {
-      const res = await apiFetch("/config/pages", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ pages }),
-      });
-      if (!res.ok) throw new Error("save pages");
-      if (status) status.textContent = "Visibilidad guardada";
-    } catch (err) {
-      console.error("Error guardando visibilidad", err);
-      if (status) status.textContent = "Error al guardar visibilidad";
-    }
+    const res = await apiFetch("/config/pages", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ pages }),
+    });
+    if (!res.ok) throw new Error("No se pudo guardar la visibilidad");
+    pageVisibility = pages;
+    markHiddenPages();
   }
 
-  const getAboutHTML = () => {
-    const editor = q("about-content-editor");
-    return editor ? editor.innerHTML : getVal("about-content");
+  const setEditorHtml = (id, html) => {
+    const editor = q(id);
+    editor.innerHTML = html || "";
+    if (typeof linkEnsurers[id] === "function") linkEnsurers[id](editor);
   };
 
-  const getAboutTitleHTML = () => {
-    const editor = q("about-title-editor");
-    return editor ? editor.innerHTML : getVal("about-title");
-  };
+  const storyHtml = (story) =>
+    story.html || (Array.isArray(story.paragraphs) ? story.paragraphs : []).map((p) => `<p>${safe(p)}</p>`).join("");
 
-  const getStoryTitleHTML = () => {
-    const editor = q("story-title-editor");
-    return editor ? editor.innerHTML : getVal("story-title");
-  };
-
-  const getStoryHTML = () => {
-    const editor = q("story-content-editor");
-    return editor ? editor.innerHTML : getVal("story-paragraphs");
-  };
-
-  function readAboutForm() {
-    const title = getAboutTitleHTML();
-    const content = getAboutHTML();
-    setVal("about-title", title);
-    setVal("about-content", content);
-    const isNosotros = currentPage === "nosotros";
-    return {
-      title: isNosotros ? "" : title,
-      content,
-      image_url: isNosotros ? "" : getVal("about-image"),
-      primary_label: isNosotros ? "" : getVal("about-primary-label"),
-      primary_href: isNosotros ? "" : getVal("about-primary-href"),
-      secondary_label: isNosotros ? "" : getVal("about-secondary-label"),
-      secondary_href: isNosotros ? "" : getVal("about-secondary-href"),
-    };
-  }
+  const editorParagraphs = (editor) =>
+    (editor.textContent || "").split(/\n+/).map((line) => line.trim()).filter(Boolean);
 
   function readStoryForm() {
-    const title = getStoryTitleHTML();
-    const html = getStoryHTML();
     const editor = q("story-content-editor");
-    const textSource = editor ? editor.textContent || "" : getVal("story-paragraphs") || "";
-    const paragraphs = textSource
-      .split(/\n+/)
-      .map((s) => s.trim())
-      .filter(Boolean);
-    setVal("story-title", title);
-    setVal("story-paragraphs", paragraphs.join("\n"));
     return {
-      title,
-      html,
-      paragraphs,
+      title: q("story-title-editor").innerHTML,
+      html: editor.innerHTML,
+      paragraphs: editorParagraphs(editor),
       image_url: getVal("story-image"),
     };
   }
 
-  function setAboutForm(about = {}) {
-    setVal("about-title", about.title || "");
-    const titleEditor = q("about-title-editor");
-    if (titleEditor) {
-      titleEditor.innerHTML = about.title || "";
-    }
-    setVal("about-content", about.content || "");
-    const editor = q("about-content-editor");
-    if (editor) {
-      editor.innerHTML = about.content || "";
-      if (typeof linkEnsurers["about-content-editor"] === "function") {
-        linkEnsurers["about-content-editor"](editor);
-      }
-    }
-    setImgPicker("about-image", about.image_url || "");
-    setVal("about-primary-label", about.primary_label || "");
-    setVal("about-primary-href", about.primary_href || "");
-    setVal("about-secondary-label", about.secondary_label || "");
-    setVal("about-secondary-href", about.secondary_href || "");
-  }
-
   function setStoryForm(story = {}) {
-    setVal("story-title", story.title || "");
     setImgPicker("story-image", story.image_url || "");
-    const titleEditor = q("story-title-editor");
-    if (titleEditor) {
-      titleEditor.innerHTML = story.title || "";
-    }
-    const editor = q("story-content-editor");
-    const html = story.html || "";
-    const paragraphs = story.paragraphs || [];
-    setVal("story-paragraphs", paragraphs.join("\n"));
-    if (editor) {
-      if (html) {
-        editor.innerHTML = html;
-      } else if (paragraphs.length) {
-        editor.innerHTML = paragraphs.map((p) => `<p>${safe(p)}</p>`).join("");
-      } else {
-        editor.innerHTML = "";
-      }
-      if (typeof linkEnsurers["story-content-editor"] === "function") {
-        linkEnsurers["story-content-editor"](editor);
-      }
-    }
+    q("story-title-editor").innerHTML = story.title || "";
+    setEditorHtml("story-content-editor", storyHtml(story));
   }
 
   function setServicesForm(services = [], meta = {}) {
@@ -1522,196 +1349,79 @@ let currentAdminUserId = null;
     initServiceDescriptionEditors(cont);
   }
 
-  function setLegalForm(story = {}) {
-    setVal("legal-title", story.title || "");
-    const editor = q("legal-content-editor");
-    const html = story.html || "";
-    const paragraphs = story.paragraphs || [];
-    if (editor) {
-      if (html) {
-        editor.innerHTML = html;
-      } else if (paragraphs.length) {
-        editor.innerHTML = paragraphs.map((p) => `<p>${safe(p)}</p>`).join("");
-      } else {
-        editor.innerHTML = "";
-      }
-      if (typeof linkEnsurers["legal-content-editor"] === "function") {
-        linkEnsurers["legal-content-editor"](editor);
-      }
-      ensureResizableImages(editor);
-    }
-  }
-
-  function readLegalForm() {
-    const editor = q("legal-content-editor");
-    const html = editor ? serializeEditorContent(editor) : getVal("legal-content");
-    const textSource = editor ? editor.textContent || "" : getVal("legal-content") || "";
-    const paragraphs = textSource
-      .split(/\n+/)
-      .map((s) => s.trim())
-      .filter(Boolean);
-    return {
-      title: getVal("legal-title"),
-      html,
-      paragraphs,
-    };
-  }
+  let legalPageData = {};
 
   async function loadLegalPage(pageKey) {
-    const page = LEGAL_PAGE_SET.has(pageKey) ? pageKey : currentLegalPage;
-    currentLegalPage = page;
-    const select = q("legal-page-select");
-    if (select) select.value = page;
-    const status = q("status-legales");
-    if (status) status.textContent = "Cargando...";
-    try {
-      const res = await apiFetch("/config/page/" + page);
-      if (!res.ok) {
-        if (status) status.textContent = "Error al cargar";
-        return;
-      }
-      const data = await res.json();
-      setLegalForm(data.story || {});
-      if (status) status.textContent = "";
-    } catch (err) {
-      console.error("Error cargando legales", err);
-      if (status) status.textContent = "Error al cargar";
-    }
+    if (LEGAL_PAGE_SET.has(pageKey)) currentLegalPage = pageKey;
+    q("legal-page-select").value = currentLegalPage;
+    q("section-view").href = `../${currentLegalPage}.html`;
+    const res = await apiFetch("/config/page/" + currentLegalPage);
+    if (!res.ok) throw new Error("No se pudo cargar el documento");
+    legalPageData = await res.json();
+    const story = legalPageData.story || {};
+    setVal("legal-title", story.title);
+    setEditorHtml("legal-content-editor", storyHtml(story));
+    ensureResizableImages(q("legal-content-editor"));
   }
 
   async function saveLegalPage() {
-    const status = q("status-legales");
-    if (status) status.textContent = "Guardando...";
-    const story = readLegalForm();
-    const payload = {
-      hero: [],
-      story,
-      team: [],
-      about: {},
-      team_meta: {},
-      services: [],
-      services_meta: {},
+    const editor = q("legal-content-editor");
+    const story = {
+      title: getVal("legal-title"),
+      html: serializeEditorContent(editor),
+      paragraphs: editorParagraphs(editor),
     };
-    try {
-      const res = await apiFetch("/config/page/" + currentLegalPage, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      if (!res.ok) throw new Error("save");
-      if (status) status.textContent = "Contenido guardado";
-    } catch (err) {
-      console.error("Error guardando legales", err);
-      if (status) status.textContent = "Error al guardar";
-    }
+    await postPage(currentLegalPage, { ...legalPageData, story });
   }
 
+  async function postPage(page, payload) {
+    const res = await apiFetch("/config/page/" + page, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) throw new Error(`No se pudo guardar (${res.status})`);
+  }
+
+  // Nosotros y Servicios comparten el formulario; cada una muestra solo sus tarjetas
+  let pageData = {};
+
   async function loadPage(page) {
-    currentPage = page;
-    setText("page-title", "Contenido: " + page.charAt(0).toUpperCase() + page.slice(1));
-    document.querySelectorAll(".sidebar button").forEach((btn) => btn.classList.toggle("active", btn.dataset.page === page));
-
-    let data = {};
-    try {
-      const res = await apiFetch("/config/page/" + page);
-      if (!res.ok) {
-        const text = await res.text();
-        console.error("Fetch page failed", page, res.status, text);
-        setText("status-page", "Error cargando datos (" + res.status + ")");
-        return;
-      }
-      data = await res.json();
-    } catch (err) {
-      console.error("Error cargando página", page, err);
-      setText("status-page", "Error al cargar");
-      return;
-    }
-
-    const heroCont = q("hero-slides");
-    heroCont.innerHTML = "";
-    (data.hero?.length ? data.hero : [{}]).forEach((h, idx) => heroCont.insertAdjacentHTML("beforeend", heroCard(h, idx)));
-
-    setStoryForm(data.story || {});
-    setAboutForm(data.about || {});
-    setServicesForm(data.services || [], data.services_meta || {});
-
-    setVal("team-title", data.team_meta?.title || "");
-    setVal("team-subtitle", data.team_meta?.subtitle || "");
-
-    const teamCont = q("team-cards");
-    teamCont.innerHTML = "";
-    const teamWrapper = q("team-wrapper");
-    const storySection = q("story-section");
-    const storyImageRow = q("story-image-row");
-    const aboutSectionEl = q("about-section");
-    const aboutTitleWrap = q("about-title-wrap");
-    const aboutImageWrap = q("about-image-wrap");
-    const aboutActionsWrap = q("about-actions-wrap");
-    const servicesSection = q("services-section");
-    const heroSection = q("page-hero-body")?.closest(".section-card");
-    const isHome = page === "home";
+    const res = await apiFetch("/config/page/" + page);
+    if (!res.ok) throw new Error(`No se pudo cargar la página (${res.status})`);
+    pageData = await res.json();
     const isNosotros = page === "nosotros";
-    const isServicios = page === "servicios";
-    const isLegal = LEGAL_PAGE_SET.has(page);
-    if (aboutSectionEl) {
-      aboutSectionEl.classList.toggle("hidden", !(isHome || isNosotros));
-      const aboutTitle = aboutSectionEl.querySelector("h3");
-      if (aboutTitle) aboutTitle.textContent = isNosotros ? "Mensaje previo al equipo" : "Seccion sobre la empresa";
-    }
-    if (aboutTitleWrap) aboutTitleWrap.classList.toggle("hidden", isNosotros);
-    if (aboutImageWrap) aboutImageWrap.classList.toggle("hidden", isNosotros);
-    if (aboutActionsWrap) aboutActionsWrap.classList.toggle("hidden", isNosotros);
-    if (storySection) {
-      storySection.classList.toggle("hidden", !(isNosotros || isLegal));
-      const storyTitle = storySection.querySelector("h3");
-      if (storyTitle) storyTitle.textContent = isLegal ? "Contenido" : "Historia";
-    }
-    if (storyImageRow) storyImageRow.classList.toggle("hidden", isLegal);
-    if (servicesSection) servicesSection.classList.toggle("hidden", !isServicios);
-    if (heroSection) heroSection.classList.toggle("hidden", isLegal);
-    if (teamWrapper) {
-      const hideTeam = isHome || isServicios || isLegal;
-      teamWrapper.classList.toggle("hidden", hideTeam);
-      teamWrapper.style.display = hideTeam ? "none" : "";
-    }
-    const addTeamBtn = q("add-team");
-    if (addTeamBtn) addTeamBtn.style.display = isHome || isServicios || isLegal ? "none" : "";
+    ["story-section", "about-section", "team-wrapper"].forEach((id) => q(id).classList.toggle("hidden", !isNosotros));
+    q("services-section").classList.toggle("hidden", isNosotros);
 
-      if (!isHome && !isServicios && !isLegal) {
-        const team = data.team || [];
-        (team.length ? team : [{}]).forEach((m, idx) => {
-          if (!m._uid) m._uid = m.id || `member-${idx}-${Date.now()}`;
-          teamCont.insertAdjacentHTML("beforeend", teamCard(m, idx));
-        });
-        initTeamDescriptionEditors(teamCont);
-      }
+    q("hero-slides").innerHTML = (pageData.hero?.length ? pageData.hero : [{}]).map(heroCard).join("");
+    if (isNosotros) {
+      setStoryForm(pageData.story || {});
+      setEditorHtml("about-content-editor", pageData.about?.content);
+      setVal("team-title", pageData.team_meta?.title);
+      setVal("team-subtitle", pageData.team_meta?.subtitle);
+      const cont = q("team-cards");
+      cont.innerHTML = (pageData.team || []).map(teamCard).join("");
+      initTeamDescriptionEditors(cont);
+    } else {
+      setServicesForm(pageData.services || [], pageData.services_meta || {});
+    }
+    markHiddenPages();
   }
 
   async function savePage() {
-    const isLegal = LEGAL_PAGE_SET.has(currentPage);
-    const hero = isLegal ? [] : serializeCards("#hero-slides .hero-card");
-    const team = currentPage === "home" || isLegal ? [] : serializeCards(".team-card-admin");
-    const story = readStoryForm();
-    const about = (currentPage === "home" || currentPage === "nosotros") && !isLegal ? readAboutForm() : {};
-    const services = currentPage === "servicios" ? serializeServices() : [];
-    const services_meta =
-      currentPage === "servicios"
-        ? { title: getVal("services-title"), subtitle: getVal("services-subtitle") }
-        : {};
-    const team_meta = isLegal
-      ? {}
-      : {
-          title: getVal("team-title"),
-          subtitle: getVal("team-subtitle"),
-        };
-    const status = q("status-page");
-    status.textContent = "Guardando...";
-    const res = await apiFetch("/config/page/" + currentPage, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ hero, story, team, about, team_meta, services, services_meta }),
-    });
-    status.textContent = res.ok ? "Pagina guardada" : "Error al guardar";
+    const payload = { ...pageData, hero: serializeCards("#hero-slides .hero-card") };
+    if (currentPage === "nosotros") {
+      payload.story = readStoryForm();
+      payload.about = { ...pageData.about, content: q("about-content-editor").innerHTML };
+      payload.team = serializeCards("#team-cards .team-card-admin");
+      payload.team_meta = { title: getVal("team-title"), subtitle: getVal("team-subtitle") };
+    } else {
+      payload.services = serializeServices();
+      payload.services_meta = { title: getVal("services-title"), subtitle: getVal("services-subtitle") };
+    }
+    await postPage(currentPage, payload);
+    pageData = payload;
   }
 
   async function loadSubscriptions() {
@@ -1758,11 +1468,11 @@ let currentAdminUserId = null;
       tr.innerHTML = `
         <td>${safe(p.title)}</td>
         <td>${safe(p.category || "")}</td>
-        <td>${safe(p.published_at || "")}</td>
-        <td>${p.active ? "Activa" : "Inactiva"}</td>
+        <td class="nowrap">${safe(p.published_at || "")}</td>
+        <td>${p.active ? '<span class="badge-active">Activa</span>' : '<span class="badge-inactive">Inactiva</span>'}</td>
         <td>
-          <button class="secondary small-btn" data-action="pub-edit" data-id="${p.id}">Editar</button>
-          <button class="danger small-btn" data-action="pub-delete" data-id="${p.id}">Eliminar</button>
+          <button type="button" class="secondary small-btn" data-action="pub-edit" data-id="${p.id}">Editar</button>
+          <button type="button" class="danger small-btn" data-action="pub-delete" data-id="${p.id}">Eliminar</button>
         </td>
       `;
       tbody.appendChild(tr);
@@ -1845,7 +1555,7 @@ let currentAdminUserId = null;
             <span class="kdbweb-title">${title}</span>
           </div>
           <div class="kdbweb-actions">
-            <button class="secondary small-btn" data-action="kdbweb-edit" data-slug="${slug}">Editar</button>
+            <button type="button" class="secondary small-btn" data-action="kdbweb-edit" data-slug="${slug}">Editar</button>
           </div>
         </div>
         <div class="kdbweb-children${collapsed ? " is-collapsed" : ""}" data-kdbweb-children="true" data-parent="${slug}">
@@ -1897,11 +1607,8 @@ let currentAdminUserId = null;
     const panel = q("kdbweb-edit-panel");
     if (!panel) return;
     panel.classList.remove("hidden");
-    const body = q("kdbweb-edit-body");
-    const collapseBtn = panel.querySelector(".collapse-btn");
-    if (body) body.classList.remove("collapsed");
-    if (collapseBtn) collapseBtn.textContent = "-";
-    setText("kdbweb-edit-title", `Editar subpagina: ${entry.title || ""}`);
+    window.scrollTo(0, 0);
+    setText("kdbweb-edit-title", entry.title || "Editar página");
     setVal("kdbweb-form-title", entry.title || "");
     setVal("kdbweb-form-slug", entry.slug || "");
     setVal("kdbweb-form-summary", entry.summary || "");
@@ -1916,6 +1623,7 @@ let currentAdminUserId = null;
     if (panel) panel.classList.add("hidden");
     kdbwebEditingSlug = null;
     setText("status-kdbweb-edit", "");
+    clearDirty();
   }
 
   function saveKdbwebEdit(silent = false) {
@@ -1939,7 +1647,7 @@ let currentAdminUserId = null;
 
   async function loadKdbwebEntries() {
     const status = q("status-kdbweb-list");
-    if (status) status.textContent = "Cargando subpaginas...";
+    if (status) status.textContent = "Cargando páginas…";
     try {
       const res = await apiFetch("/api/kdbweb");
       if (!res.ok) throw new Error("kdbweb list");
@@ -1965,10 +1673,10 @@ let currentAdminUserId = null;
         parents.forEach((slug) => kdbwebCollapsed.add(slug));
       }
       renderKdbwebTree();
-      if (status) status.textContent = kdbwebEntries.length ? `${kdbwebEntries.length} subpaginas` : "Sin subpaginas";
+      if (status) status.textContent = kdbwebEntries.length ? `${kdbwebEntries.length} páginas` : "Sin páginas";
     } catch (err) {
       console.error("Error cargando KDBWEB", err);
-      if (status) status.textContent = "Error al cargar KDBWEB";
+      if (status) status.textContent = "No se pudieron cargar las páginas";
     }
   }
 
@@ -1996,10 +1704,15 @@ let currentAdminUserId = null;
         body: JSON.stringify({ entries: entriesToSave }),
       });
       if (!res.ok) throw new Error("save");
-      if (status) status.textContent = "KDBWEB guardado";
+      if (status) status.textContent = "";
+      toast("KATWeb guardado");
+      clearDirty();
+      return true;
     } catch (err) {
       console.error("Error guardando KDBWEB", err);
-      if (status) status.textContent = "Error al guardar KDBWEB";
+      if (status) status.textContent = "";
+      toast("No se pudo guardar KATWeb", "error");
+      return false;
     }
   }
 
@@ -2046,7 +1759,9 @@ let currentAdminUserId = null;
         body: JSON.stringify(payload),
       });
       if (!res.ok) throw new Error("save hero");
-      if (status) status.textContent = "Banner guardado";
+      if (status) status.textContent = "";
+      toast("Banner guardado");
+      clearDirty();
     } catch (err) {
       console.error("Error guardando banner KDBWEB", err);
       if (status) status.textContent = "Error al guardar banner";
@@ -2222,9 +1937,6 @@ let currentAdminUserId = null;
   let _moodleCatDisplayCache = [];
 
   async function loadCourseCategories() {
-    // Auto-sync: importa silenciosamente categorías de Moodle que no están en KDB
-    try { await apiFetch('/api/admin/moodle/categories/sync', { method: 'POST' }); } catch (_) {}
-
     // Local KDB cats (para el dropdown del formulario de curso)
     try {
       const res = await apiFetch('/api/courses/categories');
@@ -2373,17 +2085,17 @@ let currentAdminUserId = null;
   }
 
   async function acDeleteCourseCategory(id, label) {
-    if (!confirm('¿Eliminar la categoría "' + label + '"?\n\nLos cursos con esta categoría quedarán sin categoría asignada.')) return;
+    if (!(await confirmDialog('¿Eliminar la categoría "' + label + '"?\n\nLos cursos con esta categoría quedarán sin categoría asignada.'))) return;
     try {
       const res = await apiFetch('/api/courses/categories/' + id, { method: 'DELETE' });
       if (!res.ok) {
         const err = await res.json().catch(function() { return {}; });
-        alert('Error: ' + (err.error || res.status));
+        toast('Error: ' + (err.error || res.status), "error");
         return;
       }
       await loadCourseCategories();
     } catch (err) {
-      alert('Error: ' + err.message);
+      toast('Error: ' + err.message, "error");
     }
   }
 
@@ -2437,7 +2149,7 @@ let currentAdminUserId = null;
     }
 
     q('ac-form-card').classList.remove('hidden');
-    q('ac-form-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    window.scrollTo(0, 0);
     q('ac-save-status').textContent = '';
 
     // Si el curso tiene Moodle ID, cargar datos frescos desde Moodle
@@ -2450,7 +2162,8 @@ let currentAdminUserId = null;
           if (md.title) q('ac-title').value = md.title;
           if (md.description) q('ac-description').value = md.description;
           // No sobreescribir is_published con visible de Moodle — son independientes
-          if (md.kdb_category_slug && _catSel) _catSel.value = md.kdb_category_slug;
+          const mdCat = _courseCategoriesCache.find((cat) => cat.slug === md.kdb_category_slug);
+          if (mdCat && _catSel) _catSel.value = String(mdCat.id); // las opciones van por id, no por slug
           q('ac-save-status').textContent = '↺ Sincronizado desde Moodle';
           setTimeout(() => { q('ac-save-status').textContent = ''; }, 2500);
         } else {
@@ -2464,6 +2177,7 @@ let currentAdminUserId = null;
 
   function acCloseForm() {
     acEditId = null;
+    clearDirty();
     q('ac-form-card').classList.add('hidden');
   }
 
@@ -2520,58 +2234,56 @@ let currentAdminUserId = null;
         const slugWrap = q('ac-slug-wrap');
         if (slugWrap) { slugWrap.style.display = ''; }
       }
-      setTimeout(() => { acCloseForm(); loadAcademiaAdmin(); }, 1200);
+      toast(moodleId ? 'Curso guardado y sincronizado con Moodle' : 'Curso guardado');
+      status.textContent = '';
+      acCloseForm();
+      loadCoursesAdmin();
     } catch (err) {
       status.textContent = `Error: ${err.message || 'No se pudo guardar'}`;
     }
   }
 
-  async function acDeleteCourse(id, title, btn) {
-    if (btn.dataset.confirming !== '1') {
-      btn.dataset.confirming = '1';
-      btn.textContent = '¿Confirmar?';
-      btn.style.cssText = 'background:#c0392b;color:#fff;border-color:#c0392b;';
-      setTimeout(() => {
-        if (btn.dataset.confirming === '1') {
-          btn.dataset.confirming = '';
-          btn.textContent = 'Eliminar';
-          btn.style.cssText = '';
-        }
-      }, 4000);
+  async function acDeleteCourse(id, title) {
+    if (!(await confirmDialog(`¿Eliminar el curso "${title}"?\nEsta acción no se puede deshacer.`))) return;
+    const res = await apiFetch(`/api/admin/courses/${id}`, { method: 'DELETE' });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      toast(data.error || 'No se pudo eliminar el curso', 'error');
       return;
     }
-    btn.disabled = true;
-    btn.textContent = 'Eliminando…';
-    try {
-      const res = await apiFetch(`/api/admin/courses/${id}`, { method: 'DELETE' });
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        btn.textContent = `Error: ${data.error || res.status}`;
-        btn.disabled = false;
-        return;
-      }
-      loadAcademiaAdmin();
-    } catch (err) {
-      btn.textContent = `Error: ${err.message}`;
-      btn.disabled = false;
-    }
+    toast('Curso eliminado');
+    loadCoursesAdmin();
   }
 
-  async function loadAcademiaAdmin() {
-    // Auto-sync primero para que moodle_visible esté actualizado antes de renderizar
-    try { await apiFetch('/api/admin/moodle/courses/sync', { method: 'POST' }); } catch (_) {}
+  async function syncCoursesWithMoodle() {
+    setText('ac-sync-status', 'Sincronizando con Moodle…');
+    try {
+      await apiFetch('/api/admin/moodle/categories/sync', { method: 'POST' });
+      await loadCourseCategories();
+    } catch (err) { console.error('Error sincronizando categorías', err); }
+    await loadCoursesAdmin();
+  }
 
-    // Load courses
+  async function loadCoursesAdmin() {
+    // Se muestra lo guardado y se vuelve a pintar cuando Moodle responde con el estado al día
+    await renderCoursesAdmin();
+    setText('ac-sync-status', 'Sincronizando con Moodle…');
+    try { await apiFetch('/api/admin/moodle/courses/sync', { method: 'POST' }); } catch (_) {}
+    setText('ac-sync-status', '');
+    await renderCoursesAdmin();
+  }
+
+  async function renderCoursesAdmin() {
     const tbody = q('ac-table-body');
     const countEl = q('ac-count');
-    tbody.innerHTML = '<tr><td colspan="5" class="muted small">Cargando…</td></tr>';
+    if (!tbody.children.length) tbody.innerHTML = '<tr><td colspan="5" class="muted small">Cargando…</td></tr>';
     try {
       const cRes = await apiFetch('/api/admin/courses');
       acCourses = await cRes.json().catch(() => []);
       const courses = Array.isArray(acCourses) ? acCourses : [];
       countEl.textContent = courses.length;
       if (!courses.length) {
-        tbody.innerHTML = '<tr><td colspan="5" class="muted small">Sin cursos. Haz clic en "+ Nuevo curso" para crear el primero.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="5" class="muted small">Sin cursos. Pulsa "Nuevo curso" para crear el primero.</td></tr>';
       } else {
         tbody.innerHTML = courses.map(c => {
           const catLabel = (c.category_id
@@ -2582,8 +2294,8 @@ let currentAdminUserId = null;
             ? `<a href="https://cursos.katarzyna.pe/course/view.php?id=${c.moodle_course_id}" target="_blank" class="status-tag tag-success" style="margin-left:.35rem;font-size:.72rem;text-decoration:none;">Moodle #${c.moodle_course_id} ↗</a>`
             : `<span class="status-tag tag-pending" style="margin-left:.35rem;font-size:.72rem;">Sin vincular</span>`;
           const kdbBadge = c.is_published
-            ? `<span class="badge-active">Publicado en KDB</span>`
-            : `<span class="badge-inactive">Borrador — no visible en KDB</span>`;
+            ? `<span class="badge-active">Publicado en el sitio</span>`
+            : `<span class="badge-inactive">Borrador</span>`;
           const moodleVisBadge = c.moodle_course_id
             ? (c.moodle_visible
                 ? `<span class="badge-active" style="margin-top:.25rem;">Visible en Moodle</span>`
@@ -2593,12 +2305,12 @@ let currentAdminUserId = null;
             <td><strong>${escHtml(c.title)}</strong>${moodleTag}<br><small class="muted">${escHtml(c.slug)}</small></td>
             <td>${escHtml(catLabel)}</td>
             <td>S/ ${Number(c.price).toFixed(0)}${c.original_price ? ` <small class="muted" style="text-decoration:line-through">S/ ${Number(c.original_price).toFixed(0)}</small>` : ''}</td>
-            <td style="display:flex;flex-direction:column;gap:.25rem;">${kdbBadge}${moodleVisBadge}</td>
-            <td class="row" style="gap:.35rem;flex-wrap:wrap;">
-              <a class="secondary small-btn" href="/curso.html?slug=${encodeURIComponent(c.slug)}" target="_blank">Ver</a>
+            <td><div class="stack-tight">${kdbBadge}${moodleVisBadge}</div></td>
+            <td><div class="row-actions">
+              <a class="secondary small-btn button-link" href="../curso.html?slug=${encodeURIComponent(c.slug)}" target="_blank">Ver</a>
               <button type="button" class="secondary small-btn ac-edit-btn" data-id="${c.id}">Editar</button>
               <button type="button" class="secondary small-btn danger ac-del-btn" data-id="${c.id}" data-title="${escHtml(c.title)}">Eliminar</button>
-            </td>
+            </div></td>
           </tr>`;
         }).join('');
         // bind edit/delete
@@ -2609,19 +2321,21 @@ let currentAdminUserId = null;
               const course = await r.json();
               acOpenForm(course);
             } catch {
-              alert('No se pudo cargar el curso.');
+              toast('No se pudo cargar el curso', 'error');
             }
           });
         });
         tbody.querySelectorAll('.ac-del-btn').forEach(btn => {
-          btn.addEventListener('click', () => acDeleteCourse(btn.dataset.id, btn.dataset.title, btn));
+          btn.addEventListener('click', () => acDeleteCourse(btn.dataset.id, btn.dataset.title));
         });
       }
     } catch (err) {
       tbody.innerHTML = `<tr><td colspan="5" class="muted small">Error: ${escHtml(err.message)}</td></tr>`;
     }
 
-    // Load orders
+  }
+
+  async function loadOrdersAdmin() {
     const ordTbody = q('ac-orders-body');
     const ordCount = q('ac-orders-count');
     try {
@@ -2630,7 +2344,7 @@ let currentAdminUserId = null;
       _ordersCache = Array.isArray(orders) ? orders : [];
       ordCount.textContent = _ordersCache.length;
       if (!_ordersCache.length) {
-        ordTbody.innerHTML = '<tr><td colspan="8" class="muted small">Sin órdenes aún.</td></tr>';
+        ordTbody.innerHTML = '<tr><td colspan="7" class="muted small">Sin órdenes aún.</td></tr>';
       } else {
         ordTbody.innerHTML = _ordersCache.map(o => {
           const d = new Date(o.created_at + 'Z').toLocaleDateString('es-PE', { day:'2-digit', month:'short', year:'2-digit' });
@@ -2640,27 +2354,28 @@ let currentAdminUserId = null;
             : `<span class="badge-inactive small">Pendiente</span>`;
           const paidBadge = o.status === 'paid'
             ? `<span class="badge-active">Pagado</span>`
-            : `<span class="badge-inactive">Pendiente</span>`;
+            : `<span class="badge-inactive">Pago pendiente</span>`;
           const moodleBadge = o.moodle_enrolled
-            ? `<span class="badge-active small">Inscrito</span>`
-            : `<span class="badge-inactive small">No</span>`;
+            ? `<span class="badge-active">Matriculado</span>`
+            : `<span class="badge-inactive">Sin matricular</span>`;
           const voucherCell = o.voucher_url
             ? `<a href="${escHtml(o.voucher_url)}" target="_blank" class="small voucher-link">📎 Ver</a>`
             : `<span class="small muted">—</span>`;
           const notesSnippet = o.notes
             ? `<div class="order-notes-preview small muted" title="${escHtml(o.notes)}">📝 ${escHtml(o.notes.substring(0,30))}${o.notes.length>30?'…':''}</div>`
             : '';
-          return `<tr data-order-id="${o.id}">
-            <td class="small"><strong>${escHtml(ordRef)}</strong><br><span class="muted">${d}</span></td>
+          const state = o.status !== 'paid' ? 'pendiente' : (o.moodle_enrolled ? 'completa' : 'sin-matricula');
+          return `<tr data-order-id="${o.id}" data-state="${state}">
+            <td class="small nowrap"><strong>${escHtml(ordRef)}</strong><br><span class="muted">${d}</span></td>
             <td>${escHtml(o.student_name)}<br><a href="mailto:${escHtml(o.student_email)}" class="small muted">${escHtml(o.student_email)}</a>${notesSnippet}</td>
             <td class="small">${escHtml(o.course_title || o.course_slug || '—')}</td>
             <td>${voucherCell}</td>
             <td>${(o.comprobante_type === 'factura' ? 'Factura' : 'Boleta')}<br>${compNumBadge}</td>
-            <td>${paidBadge}<br>${moodleBadge}</td>
-            <td style="display:flex;gap:.35rem;align-items:center;">
-              <button class="secondary small-btn ac-ord-manage" data-id="${o.id}">⚙ Gestionar</button>
-              <button class="danger small-btn ac-ord-delete" data-id="${o.id}" data-ref="${escHtml(ordRef)}" data-enrolled="${o.moodle_enrolled ? '1' : '0'}" title="Eliminar orden">✕</button>
-            </td>
+            <td><div class="stack-tight">${paidBadge}${moodleBadge}</div></td>
+            <td><div class="row-actions">
+              <button type="button" class="secondary small-btn ac-ord-manage" data-id="${o.id}">Gestionar</button>
+              <button type="button" class="danger small-btn ac-ord-delete" data-id="${o.id}" data-ref="${escHtml(ordRef)}" data-enrolled="${o.moodle_enrolled ? '1' : '0'}" aria-label="Eliminar orden">Eliminar</button>
+            </div></td>
           </tr>`;
         }).join('');
 
@@ -2674,13 +2389,13 @@ let currentAdminUserId = null;
             const msg = enrolled
               ? `¿Eliminar la orden ${btn.dataset.ref}?\n\n⚠️ Este alumno está matriculado en Moodle. Al confirmar también será dado de baja del curso.\n\nEsta acción no se puede deshacer.`
               : `¿Eliminar la orden ${btn.dataset.ref}?\n\nEsta acción no se puede deshacer.`;
-            if (!confirm(msg)) return;
+            if (!(await confirmDialog(msg))) return;
             const res = await apiFetch(`/api/admin/orders/${btn.dataset.id}`, { method: 'DELETE' });
             const d = await res.json().catch(() => ({}));
             if (res.ok) {
-              if (d.warning) alert(`⚠️ ${d.warning}`);
-              await loadAcademiaAdmin();
-            } else { alert(d.error || 'Error al eliminar.'); }
+              toast(d.warning || 'Orden eliminada', d.warning ? 'error' : 'ok');
+              await loadOrdersAdmin();
+            } else { toast(d.error || 'Error al eliminar.', "error"); }
           });
         });
       }
@@ -2688,15 +2403,10 @@ let currentAdminUserId = null;
       ordTbody.innerHTML = '<tr><td colspan="7" class="muted small">Error al cargar órdenes.</td></tr>';
     }
 
-    // Load students
-    await loadStudentsAdmin();
-
-    // expand cards
-    ['ac-table-wrap', 'ac-orders-wrap', 'ac-students-wrap'].forEach(id => {
-      const el = q(id);
-      if (el?.classList.contains('collapsed')) el.classList.remove('collapsed');
-    });
   }
+
+  // Lo hecho en una orden también cambia los totales del alumno
+  const reloadOrdersAndStudents = () => Promise.all([loadOrdersAdmin(), loadStudentsAdmin()]);
 
   async function loadStudentsAdmin() {
     const tbody = q('ac-students-body');
@@ -2774,11 +2484,11 @@ let currentAdminUserId = null;
           </tr>`).join('');
           etbody.querySelectorAll('.ac-unenroll-btn').forEach(btn => {
             btn.addEventListener('click', async () => {
-              if (!confirm(`¿Dar de baja a ${name || email} del curso "${btn.dataset.course}"?\n\nEsto lo desmatriculará de Moodle.`)) return;
+              if (!(await confirmDialog(`¿Dar de baja a ${name || email} del curso "${btn.dataset.course}"?\n\nEsto lo desmatriculará de Moodle.`, { confirmLabel: 'Dar de baja' }))) return;
               btn.disabled = true; btn.textContent = '…';
               const r = await apiFetch(`/api/admin/orders/${btn.dataset.orderId}/unenroll`, { method: 'POST' });
               if (r.ok) { await showStudentDetail(email, name); }
-              else { const d = await r.json().catch(() => ({})); alert(d.error || 'Error al dar de baja.'); btn.disabled = false; btn.textContent = 'Dar de baja'; }
+              else { const d = await r.json().catch(() => ({})); toast(d.error || 'Error al dar de baja.', "error"); btn.disabled = false; btn.textContent = 'Dar de baja'; }
             });
           });
         }
@@ -2826,7 +2536,7 @@ let currentAdminUserId = null;
               modal.classList.add('hidden');
               const idx = _ordersCache.findIndex(c => c.id === order.id);
               if (idx >= 0) _ordersCache[idx] = order; else _ordersCache.push(order);
-              await loadAcademiaAdmin();
+              await reloadOrdersAndStudents();
               openManageModal(order.id);
             } else {
               if (enrollStatus) enrollStatus.textContent = order.error || 'Error al crear la orden.';
@@ -2875,13 +2585,13 @@ let currentAdminUserId = null;
           const msg = enrolled
             ? `¿Eliminar la orden ${ordRef}?\n\n⚠️ Este alumno está matriculado en Moodle. Al confirmar también será dado de baja del curso.\n\nEsta acción no se puede deshacer.`
             : `¿Eliminar la orden ${ordRef}?\n\nEsta acción no se puede deshacer.`;
-          if (!confirm(msg)) return;
+          if (!(await confirmDialog(msg))) return;
           const res = await apiFetch(`/api/admin/orders/${btn.dataset.id}`, { method: 'DELETE' });
           const d = await res.json().catch(() => ({}));
           if (res.ok) {
-            if (d.warning) alert(`⚠️ ${d.warning}`);
-            await showStudentDetail(email, name); await loadAcademiaAdmin();
-          } else { alert(d.error || 'Error al eliminar.'); }
+            if (d.warning) toast(`⚠️ ${d.warning}`, "error");
+            await showStudentDetail(email, name); await reloadOrdersAndStudents();
+          } else { toast(d.error || 'Error al eliminar.', "error"); }
         });
       });
     } catch {
@@ -3035,7 +2745,7 @@ let currentAdminUserId = null;
 
   async function mgmtRefresh() {
     const id = _managedOrderId;
-    await loadAcademiaAdmin();
+    await reloadOrdersAndStudents();
     if (id) openManageModal(id);
   }
 
@@ -3119,7 +2829,6 @@ let currentAdminUserId = null;
     }
     bindOnce('ac-new-btn', () => acOpenForm(null));
     bindOnce('ac-form-cancel', acCloseForm);
-    bindOnce('ac-form-cancel2', acCloseForm);
     bindOnce('ac-save-btn', acSaveCourse);
     bindOnce('ac-create-in-moodle', async () => {
       const courseId = q('ac-id')?.value;
@@ -3134,7 +2843,7 @@ let currentAdminUserId = null;
         q('ac-moodle-course-id').value = d.moodle_course_id;
         btn.style.display = 'none';
         if (status) status.textContent = `✓ Creado en Moodle (ID: ${d.moodle_course_id})`;
-        loadAcademiaAdmin();
+        loadCoursesAdmin();
       } else {
         if (status) status.textContent = `Error: ${d.error || 'No se pudo crear'}`;
         btn.disabled = false;
@@ -3149,24 +2858,6 @@ let currentAdminUserId = null;
     bindOnce('ac-add-instructor', () => {
       const container = q('ac-instructors-list');
       if (container) container.appendChild(acMakeInstructorRow({}));
-    });
-
-    // Page content — dynamic rows (append only, no re-render)
-    bindOnce('ac-stat-add', function () {
-      const c = q("ac-stats-rows");
-      if (c) c.appendChild(makeAcStatRow({ num: "", label: "" }));
-    });
-    bindOnce('ac-benefit-add', function () {
-      const c = q("ac-benefits-rows");
-      if (c) c.appendChild(makeAcBenefitRow({ icon: "estrella", title: "", description: "" }));
-    });
-    bindOnce('ac-intro-bullet-add', function () {
-      const c = q("ac-intro-bullets-rows");
-      if (c) c.appendChild(makeAcIntroBulletRow(""));
-    });
-    bindOnce('ac-testimonial-add', function () {
-      const c = q("ac-testimonials-rows");
-      if (c) c.appendChild(makeAcTestimonialRow({ text: "", author: "", role: "", initials: "" }));
     });
 
     // ── Gestionar orden modal ───────────────────────────────────────────────
@@ -3282,13 +2973,13 @@ let currentAdminUserId = null;
     bindOnce('mgmt-req-voucher', async () => {
       const id = _managedOrderId;
       const o = _ordersCache.find(x => x.id === id);
-      if (!confirm(`¿Enviar correo a ${o?.student_email} solicitando la constancia de pago?`)) return;
+      if (!(await confirmDialog(`¿Enviar correo a ${o?.student_email} solicitando la constancia de pago?`, { confirmLabel: 'Enviar correo', danger: false }))) return;
       const btn = q('mgmt-req-voucher');
       btn.disabled = true; btn.textContent = 'Enviando…';
       const res = await apiFetch(`/api/admin/orders/${id}/request_voucher`, { method: 'POST' });
       const data = await res.json().catch(() => ({}));
       if (res.ok) { btn.textContent = '✓ Correo enviado'; }
-      else { alert(data.error || 'Error al enviar correo.'); btn.disabled = false; btn.textContent = '📩 Solicitar al alumno'; }
+      else { toast(data.error || 'Error al enviar correo.', "error"); btn.disabled = false; btn.textContent = '📩 Solicitar al alumno'; }
     });
 
     // Save comprobante number
@@ -3307,7 +2998,7 @@ let currentAdminUserId = null;
     bindOnce('mgmt-provision', async () => {
       const id = _managedOrderId;
       const o = _ordersCache.find(x => x.id === id);
-      if (!confirm(`¿Enviar credenciales Moodle a ${o?.student_name} (${o?.student_email})?\n\nEsto enviará el correo de bienvenida.`)) return;
+      if (!(await confirmDialog(`¿Enviar credenciales Moodle a ${o?.student_name} (${o?.student_email})?\n\nEsto enviará el correo de bienvenida.`, { confirmLabel: 'Enviar credenciales', danger: false }))) return;
       const btn = q('mgmt-provision');
       btn.disabled = true; btn.textContent = 'Enviando…';
       const res = await apiFetch(`/api/admin/orders/${id}/provision`, { method: 'POST' });
@@ -3317,7 +3008,7 @@ let currentAdminUserId = null;
         btn.textContent = '✓ Enviado';
         setTimeout(() => mgmtRefresh(), 2000);
       } else {
-        alert(data.error || 'Error al enviar credenciales.');
+        toast(data.error || 'Error al enviar credenciales.', "error");
         btn.disabled = false; btn.textContent = '📧 Enviar credenciales';
       }
     });
@@ -3326,13 +3017,13 @@ let currentAdminUserId = null;
     bindOnce('mgmt-unenroll', async () => {
       const id = _managedOrderId;
       const o = _ordersCache.find(x => x.id === id);
-      if (!confirm(`¿Desmatricular a ${o?.student_name} del curso en Moodle?\n\nEsto revocará su acceso al curso.`)) return;
+      if (!(await confirmDialog(`¿Desmatricular a ${o?.student_name} del curso en Moodle?\n\nEsto revocará su acceso al curso.`, { confirmLabel: 'Desmatricular' }))) return;
       const btn = q('mgmt-unenroll');
       btn.disabled = true; btn.textContent = 'Desmatriculando…';
       const res = await apiFetch(`/api/admin/orders/${id}/unenroll`, { method: 'POST' });
       const data = await res.json().catch(() => ({}));
       if (res.ok) { q('mgmt-moodle-status').textContent = '✓ Desmatriculado.'; await mgmtRefresh(); }
-      else { alert(data.error || 'Error al desmatricular.'); btn.disabled = false; btn.textContent = '🚫 Desmatricular'; }
+      else { toast(data.error || 'Error al desmatricular.', "error"); btn.disabled = false; btn.textContent = '🚫 Desmatricular'; }
     });
 
     // Save notes
@@ -3425,7 +3116,7 @@ let currentAdminUserId = null;
       publicationsHeroSlides = (heroData && heroData.hero) || [];
       const catFilter = q("pub-filter-category");
       if (catFilter) {
-        catFilter.innerHTML = `<option value="">Todas</option>${categoriesCache.map((c) => `<option value="${c.id}">${safe(c.name)}</option>`).join("")}`;
+        catFilter.innerHTML = `<option value="">Todas las categorías</option>${categoriesCache.map((c) => `<option value="${c.id}">${safe(c.name)}</option>`).join("")}`;
       }
       renderCategoriesAdmin();
       applyPubFilters();
@@ -3440,10 +3131,7 @@ let currentAdminUserId = null;
   async function openPublicationForm(pub) {
     currentPubEditing = pub && pub.id ? pub.id : null;
     setText("pub-edit-title", pub?.id ? "Editar publicación" : "Nueva publicación");
-    q("pub-table-card")?.classList.add("hidden");
     const panel = q("pub-edit-panel");
-    const body = q("pub-edit-body");
-    const collapseBtn = panel?.querySelector(".collapse-btn");
     const setValSafe = (id, v) => {
       const el = q(id);
       if (el) el.value = v || "";
@@ -3468,19 +3156,21 @@ let currentAdminUserId = null;
     }
     const activeSel = q("pub-form-active");
     if (activeSel) activeSel.value = pub?.active ? "1" : "0";
+    panel.classList.remove("hidden");
+    window.scrollTo(0, 0);
+    setText("status-pub-edit", "Cargando editor…"); // la primera vez descarga el editor de texto
     publicationEditorReady = setupPublicationEditor(pub?.content_html || "");
     await publicationEditorReady;
-    if (panel) panel.classList.remove("hidden");
-    if (body) body.classList.remove("collapsed");
-    if (collapseBtn) collapseBtn.textContent = "-";
+    setText("status-pub-edit", "");
+    clearDirty();
   }
 
   function closePublicationForm() {
     currentPubEditing = null;
     destroyPublicationEditor();
     q("pub-edit-panel")?.classList.add("hidden");
-    q("pub-table-card")?.classList.remove("hidden");
     setText("status-pub-edit", "");
+    clearDirty();
   }
 
   async function savePublicationForm() {
@@ -3537,7 +3227,8 @@ let currentAdminUserId = null;
           throw new Error(err.error || "Error al crear");
         }
       }
-      if (status) status.textContent = "Guardado";
+      if (status) status.textContent = "";
+      toast("Publicación guardada");
       await loadPublicationsAdmin();
       closePublicationForm();
     } catch (err) {
@@ -3551,13 +3242,10 @@ let currentAdminUserId = null;
     const name = getVal('new-category-name');
     if (!name) return;
     const res = await apiFetch('/api/categories', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) });
-    if (!res.ok) return alert('Error creando categoría');
+    if (!res.ok) return toast('No se pudo crear la categoría', 'error');
     q('new-category-name').value = '';
       await loadPublicationsAdmin();
     });
-
-    q("save-pub-hero")?.addEventListener("click", savePubHero);
-    q("reload-pub-hero")?.addEventListener("click", renderPubHeroForm);
 
   function renderCategoriesAdmin() {
     const wrap = q("categories-list");
@@ -3680,6 +3368,7 @@ let currentAdminUserId = null;
   }
 
   async function deleteSubscription(id) {
+    if (!(await confirmDialog("¿Eliminar este correo de la lista?"))) return;
     const status = q("status-subs");
     status.textContent = "Eliminando...";
     const res = await apiFetch(`/subscriptions/${id}`, { method: "DELETE" });
@@ -3760,8 +3449,8 @@ let currentAdminUserId = null;
           <td>${safe(msg.subject || "")}</td>
           <td class="message">${safe(truncateText(msg.message))}</td>
           <td>${safe(createdText)}</td>
-          <td><button class="secondary small-btn" data-action="contact-view" data-id="${safe(msg.id)}">Ver</button></td>
-          <td><button class="danger small-btn" data-action="contact-delete" data-id="${safe(msg.id)}">Eliminar</button></td>
+          <td><div class="row-actions"><button type="button" class="secondary small-btn" data-action="contact-view" data-id="${safe(msg.id)}">Ver</button>
+          <button type="button" class="danger small-btn" data-action="contact-delete" data-id="${safe(msg.id)}">Eliminar</button></div></td>
         `;
         tbody.appendChild(tr);
       });
@@ -3776,15 +3465,11 @@ let currentAdminUserId = null;
 
     function applyContactFilters(resetPage = false) {
       if (resetPage) contactPage = 1;
-      const nameTerm = (q("contact-filter-name")?.value || "").toLowerCase().trim();
-      const emailTerm = (q("contact-filter-email")?.value || "").toLowerCase().trim();
-      const subjectTerm = (q("contact-filter-subject")?.value || "").toLowerCase().trim();
+      const term = getVal("contact-filter-text").toLowerCase();
       const start = q("contact-filter-start")?.value;
       const end = q("contact-filter-end")?.value;
       contactFiltered = contactCache.filter((msg) => {
-        const nameOk = !nameTerm || (msg.name || "").toLowerCase().includes(nameTerm);
-        const emailOk = !emailTerm || (msg.email || "").toLowerCase().includes(emailTerm);
-        const subjectOk = !subjectTerm || (msg.subject || "").toLowerCase().includes(subjectTerm);
+        const textOk = [msg.name, msg.email, msg.subject].join(" ").toLowerCase().includes(term);
         let dateOk = true;
         if (start) {
           const startDate = new Date(`${start}T00:00:00Z`);
@@ -3794,7 +3479,7 @@ let currentAdminUserId = null;
           const endDate = new Date(`${end}T23:59:59Z`);
           dateOk = dateOk && new Date(msg.created_at) <= endDate;
         }
-        return nameOk && emailOk && subjectOk && dateOk;
+        return textOk && dateOk;
       });
       renderContactMessages(contactFiltered);
       const status = q("status-contact");
@@ -3846,6 +3531,8 @@ let currentAdminUserId = null;
     if (role) role.value = "editor";
     const active = q("admin-user-active");
     if (active) active.value = "1";
+    q("admin-user-panel").classList.add("hidden");
+    clearDirty();
   }
 
   function renderAdminUsers() {
@@ -3853,7 +3540,7 @@ let currentAdminUserId = null;
     if (!body) return;
     body.innerHTML = adminUsers
       .map((u) => {
-        const active = Number(u.active) === 1 ? "Si" : "No";
+        const active = Number(u.active) === 1 ? '<span class="badge-active">Sí</span>' : '<span class="badge-inactive">No</span>';
         return `
           <tr>
             <td>${safe(u.username)}</td>
@@ -3896,19 +3583,19 @@ let currentAdminUserId = null;
     const role = q("admin-user-role");
     const active = q("admin-user-active");
     currentAdminUserId = user?.id || null;
+    setText("admin-user-title", user?.id ? "Editar usuario" : "Nuevo usuario");
+    q("admin-user-panel").classList.remove("hidden");
     if (username) {
       username.value = user?.username || "";
       username.readOnly = false;
     }
     if (password) password.value = "";
     if (role) role.value = user?.role || "editor";
-    if (active) active.value = user?.active ? "1" : "0";
+    if (active) active.value = !user?.id || user.active ? "1" : "0";
   }
 
   async function saveAdminUser() {
-    const status = q("admin-user-status");
-    if (status) status.textContent = "Guardando...";
-    const username = getVal("admin-user-username");
+        const username = getVal("admin-user-username");
     const password = getVal("admin-user-password");
     const role = (q("admin-user-role")?.value || "editor").trim();
     const active = (q("admin-user-active")?.value || "1") === "1";
@@ -3923,13 +3610,13 @@ let currentAdminUserId = null;
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
-          if (status) status.textContent = data.error || "No autorizado";
+          toast(data.error || "No autorizado", "error");
           return;
         }
-        if (status) status.textContent = "Actualizado";
+        toast("Usuario guardado");
       } else {
         if (!username || !password) {
-          if (status) status.textContent = "Usuario y password son obligatorios";
+          toast("Escribe el usuario y la contraseña", "error");
           return;
         }
         const res = await apiFetch("/auth/admins", {
@@ -3939,21 +3626,26 @@ let currentAdminUserId = null;
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
-          if (status) status.textContent = data.error || "No autorizado";
+          toast(data.error || "No autorizado", "error");
           return;
         }
-        if (status) status.textContent = "Usuario creado";
+        toast("Usuario guardado");
       }
       resetAdminForm();
       await loadAdminUsers();
     } catch (err) {
       console.error("Error guardando admin", err);
-      if (status) status.textContent = "Error al guardar";
+      toast("Error al guardar", "error");
     }
   }
 
-  function setActive(page) {
-    document.querySelectorAll(".sidebar button").forEach((btn) => btn.classList.toggle("active", btn.dataset.page === page));
+  function setActive(section) {
+    document.querySelectorAll(".sidebar [data-page]").forEach((btn) => {
+      const active = btn.dataset.page === section;
+      btn.classList.toggle("active", active);
+      if (active) btn.setAttribute("aria-current", "page");
+      else btn.removeAttribute("aria-current");
+    });
   }
 
   function openContactModal(message) {
@@ -4141,523 +3833,166 @@ let currentAdminUserId = null;
     `;
   }
 
-  function hideAllSections() {
-    q("company-section").classList.add("hidden");
-    q("page-section").classList.add("hidden");
-    q("subs-section")?.classList.add("hidden");
-    q("contact-section")?.classList.add("hidden");
-    q("publications-section")?.classList.add("hidden");
-    q("academia-section")?.classList.add("hidden");
-    q("pagos-section")?.classList.add("hidden");
-    q("kdbweb-section")?.classList.add("hidden");
-    q("users-section")?.classList.add("hidden");
-    q("legales-section")?.classList.add("hidden");
-  }
+  // ── Secciones del panel ─────────────────────────────────────────────────
+  // save: muestra el botón "Guardar cambios" de la barra superior. view: página pública.
 
-  function switchToCompany() {
-    currentPage = null;
-    currentSection = "company";
-    setActive("company");
-    hideAllSections();
-    q("company-section").classList.remove("hidden");
-    loadPageVisibility();
-  }
+  const homeEditor = createHomeEditor({ apiFetch, setImgPicker, pages: HERO_PAGES });
+  const catalogEditor = createCatalogEditor({ apiFetch });
 
-  async function switchToLegales(pageKey) {
-    currentPage = null;
-    currentSection = "legales";
-    setActive("legales");
-    hideAllSections();
-    q("legales-section")?.classList.remove("hidden");
-    await loadLegalPage(pageKey || currentLegalPage);
-  }
-
-  async function switchToPage(page) {
-    currentPage = page;
-    currentSection = "page";
-    setActive(page);
-    hideAllSections();
-    q("page-section").classList.remove("hidden");
-    await loadPage(page);
-  }
-
-  async function switchToSubs() {
-    currentPage = null;
-    currentSection = "subs";
-    setActive("subs");
-    hideAllSections();
-    q("subs-section").classList.remove("hidden");
-    await loadSubscriptions();
-  }
-
-  async function switchToContact() {
-    currentPage = null;
-    currentSection = "contacto";
-    setActive("contacto");
-    hideAllSections();
-    q("contact-section").classList.remove("hidden");
-    await loadContactMessages();
-  }
-
-  async function switchToPublications() {
-    currentPage = null;
-    currentSection = "publicaciones";
-    setActive("publicaciones");
-    hideAllSections();
-    q("publications-section").classList.remove("hidden");
-    await loadPublicationsAdmin();
-  }
-
-  // ── Academia page content — dynamic rows ───────────────────────────────────
-
-  var BENEFIT_ICON_OPTS = [
-    ["docentes", "Graduación / Docentes"],
-    ["reloj",    "Reloj / Tiempo"],
-    ["escudo",   "Escudo / Seguridad"],
-    ["monitor",  "Monitor / Online"],
-    ["archivo",  "Archivo / Material"],
-    ["chat",     "Chat / Soporte"],
-    ["estrella", "Estrella / Calidad"],
-    ["personas", "Personas / Equipo"],
-    ["check",    "Check / Completado"],
-    ["rayo",     "Rayo / Dinamismo"],
-  ];
-
-  var BENEFIT_ICON_SVG = {
-    docentes: '<path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/>',
-    reloj:    '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
-    escudo:   '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
-    monitor:  '<rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/>',
-    archivo:  '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>',
-    chat:     '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
-    estrella: '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
-    personas: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
-    check:    '<polyline points="20 6 9 17 4 12"/>',
-    rayo:     '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>',
+  const SECTIONS = {
+    home: { el: "home-section", title: "Portada", desc: "Textos y fotos de la página de inicio.", view: "index.html", load: homeEditor.load, save: homeEditor.save },
+    catalogo: { el: "catalogo-section", title: "Página de cursos", desc: "Encabezado, cifras y testimonios del catálogo.", view: "academia.html", load: catalogEditor.load, save: catalogEditor.save },
+    nosotros: { el: "page-section", page: "nosotros", title: "Nosotros", desc: "Historia y equipo.", view: "nosotros.html", load: () => loadPage("nosotros"), save: savePage },
+    servicios: { el: "page-section", page: "servicios", title: "Servicios", desc: "Servicios que ofrece la firma.", view: "servicios.html", load: () => loadPage("servicios"), save: savePage },
+    publicaciones: { el: "publications-section", title: "Publicaciones", desc: "Artículos del blog y sus categorías.", view: "publicaciones.html", load: loadPublicationsAdmin },
+    kdbweb: { el: "kdbweb-section", title: "KATWeb", desc: "Base legal: constitución, tratados, legislación, jurisprudencia y doctrina.", view: "kdbweb.html", load: loadKdbwebAdmin },
+    legales: { el: "legales-section", title: "Textos legales", desc: "Términos, privacidad y cookies.", view: "terminos.html", load: () => loadLegalPage(currentLegalPage), save: saveLegalPage },
+    cursos: { el: "cursos-section", title: "Cursos", desc: "Catálogo y categorías, sincronizados con Moodle.", view: "academia.html", load: loadCoursesSection },
+    ordenes: { el: "ordenes-section", title: "Órdenes", desc: "Compras de cursos: pago, comprobante y matrícula.", load: loadOrdersSection },
+    alumnos: { el: "alumnos-section", title: "Alumnos", desc: "Personas que compraron o están matriculadas.", load: loadOrdersSection },
+    pagos: { el: "pagos-section", title: "Medios de pago", desc: "Cómo pagan los alumnos.", load: loadPagosAdmin, save: savePagosAdmin },
+    contacto: { el: "contact-section", title: "Contacto", desc: "Mensajes enviados desde el formulario del sitio.", load: loadContactMessages },
+    subs: { el: "subs-section", title: "Suscriptores", desc: "Correos registrados en el boletín.", load: loadSubscriptions },
+    company: { el: "company-section", title: "Empresa y redes", desc: "Datos de contacto y enlaces que aparecen en todo el sitio.", view: "index.html", load: loadCompany, save: saveCompany },
+    paginas: { el: "paginas-section", title: "Páginas visibles", desc: "Elige qué páginas pueden abrir los visitantes.", load: loadPageVisibility, save: savePageVisibility },
+    usuarios: { el: "users-section", title: "Usuarios", desc: "Quién puede entrar a este panel.", load: loadUsersSection },
   };
 
-  function benefitIconPreviewHtml(iconVal) {
-    if (!iconVal) return '<span style="color:#aaa;font-size:.75rem;">Sin ícono</span>';
-    const isUrl = iconVal.startsWith("http") || iconVal.startsWith("/");
-    if (isUrl) return '<img src="' + safe(iconVal) + '" alt="ícono" style="width:100%;height:100%;object-fit:contain;">';
-    const path = BENEFIT_ICON_SVG[iconVal] || BENEFIT_ICON_SVG.estrella;
-    return '<svg viewBox="0 0 24 24" fill="none" stroke="#06186d" stroke-width="1.8" style="width:22px;height:22px;">' + path + '</svg>';
-  }
-
-  function parseAcStoryJson(htmlStr) {
-    try {
-      var parsed = JSON.parse(htmlStr || "{}");
-      if (Array.isArray(parsed)) return { stats: parsed };
-      return parsed || {};
-    } catch (_) { return {}; }
-  }
-
-  // ── Stat rows ──
-  function makeAcStatRow(s) {
-    const row = document.createElement("div");
-    row.style.cssText = "display:flex;gap:.5rem;align-items:center;margin-bottom:.4rem;";
-    row.innerHTML =
-      '<input type="text" class="ac-stat-num" placeholder="6+" value="' + safe(s.num || "") + '" style="width:90px;flex-shrink:0" />' +
-      '<input type="text" class="ac-stat-label" placeholder="Cursos disponibles" value="' + safe(s.label || "") + '" style="flex:1" />' +
-      '<button type="button" class="secondary small-btn danger" style="flex-shrink:0;padding:.25rem .5rem;" title="Eliminar">✕</button>';
-    row.querySelector("button").addEventListener("click", function () { row.remove(); });
-    return row;
-  }
-
-  function renderAcStatRows(stats) {
-    const container = q("ac-stats-rows");
-    if (!container) return;
-    container.innerHTML = "";
-    (stats || []).forEach(function (s) { container.appendChild(makeAcStatRow(s)); });
-  }
-
-  function getAcStats() {
-    const container = q("ac-stats-rows");
-    if (!container) return [];
-    return Array.from(container.querySelectorAll(":scope > div")).map(function (row) {
-      return {
-        num:   (row.querySelector(".ac-stat-num")   || {}).value || "",
-        label: (row.querySelector(".ac-stat-label") || {}).value || "",
-      };
-    }).filter(function (s) { return s.num || s.label; });
-  }
-
-  // ── Intro bullet rows ──
-  function makeAcIntroBulletRow(text) {
-    const row = document.createElement("div");
-    row.style.cssText = "display:flex;gap:.5rem;align-items:center;margin-bottom:.35rem;";
-    row.innerHTML =
-      '<span style="color:#06186d;font-size:1rem;flex-shrink:0;">•</span>' +
-      '<input type="text" class="ac-intro-bullet-text" placeholder="Ej: Docentes con ejercicio activo" value="' + safe(text || "") + '" style="flex:1" />' +
-      '<button type="button" class="secondary small-btn danger" style="flex-shrink:0;padding:.25rem .5rem;" title="Eliminar">✕</button>';
-    row.querySelector("button").addEventListener("click", function () { row.remove(); });
-    return row;
-  }
-
-  function renderAcIntroBulletRows(bullets) {
-    const container = q("ac-intro-bullets-rows");
-    if (!container) return;
-    container.innerHTML = "";
-    (bullets || []).forEach(function (t) { container.appendChild(makeAcIntroBulletRow(t)); });
-  }
-
-  function getAcIntroBullets() {
-    const container = q("ac-intro-bullets-rows");
-    if (!container) return [];
-    return Array.from(container.querySelectorAll(".ac-intro-bullet-text"))
-      .map(function (inp) { return inp.value.trim(); })
-      .filter(Boolean);
-  }
-
-  // ── Benefit rows ──
-  function makeAcBenefitRow(b) {
-    const row = document.createElement("div");
-    row.style.cssText = "border:1px solid #e4e9f4;padding:.75rem;border-radius:6px;margin-bottom:.6rem;";
-    const iconVal = b.icon || b.icon_url || "estrella";
-    const isUrl = iconVal.startsWith("http") || iconVal.startsWith("/");
-    const iconOpts = '<option value="">— Ícono predefinido —</option>' + BENEFIT_ICON_OPTS.map(function (opt) {
-      return '<option value="' + opt[0] + '"' + (!isUrl && iconVal === opt[0] ? " selected" : "") + ">" + opt[1] + "</option>";
-    }).join("");
-
-    row.innerHTML =
-      '<div style="display:flex;gap:.5rem;margin-bottom:.5rem;align-items:center;">' +
-        '<input type="text" class="ac-benefit-title" placeholder="Título del beneficio" value="' + safe(b.title || "") + '" style="flex:1" />' +
-        '<button type="button" class="secondary small-btn danger" style="flex-shrink:0;padding:.25rem .5rem;" title="Eliminar">✕</button>' +
-      '</div>' +
-      '<input type="text" class="ac-benefit-desc" placeholder="Descripción breve" value="' + safe(b.description || "") + '" style="width:100%;box-sizing:border-box;margin-bottom:.6rem;" />' +
-      '<div class="ac-benefit-icon-wrap">' +
-        '<div class="ac-benefit-icon-preview-box" title="Vista previa del ícono">' + benefitIconPreviewHtml(iconVal) + '</div>' +
-        '<div style="flex:1;">' +
-          '<div class="image-picker-field" style="display:inline-flex;align-items:center;gap:.4rem;flex-wrap:wrap;background:none;border:none;padding:0;">' +
-            '<input type="hidden" class="ac-benefit-icon-val" value="' + safe(iconVal) + '">' +
-            '<button type="button" class="secondary small-btn media-picker-btn" style="font-size:.8rem;">Elegir imagen</button>' +
-          '</div>' +
-          '<span class="small muted" style="margin:0 .4rem;">o</span>' +
-          '<select class="ac-benefit-icon-preset" style="font-size:.8rem;">' + iconOpts + '</select>' +
-          '<p class="small muted" style="margin:.3rem 0 0;">Sube íconos a la carpeta <strong>iconos/</strong> de la galería de medios.</p>' +
-        '</div>' +
-      '</div>';
-
-    row.querySelector("button.danger").addEventListener("click", function () { row.remove(); });
-
-    const hiddenInput = row.querySelector(".ac-benefit-icon-val");
-    const previewBox  = row.querySelector(".ac-benefit-icon-preview-box");
-    const preset      = row.querySelector(".ac-benefit-icon-preset");
-
-    hiddenInput.addEventListener("input", function () {
-      const val = hiddenInput.value;
-      previewBox.innerHTML = benefitIconPreviewHtml(val);
-      const isImg = val.startsWith("http") || val.startsWith("/");
-      if (isImg) preset.value = "";
-    });
-
-    preset.addEventListener("change", function () {
-      if (preset.value) {
-        hiddenInput.value = preset.value;
-        hiddenInput.dispatchEvent(new Event("input"));
-      }
-    });
-
-    return row;
-  }
-
-  function renderAcBenefitRows(benefits) {
-    const container = q("ac-benefits-rows");
-    if (!container) return;
-    container.innerHTML = "";
-    (benefits || []).forEach(function (b) { container.appendChild(makeAcBenefitRow(b)); });
-  }
-
-  function getAcBenefits() {
-    const container = q("ac-benefits-rows");
-    if (!container) return [];
-    return Array.from(container.querySelectorAll(":scope > div")).map(function (row) {
-      return {
-        icon:        (row.querySelector(".ac-benefit-icon-val") || {}).value || "estrella",
-        title:       (row.querySelector(".ac-benefit-title")    || {}).value || "",
-        description: (row.querySelector(".ac-benefit-desc")     || {}).value || "",
-      };
-    }).filter(function (b) { return b.title || b.description; });
-  }
-
-  // ── Testimonial rows ──
-  function makeAcTestimonialRow(t) {
-    const row = document.createElement("div");
-    row.style.cssText = "border:1px solid #e4e9f4;padding:.75rem;border-radius:6px;margin-bottom:.6rem;";
-    row.innerHTML =
-      '<div style="display:flex;justify-content:flex-end;margin-bottom:.4rem;">' +
-        '<button type="button" class="secondary small-btn danger" style="padding:.25rem .5rem;" title="Eliminar">✕ Quitar</button>' +
-      '</div>' +
-      '<div style="margin-bottom:.4rem;">' +
-        '<label style="font-size:.8rem;color:#666;">Testimonio (cita del estudiante)</label>' +
-        '<textarea class="ac-testimonial-text" rows="3" placeholder="El curso me ayudó a entender..." style="width:100%;box-sizing:border-box;">' + safe(t.text || "") + '</textarea>' +
-      '</div>' +
-      '<div class="grid-2" style="gap:.5rem;">' +
-        '<div><label style="font-size:.8rem;color:#666;">Nombre del autor</label>' +
-          '<input type="text" class="ac-testimonial-author" placeholder="Geraldine M." value="' + safe(t.author || "") + '" /></div>' +
-        '<div><label style="font-size:.8rem;color:#666;">Cargo / empresa</label>' +
-          '<input type="text" class="ac-testimonial-role" placeholder="Contadora, MYPE Lima" value="' + safe(t.role || "") + '" /></div>' +
-        '<div><label style="font-size:.8rem;color:#666;">Iniciales (ej: G)</label>' +
-          '<input type="text" class="ac-testimonial-initials" placeholder="G" maxlength="2" value="' + safe(t.initials || "") + '" style="max-width:60px;" /></div>' +
-      '</div>';
-    row.querySelector("button.danger").addEventListener("click", function () { row.remove(); });
-    return row;
-  }
-
-  function renderAcTestimonialRows(testimonials) {
-    const container = q("ac-testimonials-rows");
-    if (!container) return;
-    container.innerHTML = "";
-    (testimonials || []).forEach(function (t) { container.appendChild(makeAcTestimonialRow(t)); });
-  }
-
-  function getAcTestimonials() {
-    const container = q("ac-testimonials-rows");
-    if (!container) return [];
-    return Array.from(container.querySelectorAll(":scope > div")).map(function (row) {
-      return {
-        text:     (row.querySelector(".ac-testimonial-text")     || {}).value || "",
-        author:   (row.querySelector(".ac-testimonial-author")   || {}).value || "",
-        role:     (row.querySelector(".ac-testimonial-role")     || {}).value || "",
-        initials: (row.querySelector(".ac-testimonial-initials") || {}).value || "",
-      };
-    }).filter(function (t) { return t.text || t.author; });
-  }
-
-  // ── Load / Save ──
-  async function loadAcademiaPageContent() {
-    const status = q("ac-page-status");
-    if (status) status.textContent = "Cargando...";
-    try {
-      const res = await apiFetch("/config/page/academia");
-      if (!res.ok) { if (status) status.textContent = "Error al cargar"; return; }
-      const data = await res.json();
-      const about = data.about || {};
-      const story = data.story || {};
-      const services = data.services || [];
-      const servicesMeta = data.services_meta || {};
-
-      // Parse extended JSON from story.html
-      const ac = parseAcStoryJson(story.html);
-
-      // Hero
-      setVal("ac-page-kicker",    about.primary_label || "");
-      setVal("ac-page-title",     about.title || "");
-      setVal("ac-page-desc",      about.content || "");
-      setImgPicker("ac-page-hero-image", about.image_url || "");
-
-      // Hero buttons (from JSON, fallback to about fields for backward compat)
-      const btn1 = ac.hero_btn1 || {};
-      const btn2 = ac.hero_btn2 || {};
-      setVal("ac-hero-btn1-label", btn1.label || about.secondary_label || "");
-      setVal("ac-hero-btn1-href",  btn1.href  || about.primary_href    || "");
-      setVal("ac-hero-btn2-label", btn2.label || "");
-      setVal("ac-hero-btn2-href",  btn2.href  || "");
-
-      // Stats
-      renderAcStatRows((ac.stats || []).filter(function (s) { return s.num || s.label; }));
-
-      // Intro section (from JSON)
-      const intro = ac.intro || {};
-      setVal("ac-intro-label",     intro.section_label || "");
-      setVal("ac-intro-title",     intro.title         || "");
-      setVal("ac-intro-text",      intro.text          || "");
-      setImgPicker("ac-intro-image", intro.image_url   || "");
-      setVal("ac-intro-btn-label", intro.btn_label     || "");
-      setVal("ac-intro-btn-href",  intro.btn_href      || "");
-      renderAcIntroBulletRows(intro.bullets || []);
-
-      // Benefits
-      setVal("ac-benefits-title", servicesMeta.title || "");
-      renderAcBenefitRows(services);
-
-      // Testimonials (from JSON)
-      renderAcTestimonialRows(ac.testimonials || []);
-
-      // CTA
-      setVal("ac-cta-title", story.title      || "");
-      setVal("ac-cta-desc",  story.paragraphs || "");
-      const ctaBtn = ac.cta_btn || {};
-      setVal("ac-cta-btn-label", ctaBtn.label || "");
-      setVal("ac-cta-btn-href",  ctaBtn.href  || "");
-
-      if (status) status.textContent = "";
-    } catch (err) {
-      console.error("Error cargando contenido academia", err);
-      if (status) status.textContent = "Error al cargar";
-    }
-  }
-
-  async function saveAcademiaPageContent() {
-    const status = q("ac-page-status");
-    if (status) status.textContent = "Guardando...";
-
-    const stats = getAcStats();
-    const benefits = getAcBenefits();
-    const testimonials = getAcTestimonials();
-    const bullets = getAcIntroBullets();
-
-    const acJson = {
-      stats,
-      hero_btn1: {
-        label: (q("ac-hero-btn1-label") || {}).value || "",
-        href:  (q("ac-hero-btn1-href")  || {}).value || "",
-      },
-      hero_btn2: {
-        label: (q("ac-hero-btn2-label") || {}).value || "",
-        href:  (q("ac-hero-btn2-href")  || {}).value || "",
-      },
-      intro: {
-        section_label: (q("ac-intro-label")     || {}).value || "",
-        title:         (q("ac-intro-title")      || {}).value || "",
-        text:          (q("ac-intro-text")       || {}).value || "",
-        image_url:     (q("ac-intro-image")      || {}).value || "",
-        btn_label:     (q("ac-intro-btn-label")  || {}).value || "",
-        btn_href:      (q("ac-intro-btn-href")   || {}).value || "",
-        bullets,
-      },
-      testimonials,
-      cta_btn: {
-        label: (q("ac-cta-btn-label") || {}).value || "",
-        href:  (q("ac-cta-btn-href")  || {}).value || "",
-      },
-    };
-
-    const payload = {
-      about: {
-        primary_label: (q("ac-page-kicker")    || {}).value || "",
-        title:         (q("ac-page-title")      || {}).value || "",
-        content:       (q("ac-page-desc")       || {}).value || "",
-        image_url:     (q("ac-page-hero-image") || {}).value || "",
-        primary_href:  "",
-        secondary_label: "",
-        secondary_href:  "",
-      },
-      story: {
-        title:        (q("ac-cta-title") || {}).value || "",
-        paragraphs:   (q("ac-cta-desc")  || {}).value || "",
-        content_html: JSON.stringify(acJson),
-      },
-      services_meta: { title: (q("ac-benefits-title") || {}).value || "" },
-      services:      benefits,
-      hero:          [],
-      team:          [],
-      team_meta:     {},
-    };
-
-    try {
-      const res = await apiFetch("/config/page/academia", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      if (!res.ok) throw new Error("save");
-      if (status) status.textContent = "✓ Contenido guardado";
-      setTimeout(() => { if (status) status.textContent = ""; }, 3000);
-    } catch (err) {
-      console.error("Error guardando contenido academia", err);
-      if (status) status.textContent = "Error al guardar";
-    }
-  }
-
-  async function switchToAcademia() {
-    currentPage = null;
-    currentSection = "academia";
-    setActive("academia");
-    hideAllSections();
-    q("academia-section").classList.remove("hidden");
-    bindAcademiaEvents();
+  async function loadCoursesSection() {
+    acCloseForm();
     await loadCourseCategories();
-    await loadPaymentConfigForOrders();
-    await loadAcademiaAdmin();
-    await loadAcademiaPageContent();
-    const saveBtn = q("ac-page-save");
-    if (saveBtn && !saveBtn._acPageBound) {
-      saveBtn._acPageBound = true;
-      saveBtn.addEventListener("click", saveAcademiaPageContent);
+    await renderCoursesAdmin();
+    // Moodle tarda varios segundos: se trabaja con lo guardado mientras responde
+    syncCoursesWithMoodle();
+  }
+
+  async function loadOrdersSection() {
+    await Promise.all([loadPaymentConfigForOrders(), reloadOrdersAndStudents()]);
+  }
+
+  async function loadUsersSection() {
+    resetAdminForm();
+    await loadAdminUsers();
+  }
+
+  let isDirty = false;
+
+  function setDirty(value) {
+    isDirty = value;
+    const canSave = !!SECTIONS[currentSection]?.save;
+    q("dirty-flag").hidden = !value;
+    q("section-discard").hidden = !(value && canSave);
+    q("section-save").hidden = !canSave;
+    q("section-save").disabled = !value;
+  }
+
+  const clearDirty = () => setDirty(false);
+
+  const confirmLeave = async () =>
+    !isDirty || confirmDialog("Tienes cambios sin guardar\nSi sales ahora se pierden.", { confirmLabel: "Salir sin guardar" });
+
+  async function loadSection() {
+    const key = currentSection;
+    const main = q("main");
+    main.setAttribute("aria-busy", "true");
+    try {
+      await SECTIONS[key].load();
+    } catch (err) {
+      console.error("Error cargando", key, err);
+      toast(err.message || "No se pudo cargar la sección", "error");
     }
+    if (key === currentSection) {
+      main.removeAttribute("aria-busy");
+      if (SECTIONS[key].save) clearDirty();
+    }
+  }
+
+  async function saveSection() {
+    const btn = q("section-save");
+    btn.disabled = true;
+    btn.textContent = "Guardando…";
+    try {
+      await SECTIONS[currentSection].save();
+      toast("Cambios guardados");
+      clearDirty();
+    } catch (err) {
+      console.error("Error guardando", currentSection, err);
+      toast(err.message || "No se pudo guardar", "error");
+      btn.disabled = false;
+    }
+    btn.textContent = "Guardar cambios";
+  }
+
+  function applySection(key) {
+    const section = SECTIONS[key];
+    currentSection = key;
+    currentPage = section.page || null;
+    setActive(key);
+    Object.values(SECTIONS).forEach(({ el }) => q(el).classList.add("hidden"));
+    q(section.el).classList.remove("hidden");
+    q("pub-edit-panel").classList.add("hidden");
+    q("kdbweb-edit-panel").classList.add("hidden");
+    setText("section-title", section.title);
+    setText("section-desc", section.desc);
+    document.title = `${section.title} | Panel Akatdemy`;
+    const view = q("section-view");
+    view.hidden = !section.view;
+    if (section.view) view.href = `../${section.view}`;
+    clearDirty();
+    window.scrollTo(0, 0);
+    return loadSection();
+  }
+
+  async function navigateToSection(key) {
+    if (!(await confirmLeave())) return;
+    pushAdminState(key);
+    await applySection(key);
   }
 
   // ── Pagos ──────────────────────────────────────────────────────────────────
 
-  let payBankData = [];
+  const payBankRowHtml = (bank) => `
+    <div class="rep-item pay-bank-row" data-rep-item>
+      <div class="rep-body"><div class="form-grid">
+        <div class="field"><label>Banco</label><input type="text" class="pb-name" placeholder="BCP" value="${escHtml(bank.bank_name || '')}"></div>
+        <div class="field"><label>Moneda</label><input type="text" class="pb-currency" placeholder="PEN" value="${escHtml(bank.currency || 'PEN')}"></div>
+        <div class="field full"><label>Titular</label><input type="text" class="pb-holder" value="${escHtml(bank.holder || '')}"></div>
+        <div class="field"><label>N° de cuenta</label><input type="text" class="pb-account" value="${escHtml(bank.account || '')}"></div>
+        <div class="field"><label>CCI</label><input type="text" class="pb-cci" value="${escHtml(bank.cci || '')}"></div>
+      </div></div>
+      ${repTools()}
+    </div>`;
 
-  function payBankRowHtml(bank, idx) {
-    return `
-      <div class="pay-bank-row" data-bi="${idx}" style="border:1px solid #e4e9f4;padding:1rem;margin-bottom:.6rem;">
-        <div class="grid-2" style="gap:.5rem;">
-          <div><label style="font-size:.78rem;">Nombre del banco</label><input type="text" class="pb-name" placeholder="BCP" value="${escHtml(bank.bank_name||'')}" /></div>
-          <div><label style="font-size:.78rem;">Moneda</label><input type="text" class="pb-currency" placeholder="PEN" style="max-width:80px;" value="${escHtml(bank.currency||'PEN')}" /></div>
-          <div class="full"><label style="font-size:.78rem;">Titular</label><input type="text" class="pb-holder" placeholder="Katarzyna Legal &amp; Tributario SAC" value="${escHtml(bank.holder||'')}" /></div>
-          <div><label style="font-size:.78rem;">N° de cuenta</label><input type="text" class="pb-account" placeholder="191-12345678-0-12" value="${escHtml(bank.account||'')}" /></div>
-          <div><label style="font-size:.78rem;">CCI</label><input type="text" class="pb-cci" placeholder="00219101234567801234" value="${escHtml(bank.cci||'')}" /></div>
-          <div style="display:flex;align-items:flex-end;">
-            <button type="button" class="secondary small-btn danger pb-del-btn" style="margin-top:auto;">Quitar</button>
-          </div>
-        </div>
-      </div>`;
-  }
-
-  function payRenderBanks() {
-    const container = q('pay-banks-list');
-    if (!container) return;
-    if (!payBankData.length) {
-      container.innerHTML = '<p class="small muted">Sin cuentas bancarias. Haz clic en "+ Agregar banco".</p>';
-      return;
-    }
-    container.innerHTML = payBankData.map((b, i) => payBankRowHtml(b, i)).join('');
-    container.querySelectorAll('.pb-del-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const row = btn.closest('.pay-bank-row');
-        const idx = parseInt(row.dataset.bi, 10);
-        payBankData.splice(idx, 1);
-        payRenderBanks();
-      });
+  function payGetBanks() {
+    return [...q('pay-banks-list').querySelectorAll('.pay-bank-row')].map((row) => {
+      const val = (key) => row.querySelector(`.pb-${key}`).value.trim();
+      return { bank_name: val('name'), currency: val('currency') || 'PEN', holder: val('holder'), account: val('account'), cci: val('cci') };
     });
   }
 
-  function payGetBanks() {
-    const container = q('pay-banks-list');
-    if (!container) return [];
-    return [...container.querySelectorAll('.pay-bank-row')].map(row => ({
-      bank_name: row.querySelector('.pb-name')?.value?.trim() || '',
-      currency:  row.querySelector('.pb-currency')?.value?.trim() || 'PEN',
-      holder:    row.querySelector('.pb-holder')?.value?.trim() || '',
-      account:   row.querySelector('.pb-account')?.value?.trim() || '',
-      cci:       row.querySelector('.pb-cci')?.value?.trim() || '',
-    }));
-  }
-
   async function loadPagosAdmin() {
-    try {
-      const res = await apiFetch('/api/payment-config');
-      if (!res.ok) return;
-      const data = await res.json();
-      setVal('pay-yape-number', data.yape_number || '');
-      setImgPicker('pay-yape-qr-url', data.yape_qr_url || '');
-      setVal('pay-plin-number', data.plin_number || '');
-      setImgPicker('pay-plin-qr-url', data.plin_qr_url || '');
-      payBankData = Array.isArray(data.bank_accounts) ? data.bank_accounts : [];
-      payRenderBanks();
-      const setToggle = (id, labelId, val) => {
-        const el = q(id); if (!el) return;
-        el.checked = val !== false;
-        const lbl = q(labelId); if (lbl) lbl.textContent = el.checked ? 'Habilitado' : 'Deshabilitado';
-        el.addEventListener('change', () => { if (lbl) lbl.textContent = el.checked ? 'Habilitado' : 'Deshabilitado'; });
-      };
-      setToggle('pay-yape-enabled', 'pay-yape-enabled-label', data.yape_enabled);
-      setToggle('pay-plin-enabled', 'pay-plin-enabled-label', data.plin_enabled);
-      setToggle('pay-bank-enabled', 'pay-bank-enabled-label', data.bank_enabled);
-      setToggle('pay-card-enabled', 'pay-card-enabled-label', data.card_enabled);
-      setVal('pay-card-link', data.card_link || '');
-    } catch (err) {
-      console.error('Error cargando config de pagos', err);
-    }
+    const res = await apiFetch('/api/payment-config');
+    if (!res.ok) throw new Error('No se pudieron cargar los medios de pago');
+    const data = await res.json();
+    setVal('pay-yape-number', data.yape_number || '');
+    setImgPicker('pay-yape-qr-url', data.yape_qr_url || '');
+    setVal('pay-plin-number', data.plin_number || '');
+    setImgPicker('pay-plin-qr-url', data.plin_qr_url || '');
+    const banks = Array.isArray(data.bank_accounts) ? data.bank_accounts : [];
+    q('pay-banks-list').innerHTML = banks.map(payBankRowHtml).join('');
+    const setToggle = (id, labelId, val) => {
+      const el = q(id); if (!el) return;
+      el.checked = val !== false;
+      const lbl = q(labelId); if (lbl) lbl.textContent = el.checked ? 'Habilitado' : 'Deshabilitado';
+    };
+    setToggle('pay-yape-enabled', 'pay-yape-enabled-label', data.yape_enabled);
+    setToggle('pay-plin-enabled', 'pay-plin-enabled-label', data.plin_enabled);
+    setToggle('pay-bank-enabled', 'pay-bank-enabled-label', data.bank_enabled);
+    setToggle('pay-card-enabled', 'pay-card-enabled-label', data.card_enabled);
+    setVal('pay-card-link', data.card_link || '');
   }
 
   async function savePagosAdmin() {
-    const status = q('pay-save-status');
-    if (status) status.textContent = 'Guardando…';
     const payload = {
       yape_number: (q('pay-yape-number')?.value || '').trim(),
       yape_qr_url: (q('pay-yape-qr-url')?.value || '').trim(),
@@ -4670,76 +4005,13 @@ let currentAdminUserId = null;
       card_enabled: !!q('pay-card-enabled')?.checked,
       card_link: (q('pay-card-link')?.value || '').trim(),
     };
-    try {
-      const res = await apiFetch('/config/payment', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-      if (!res.ok) throw new Error('save');
-      if (status) status.textContent = '✓ Guardado';
-      setTimeout(() => { if (status) status.textContent = ''; }, 3000);
-    } catch (err) {
-      if (status) status.textContent = 'Error al guardar';
-    }
+    const res = await apiFetch('/config/payment', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) throw new Error('No se pudieron guardar los medios de pago');
   }
-
-  let pagosBound = false;
-  async function switchToPagos() {
-    currentPage = null;
-    currentSection = "pagos";
-    setActive("pagos");
-    hideAllSections();
-    q("pagos-section").classList.remove("hidden");
-    await loadPagosAdmin();
-    if (!pagosBound) {
-      pagosBound = true;
-      q('pay-add-bank')?.addEventListener('click', () => {
-        payBankData.push({ bank_name: '', currency: 'PEN', holder: '', account: '', cci: '' });
-        payRenderBanks();
-      });
-      q('pay-save-btn')?.addEventListener('click', savePagosAdmin);
-    }
-  }
-
-  async function switchToKdbweb() {
-    currentPage = null;
-    currentSection = "kdbweb";
-    setActive("kdbweb");
-    hideAllSections();
-    q("kdbweb-section").classList.remove("hidden");
-    await loadKdbwebAdmin();
-  }
-
-  async function switchToUsers() {
-    currentPage = null;
-    currentSection = "usuarios";
-    setActive("usuarios");
-    hideAllSections();
-    q("users-section").classList.remove("hidden");
-    resetAdminForm();
-    await loadAdminUsers();
-  }
-
-  const applySection = async (section) => {
-    if (LEGAL_PAGE_SET.has(section)) return switchToLegales(section);
-    const normalized = adminSections.has(section) ? section : "company";
-    if (normalized === "company") return switchToCompany();
-    if (normalized === "subs") return switchToSubs();
-    if (normalized === "contacto") return switchToContact();
-    if (normalized === "publicaciones" || normalized === "publications") return switchToPublications();
-    if (normalized === "academia") return switchToAcademia();
-    if (normalized === "pagos") return switchToPagos();
-    if (normalized === "kdbweb") return switchToKdbweb();
-    if (normalized === "legales") return switchToLegales();
-    if (normalized === "usuarios") return switchToUsers();
-    return switchToPage(normalized);
-  };
-
-  const navigateToSection = async (section) => {
-    await applySection(section);
-    pushAdminState(section);
-  };
 
   function setupRichEditor(toolbarId, editorId) {
     const toolbar = q(toolbarId);
@@ -4774,7 +4046,7 @@ let currentAdminUserId = null;
         const selection = document.getSelection();
         const anchor = selection?.anchorNode ? selection.anchorNode.parentElement.closest("a") : null;
         const currentHref = anchor?.getAttribute("href") || "https://";
-        const url = prompt("Ingresa la URL del enlace:", currentHref);
+        const url = prompt("Dirección del enlace:", currentHref);
         if (!url) return;
         document.execCommand(cmd, false, url);
         ensureLinkTargets();
@@ -5262,7 +4534,7 @@ let currentAdminUserId = null;
         if (cmd === "insertHorizontalRule") return chain.setHorizontalRule().run();
         if (cmd === "createLink") {
           const previous = publicationEditor.getAttributes("link").href || "https://";
-          const href = prompt("Ingresa la URL del enlace:", previous);
+          const href = prompt("Dirección del enlace:", previous);
           if (!href) return;
           return chain.extendMarkRange("link").setLink({ href, target: "_blank", rel: "noopener noreferrer" }).run();
         }
@@ -5273,8 +4545,8 @@ let currentAdminUserId = null;
         if (cmd === "textAlignRight") return chain.setTextAlign("right").run();
         if (cmd === "textAlignJustify") return chain.setTextAlign("justify").run();
         if (cmd === "insertTable") {
-          const rows = Number.parseInt(prompt("Numero de filas:", "3"), 10);
-          const cols = Number.parseInt(prompt("Numero de columnas:", "3"), 10);
+          const rows = Number.parseInt(prompt("Número de filas:", "3"), 10);
+          const cols = Number.parseInt(prompt("Número de columnas:", "3"), 10);
           if (!Number.isFinite(rows) || !Number.isFinite(cols) || rows < 1 || cols < 1 || rows > 12 || cols > 8) return;
           return chain.insertTable({ rows, cols, withHeaderRow: true }).run();
         }
@@ -5327,7 +4599,7 @@ let currentAdminUserId = null;
     const select = ev.target.closest('.hero-href-select');
     if (!select) return;
     const fieldName = select.dataset.hrefField;
-    const card = select.closest('.hero-card');
+    const card = select.closest('.field');
     if (!card || !fieldName) return;
     const input = card.querySelector(`input[data-field="${fieldName}"]`);
     if (!input) return;
@@ -5341,7 +4613,7 @@ let currentAdminUserId = null;
     }
   });
 
-  document.addEventListener('click', (ev) => {
+  document.addEventListener('click', async (ev) => {
     const actionTarget = ev.target.closest('[data-action]');
     if (!actionTarget) return;
     const action = actionTarget.dataset.action;
@@ -5354,7 +4626,7 @@ let currentAdminUserId = null;
     if (action === 'contact-delete') {
       const id = Number(actionTarget.dataset.id);
       if (!id) return;
-      if (!confirm('Eliminar este mensaje?')) return;
+      if (!(await confirmDialog('¿Eliminar este mensaje?'))) return;
       const status = q("status-contact");
       if (status) status.textContent = "Eliminando...";
       apiFetch(`/api/contact/${id}`, { method: "DELETE" })
@@ -5394,8 +4666,8 @@ let currentAdminUserId = null;
     }
     if (action === 'pub-delete') {
       const id = Number(actionTarget.dataset.id);
-      if (!confirm('Eliminar publicación?')) return;
-      apiFetch(`/api/publications/${id}`, { method: 'DELETE' }).then(() => loadPublicationsAdmin()).catch(() => alert('Error al eliminar'));
+      if (!(await confirmDialog('¿Eliminar esta publicación?\nEsta acción no se puede deshacer.'))) return;
+      apiFetch(`/api/publications/${id}`, { method: 'DELETE' }).then(() => loadPublicationsAdmin()).catch(() => toast('Error al eliminar', "error"));
       return;
     }
     if (action === 'admin-edit') {
@@ -5407,24 +4679,24 @@ let currentAdminUserId = null;
     if (action === 'admin-delete') {
       const id = Number(actionTarget.dataset.id);
       if (!id) return;
-      if (!confirm('Eliminar usuario admin?')) return;
+      if (!(await confirmDialog('¿Eliminar este usuario?\nYa no podrá entrar al panel.'))) return;
       apiFetch(`/auth/admins/${id}`, { method: 'DELETE' })
         .then((res) => {
           if (!res.ok) throw new Error("Error");
           adminUsers = adminUsers.filter((u) => Number(u.id) !== id);
           renderAdminUsers();
         })
-        .catch(() => alert('Error al eliminar'));
+        .catch(() => toast('Error al eliminar', "error"));
       return;
     }
     if (action === 'delete-category') {
       const id = actionTarget.dataset.id;
       const cat = categoriesCache.find((c) => String(c.id) === String(id));
       if (cat && Number(cat.posts) > 0) {
-        alert(`No se puede eliminar. La categoria "${cat.name}" tiene ${cat.posts} publicacion(es). Cambia la categoria de esos posts antes de eliminar.`);
+        toast(`No se puede eliminar. La categoria "${cat.name}" tiene ${cat.posts} publicacion(es). Cambia la categoria de esos posts antes de eliminar.`, "error");
         return;
       }
-      if (!confirm('Eliminar categoria?')) return;
+      if (!(await confirmDialog('¿Eliminar esta categoría?'))) return;
       apiFetch(`/api/categories/${id}`, { method: 'DELETE' }).then(() => loadPublicationsAdmin());
       return;
     }
@@ -5441,7 +4713,7 @@ let currentAdminUserId = null;
       const res = await apiFetch("/auth/me");
       if (!res.ok) return false;
       const data = await res.json();
-      setCurrentAdminLabel(data.username ? `Usuario: ${data.username}` : "");
+      setCurrentAdminLabel(data.username ? data.username : "");
       return true;
     } catch (_) {
       return false;
@@ -5451,8 +4723,6 @@ let currentAdminUserId = null;
   const bindAuthHandlers = () => {
     const loginForm = q("admin-login-form");
     const status = q("admin-login-status");
-    const bootstrapBtn = q("admin-bootstrap-btn");
-    const bootstrapWrap = q("admin-bootstrap");
     if (loginForm && loginForm.dataset.bound !== "1") {
       loginForm.dataset.bound = "1";
       loginForm.addEventListener("submit", async (ev) => {
@@ -5468,11 +4738,13 @@ let currentAdminUserId = null;
           });
           const data = await res.json().catch(() => ({}));
           if (!res.ok) {
-            if (status) status.textContent = data.error || "Credenciales invalidas";
+            if (status) status.textContent = data.error || "Usuario o contraseña incorrectos";
             return;
           }
           setAuthToken(data.token || "");
-          setCurrentAdminLabel(data?.admin?.username ? `Usuario: ${data.admin.username}` : "");
+          setCurrentAdminLabel(data?.admin?.username ? data.admin.username : "");
+          if (status) status.textContent = "";
+          q("admin-login-password").value = "";
           showAuthOverlay(false);
           startAdmin();
         } catch (err) {
@@ -5480,44 +4752,6 @@ let currentAdminUserId = null;
         }
       });
     }
-    if (bootstrapBtn && bootstrapBtn.dataset.bound !== "1") {
-      bootstrapBtn.dataset.bound = "1";
-      bootstrapBtn.addEventListener("click", async () => {
-        if (status) status.textContent = "Creando admin...";
-        const username = getVal("admin-login-username");
-        const password = getVal("admin-login-password");
-        try {
-          const res = await apiFetch("/auth/bootstrap", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ username, password }),
-          });
-          const data = await res.json().catch(() => ({}));
-          if (!res.ok) {
-            if (status) status.textContent = data.error || "No se pudo crear";
-            return;
-          }
-          if (status) status.textContent = "Admin creado, ingresando...";
-          const loginRes = await apiFetch("/auth/login", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ username, password }),
-          });
-          const loginData = await loginRes.json().catch(() => ({}));
-          if (!loginRes.ok) {
-            if (status) status.textContent = loginData.error || "No se pudo ingresar";
-            return;
-          }
-          setAuthToken(loginData.token || "");
-          setCurrentAdminLabel(loginData?.admin?.username ? `Usuario: ${loginData.admin.username}` : "");
-          showAuthOverlay(false);
-          startAdmin();
-        } catch (_) {
-          if (status) status.textContent = "Error al crear admin";
-        }
-      });
-    }
-    if (bootstrapWrap) bootstrapWrap.classList.remove("hidden");
   };
 
   const bootstrapAuth = async () => {
@@ -5531,37 +4765,9 @@ let currentAdminUserId = null;
     bindAuthHandlers();
   };
 
-  function loadBrandLogo() {
-    fetch((window.API_BASE || '') + '/api/company')
-      .then(r => r.ok ? r.json() : null)
-      .then(data => {
-        if (!data) return;
-        const url = data.logo_url;
-        const name = data.name || 'Katarzyna';
-        const nameEl = document.getElementById('admin-sidebar-name');
-        if (nameEl) nameEl.textContent = name;
-        if (!url) return;
-        ['admin-header-logo', 'admin-sidebar-logo'].forEach(id => {
-          const img = document.getElementById(id);
-          if (img) { img.src = url; img.style.display = ''; }
-        });
-        const titleEl = document.getElementById('admin-header-title');
-        if (titleEl) titleEl.style.display = 'none';
-      })
-      .catch(() => {});
-  }
-
   function init() {
-    try {
-      loadBrandLogo();
-      loadCompany();
-      const initial = getSectionFromPath();
-      applySection(initial);
-      pushAdminState(initial, true);
-    } catch (err) {
-      console.error("Error init:", err);
-    }
-
+    initUi();
+    bindAcademiaEvents();
     const sidebarToggle = q("sidebar-toggle");
     const sidebarBackdrop = q("sidebar-backdrop");
     const sidebar = document.querySelector(".sidebar");
@@ -5576,7 +4782,7 @@ let currentAdminUserId = null;
     }
     if (sidebar) {
       sidebar.addEventListener("click", (ev) => {
-        if (ev.target.closest("button")) closeSidebar();
+        if (ev.target.closest("[data-page]")) closeSidebar();
       });
     }
 
@@ -5590,64 +4796,42 @@ let currentAdminUserId = null;
     };
 
     bind("admin-logout", async () => {
+      if (!(await confirmLeave())) return;
+      clearDirty();
       try {
         await apiFetch("/auth/logout", { method: "POST" });
       } catch (_) {}
       setAuthToken("");
       setCurrentAdminLabel("");
+      setText("admin-login-status", "");
       showAuthOverlay(true);
       bindAuthHandlers();
     });
 
     bind("admin-user-save", saveAdminUser);
     bind("admin-user-cancel", resetAdminForm);
+    bind("admin-user-new", () => openAdminUserForm({}));
 
-    bind("save-company", saveCompany);
-    bind("logo-open", openLogoPicker);
-    bind("logo-clear", () => {
-      setVal("c-logo-url", "");
-      setLogoPreview("");
-    });
-    bind("favicon-open", openFaviconPicker);
-    bind("favicon-clear", () => {
-      setVal("c-favicon-url", "");
-      setFaviconPreview("");
-    });
     bind("brochure-upload-btn", () => { const fi = q("c-brochure-file"); if (fi) fi.click(); });
     bind("brochure-clear-btn", async () => {
-      const status = q("status-brochure");
-      if (status) status.textContent = "Eliminando...";
+      if (!(await confirmDialog("¿Quitar el brochure?\nEl botón de descarga desaparecerá del pie.", { confirmLabel: "Quitar" }))) return;
       const res = await apiFetch("/api/brochure/delete", { method: "POST" });
-      if (status) status.textContent = res.ok ? "Brochure eliminado" : "Error al eliminar";
-      const display = q("c-brochure-display");
-      if (display && res.ok) display.textContent = "Sin archivo";
+      if (!res.ok) return toast("No se pudo quitar el brochure", "error");
+      setText("c-brochure-display", "Sin archivo");
+      toast("Brochure quitado");
     });
-    const brochureFileInput = q("c-brochure-file");
-    if (brochureFileInput) {
-      brochureFileInput.addEventListener("change", async (e) => {
-        const file = e.target.files && e.target.files[0];
-        if (!file) return;
-        const status = q("status-brochure");
-        if (status) status.textContent = "Subiendo...";
-        const formData = new FormData();
-        formData.append("file", file);
-        const res = await apiFetch("/api/brochure/upload", { method: "POST", body: formData });
-        if (res.ok) {
-          if (status) status.textContent = "Subido correctamente";
-          const display = q("c-brochure-display");
-          if (display) display.textContent = "brochure.pdf";
-        } else {
-          if (status) status.textContent = "Error al subir el archivo";
-        }
-        brochureFileInput.value = "";
-      });
-    }
-    bind("save-page-visibility", savePageVisibility);
-    bind("save-page", savePage);
-    bind("legal-save", saveLegalPage);
-    bind("legal-save-bottom", saveLegalPage);
-      bind("legal-cancel", () => loadLegalPage(currentLegalPage));
-      setupRichEditor("about-title-toolbar", "about-title-editor");
+    q("c-brochure-file").addEventListener("change", async (ev) => {
+      ev.stopPropagation(); // se publica al subirlo: no cuenta como cambio sin guardar
+      const file = ev.target.files[0];
+      if (!file) return;
+      setText("c-brochure-display", "Subiendo…");
+      const formData = new FormData();
+      formData.append("file", file);
+      const res = await apiFetch("/api/brochure/upload", { method: "POST", body: formData });
+      setText("c-brochure-display", res.ok ? "brochure.pdf" : "Error al subir");
+      toast(res.ok ? "Brochure publicado" : "No se pudo subir el PDF", res.ok ? "ok" : "error");
+      ev.target.value = "";
+    });
       setupRichEditor("about-toolbar", "about-content-editor");
       setupRichEditor("story-title-toolbar", "story-title-editor");
       setupRichEditor("story-toolbar", "story-content-editor");
@@ -5656,9 +4840,14 @@ let currentAdminUserId = null;
       setupRichEditor("kw-leg-right-toolbar",     "kw-leg-right-editor");
     setupRichEditor("legal-content-toolbar", "legal-content-editor");
     const legalSelect = q("legal-page-select");
-    if (legalSelect) {
-      legalSelect.addEventListener("change", () => loadLegalPage(legalSelect.value));
-    }
+    legalSelect.addEventListener("change", async (ev) => {
+      ev.stopPropagation();
+      const next = legalSelect.value;
+      legalSelect.value = currentLegalPage;
+      if (!(await confirmLeave())) return;
+      currentLegalPage = next;
+      loadSection();
+    });
     bind("add-pub-hero", () => {
       const cont = q("pub-hero-slides");
       if (!cont) return;
@@ -5690,10 +4879,6 @@ let currentAdminUserId = null;
       cont.insertAdjacentHTML("beforeend", teamCard(m, cont.children.length));
       initTeamDescriptionEditors(cont);
     });
-    bind("cancel-page", () => {
-      if (!currentPage) return;
-      loadPage(currentPage);
-    });
     bind("refresh-subs", () => {
       loadSubscriptions();
     });
@@ -5719,13 +4904,13 @@ let currentAdminUserId = null;
     bind("export-contact", () => {
       exportContactMessages();
     });
-    ["contact-filter-name", "contact-filter-email", "contact-filter-subject", "contact-filter-start", "contact-filter-end"].forEach((id) => {
+    ["contact-filter-text", "contact-filter-start", "contact-filter-end"].forEach((id) => {
       const el = q(id);
       if (el) el.addEventListener("input", () => applyContactFilters(true));
       if (el && el.tagName === "SELECT") el.addEventListener("change", () => applyContactFilters(true));
     });
     bind("contact-filter-clear", () => {
-      ["contact-filter-name", "contact-filter-email", "contact-filter-subject", "contact-filter-start", "contact-filter-end"].forEach((id) => {
+      ["contact-filter-text", "contact-filter-start", "contact-filter-end"].forEach((id) => {
         const el = q(id);
         if (el) el.value = "";
       });
@@ -5795,7 +4980,7 @@ let currentAdminUserId = null;
         // Merge into cache and open manage modal
         const idx = _ordersCache.findIndex(c => c.id === order.id);
         if (idx >= 0) _ordersCache[idx] = order; else _ordersCache.push(order);
-        await loadAcademiaAdmin();
+        await reloadOrdersAndStudents();
         openManageModal(order.id);
       } else {
         status.textContent = order.error || "Error al crear la orden.";
@@ -5831,8 +5016,8 @@ let currentAdminUserId = null;
       q("media-view-grid")?.classList.remove("active");
       renderMediaBrowser();
     });
-    bind("media-create-folder", () => {
-      const name = prompt("Nombre de la nueva carpeta:");
+    bind("media-create-folder", async () => {
+      const name = await promptDialog("Nombre de la nueva carpeta");
       if (!name) return;
       setMediaStatus("Creando carpeta...");
       apiFetch("/api/media/folder", {
@@ -5849,9 +5034,9 @@ let currentAdminUserId = null;
         })
         .catch(() => setMediaStatus("No se pudo crear la carpeta"));
     });
-    bind("media-delete-folder", () => {
+    bind("media-delete-folder", async () => {
       if (!currentMediaPrefix) { setMediaStatus("No hay carpeta seleccionada"); return; }
-      if (!confirm("¿Eliminar esta carpeta? Debe estar vacía.")) return;
+      if (!(await confirmDialog("¿Eliminar esta carpeta? Debe estar vacía."))) return;
       setMediaStatus("Eliminando carpeta...");
       apiFetch("/api/media/folder/delete", {
         method: "POST",
@@ -5866,7 +5051,7 @@ let currentAdminUserId = null;
         .catch(() => setMediaStatus("No se pudo eliminar la carpeta"));
     });
     bind("media-optimize-all", async () => {
-      if (!confirm("¿Optimizar todas las imágenes del bucket? Esto puede tardar varios minutos. Las imágenes ya optimizadas se saltarán automáticamente.")) return;
+      if (!(await confirmDialog("¿Optimizar todas las imágenes del bucket? Esto puede tardar varios minutos. Las imágenes ya optimizadas se saltarán automáticamente.", { confirmLabel: 'Optimizar', danger: false }))) return;
       const btn = q("media-optimize-all");
       if (btn) { btn.disabled = true; btn.textContent = "⏳ Optimizando..."; }
       setMediaStatus("Optimizando imágenes... esto puede tardar varios minutos.");
@@ -5909,7 +5094,7 @@ let currentAdminUserId = null;
     }
     const filesContainer = q("media-files");
     if (filesContainer) {
-      filesContainer.addEventListener("click", (ev) => {
+      filesContainer.addEventListener("click", async (ev) => {
         const actionBtn = ev.target.closest("button[data-action]");
         if (actionBtn) {
           ev.stopPropagation();
@@ -5917,7 +5102,7 @@ let currentAdminUserId = null;
           const key = actionBtn.dataset.key || actionBtn.closest("[data-key]")?.dataset.key || "";
           if (!key) return;
           if (action === "delete") {
-            if (!confirm("¿Eliminar esta imagen?")) return;
+            if (!(await confirmDialog("¿Eliminar esta imagen?"))) return;
             setMediaStatus("Eliminando imagen...");
             apiFetch("/api/media/delete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key }) })
               .then(r => r.json().catch(() => ({})).then(d => ({ r, d })))
@@ -5937,7 +5122,7 @@ let currentAdminUserId = null;
           }
           if (action === "rename") {
             const currentName = key.split("/").pop() || key;
-            const newName = prompt("Nuevo nombre:", currentName);
+            const newName = await promptDialog("Nuevo nombre de la imagen", currentName);
             if (!newName || newName === currentName) return;
             setMediaStatus("Renombrando imagen...");
             apiFetch("/api/media/rename", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key, new_name: newName }) })
@@ -6003,205 +5188,46 @@ let currentAdminUserId = null;
       loadKdbwebAdmin();
     });
     bind("kdbweb-save-edit", async () => {
-      const status = q("status-kdbweb-edit");
-      if (status) status.textContent = "Guardando...";
+      setText("status-kdbweb-edit", "Guardando…");
       await saveKdbwebEntries();
-      if (status) status.textContent = "Cambios guardados.";
+      setText("status-kdbweb-edit", "");
     });
     bind("kdbweb-cancel-edit", closeKdbwebForm);
 
-    const sidebarButtons = document.querySelectorAll(".sidebar button");
-    sidebarButtons.forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const page = btn.dataset.page;
-        navigateToSection(page);
-      });
+    document.querySelectorAll("[data-page], [data-goto]").forEach((btn) => {
+      btn.addEventListener("click", () => navigateToSection(btn.dataset.page || btn.dataset.goto));
+    });
+    bind("section-save", saveSection);
+    bind("section-discard", loadSection);
+    bind("pay-add-bank", () => {
+      q("pay-banks-list").insertAdjacentHTML("beforeend", payBankRowHtml({}));
+      setDirty(true);
+    });
+    document.querySelectorAll('.pay-toggle input[id]').forEach((input) => {
+      input.addEventListener("change", () => setText(`${input.id}-label`, input.checked ? "Habilitado" : "Deshabilitado"));
     });
 
-    q("hero-slides").addEventListener("click", (ev) => {
-      if (ev.target.dataset.action === "remove-hero") {
-        const card = ev.target.closest(".hero-card");
-        if (card) card.remove();
+    // Cualquier edición en un formulario marca la sección como pendiente de guardar
+    const trackChanges = (ev) => {
+      if (ev.target.closest("[data-no-dirty]")) return;
+      if (SECTIONS[currentSection].save || ev.target.closest(".edit-panel, .rep-list")) setDirty(true);
+    };
+    q("main").addEventListener("input", trackChanges);
+    q("main").addEventListener("change", trackChanges);
+    window.addEventListener("beforeunload", (ev) => {
+      if (isDirty) ev.preventDefault();
+    });
+    document.addEventListener("keydown", (ev) => {
+      if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "s") {
+        ev.preventDefault();
+        if (!q("section-save").hidden && !q("section-save").disabled) saveSection();
+      }
+      if (ev.key === "Escape" && !document.querySelector("dialog[open]")) {
+        document.querySelectorAll(".modal-overlay:not(.hidden)").forEach((modal) => modal.classList.add("hidden"));
+        closeMediaModal();
+        closeContactModal();
       }
     });
-    const kdbwebHeroSlidesEl = q("kdbweb-hero-slides");
-    if (kdbwebHeroSlidesEl) {
-      kdbwebHeroSlidesEl.addEventListener("click", (ev) => {
-        if (ev.target.dataset.action === "remove-hero") {
-          const card = ev.target.closest(".hero-card");
-          if (card) card.remove();
-        }
-      });
-    }
-    const heroContainer = q("hero-slides");
-    if (heroContainer) {
-      let draggedHero = null;
-      heroContainer.addEventListener("dragstart", (ev) => {
-        draggedHero = ev.target.closest(".hero-card");
-        if (!draggedHero) return;
-        ev.dataTransfer.effectAllowed = "move";
-        ev.dataTransfer.setData("text/plain", "hero");
-      });
-      heroContainer.addEventListener("dragover", (ev) => {
-        ev.preventDefault();
-        const target = ev.target.closest(".hero-card");
-        if (!target || target === draggedHero) return;
-        target.classList.add("drag-over");
-      });
-      heroContainer.addEventListener("dragleave", (ev) => {
-        const target = ev.target.closest(".hero-card");
-        if (target) target.classList.remove("drag-over");
-      });
-      heroContainer.addEventListener("drop", (ev) => {
-        ev.preventDefault();
-        const target = ev.target.closest(".hero-card");
-        if (!draggedHero || !target || target === draggedHero) return;
-        target.classList.remove("drag-over");
-        const nodes = Array.from(heroContainer.querySelectorAll(".hero-card"));
-        const draggedIndex = nodes.indexOf(draggedHero);
-        const targetIndex = nodes.indexOf(target);
-        if (draggedIndex < targetIndex) {
-          heroContainer.insertBefore(draggedHero, target.nextSibling);
-        } else {
-          heroContainer.insertBefore(draggedHero, target);
-        }
-        draggedHero = null;
-      });
-      heroContainer.addEventListener("dragend", () => {
-        draggedHero = null;
-        heroContainer.querySelectorAll(".hero-card").forEach((c) => c.classList.remove("drag-over"));
-      });
-    }
-
-    const kdbwebHeroContainer = q("kdbweb-hero-slides");
-    if (kdbwebHeroContainer) {
-      let draggedHero = null;
-      kdbwebHeroContainer.addEventListener("dragstart", (ev) => {
-        draggedHero = ev.target.closest(".hero-card");
-        if (!draggedHero) return;
-        ev.dataTransfer.effectAllowed = "move";
-        ev.dataTransfer.setData("text/plain", "hero");
-      });
-      kdbwebHeroContainer.addEventListener("dragover", (ev) => {
-        ev.preventDefault();
-        const target = ev.target.closest(".hero-card");
-        if (!target || target === draggedHero) return;
-        target.classList.add("drag-over");
-      });
-      kdbwebHeroContainer.addEventListener("dragleave", (ev) => {
-        const target = ev.target.closest(".hero-card");
-        if (target) target.classList.remove("drag-over");
-      });
-      kdbwebHeroContainer.addEventListener("drop", (ev) => {
-        ev.preventDefault();
-        const target = ev.target.closest(".hero-card");
-        if (!draggedHero || !target || target === draggedHero) return;
-        target.classList.remove("drag-over");
-        const nodes = Array.from(kdbwebHeroContainer.querySelectorAll(".hero-card"));
-        const draggedIndex = nodes.indexOf(draggedHero);
-        const targetIndex = nodes.indexOf(target);
-        if (draggedIndex < targetIndex) {
-          kdbwebHeroContainer.insertBefore(draggedHero, target.nextSibling);
-        } else {
-          kdbwebHeroContainer.insertBefore(draggedHero, target);
-        }
-        draggedHero = null;
-      });
-      kdbwebHeroContainer.addEventListener("dragend", () => {
-        draggedHero = null;
-        kdbwebHeroContainer.querySelectorAll(".hero-card").forEach((c) => c.classList.remove("drag-over"));
-      });
-    }
-
-    const teamCards = q("team-cards");
-    teamCards.addEventListener("click", (ev) => {
-      if (ev.target.dataset.action === "remove-team") {
-        const card = ev.target.closest(".team-card-admin");
-        if (card) card.remove();
-      }
-    });
-
-    let draggedCard = null;
-    teamCards.addEventListener("dragstart", (ev) => {
-      draggedCard = ev.target.closest(".team-card-admin");
-      if (!draggedCard) return;
-      ev.dataTransfer.effectAllowed = "move";
-      ev.dataTransfer.setData("text/plain", draggedCard.dataset.uid || "");
-    });
-    teamCards.addEventListener("dragover", (ev) => {
-      ev.preventDefault();
-      const target = ev.target.closest(".team-card-admin");
-      if (!target || target === draggedCard) return;
-      target.classList.add("drag-over");
-    });
-    teamCards.addEventListener("dragleave", (ev) => {
-      const target = ev.target.closest(".team-card-admin");
-      if (target) target.classList.remove("drag-over");
-    });
-    teamCards.addEventListener("drop", (ev) => {
-      ev.preventDefault();
-      const target = ev.target.closest(".team-card-admin");
-      if (!draggedCard || !target || target === draggedCard) return;
-      target.classList.remove("drag-over");
-      const rect = target.getBoundingClientRect();
-      const before = ev.clientY < rect.top + rect.height / 2;
-      if (before) {
-        teamCards.insertBefore(draggedCard, target);
-      } else {
-        teamCards.insertBefore(draggedCard, target.nextSibling);
-      }
-      draggedCard = null;
-    });
-    teamCards.addEventListener("dragend", () => {
-      draggedCard = null;
-      teamCards.querySelectorAll(".team-card-admin").forEach((c) => c.classList.remove("drag-over"));
-    });
-
-    const servicesCards = q("services-cards");
-    if (servicesCards) {
-      servicesCards.addEventListener("click", (ev) => {
-        if (ev.target.dataset.action === "remove-service") {
-          const card = ev.target.closest(".service-card-admin");
-          if (card) card.remove();
-        }
-      });
-      let draggedSvc = null;
-      servicesCards.addEventListener("dragstart", (ev) => {
-        draggedSvc = ev.target.closest(".service-card-admin");
-        if (!draggedSvc) return;
-        ev.dataTransfer.effectAllowed = "move";
-        ev.dataTransfer.setData("text/plain", "service");
-      });
-      servicesCards.addEventListener("dragover", (ev) => {
-        ev.preventDefault();
-        const target = ev.target.closest(".service-card-admin");
-        if (!target || target === draggedSvc) return;
-        target.classList.add("drag-over");
-      });
-      servicesCards.addEventListener("dragleave", (ev) => {
-        const target = ev.target.closest(".service-card-admin");
-        if (target) target.classList.remove("drag-over");
-      });
-      servicesCards.addEventListener("drop", (ev) => {
-        ev.preventDefault();
-        const target = ev.target.closest(".service-card-admin");
-        if (!draggedSvc || !target || target === draggedSvc) return;
-        target.classList.remove("drag-over");
-        const nodes = Array.from(servicesCards.querySelectorAll(".service-card-admin"));
-        const draggedIndex = nodes.indexOf(draggedSvc);
-        const targetIndex = nodes.indexOf(target);
-        if (draggedIndex < targetIndex) {
-          servicesCards.insertBefore(draggedSvc, target.nextSibling);
-        } else {
-          servicesCards.insertBefore(draggedSvc, target);
-        }
-        draggedSvc = null;
-      });
-      servicesCards.addEventListener("dragend", () => {
-        draggedSvc = null;
-        servicesCards.querySelectorAll(".service-card-admin").forEach((c) => c.classList.remove("drag-over"));
-      });
-    }
 
     const subsBody = q("subs-body");
     if (subsBody) {
@@ -6277,7 +5303,7 @@ let currentAdminUserId = null;
         draggedItem = null;
         syncKdbwebEntriesFromDom();
         renderKdbwebTree();
-        setText("status-kdbweb", "Cambios listos para guardar.");
+        setDirty(true);
       });
       kdbwebTree.addEventListener("dragend", () => {
         if (draggedItem) draggedItem.classList.remove("dragging");
@@ -6285,12 +5311,21 @@ let currentAdminUserId = null;
         clearHints();
       });
     }
+
+    const initial = getSectionFromPath();
+    pushAdminState(initial, true);
+    applySection(initial);
+    if (initial !== "paginas") loadPageVisibility().catch((err) => console.error(err));
   }
 
   document.addEventListener("DOMContentLoaded", bootstrapAuth);
-  window.addEventListener("popstate", (ev) => {
+  window.addEventListener("popstate", async (ev) => {
+    if (!adminInitialized) return;
     const section = ev.state?.section || getSectionFromPath();
-    applySection(section);
+    if (section === currentSection) return;
+    const previous = currentSection;
+    if (await confirmLeave()) applySection(section);
+    else pushAdminState(previous);
   });
 
   // filtros publicaciones
@@ -6343,22 +5378,3 @@ let currentAdminUserId = null;
     renderPublicationsTable();
   });
 })();
-
-
-
-
-document.addEventListener("click", (ev) => {
-  const btn = ev.target.closest(".collapse-btn");
-  if (!btn) return;
-  const targetId = btn.dataset.collapseTarget;
-  if (!targetId) return;
-  const body = document.getElementById(targetId);
-  if (!body) return;
-  body.classList.toggle("collapsed");
-  btn.textContent = body.classList.contains("collapsed") ? "+" : "-";
-});
-
-
-
-
-

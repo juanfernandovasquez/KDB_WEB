@@ -3,798 +3,403 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Panel Admin · Katarzyna</title>
-  <link rel="stylesheet" href="./admin.css?v=20260926a">
+  <meta name="robots" content="noindex">
+  <title>Panel | Akatdemy</title>
+  <link rel="stylesheet" href="./admin.css?v=20261230">
 </head>
 <body>
-  <header>
-    <div class="header-brand">
-      <button type="button" class="sidebar-toggle" id="sidebar-toggle" aria-label="Abrir menu">
-        <span></span><span></span><span></span>
-      </button>
-      <img id="admin-header-logo" src="" alt="Katarzyna" class="header-logo" style="display:none" />
-      <span class="header-title" id="admin-header-title">Panel Admin</span>
-    </div>
-    <div class="admin-user">
-      <span id="admin-user-label"></span>
-      <button type="button" class="secondary small-btn" id="admin-logout">Salir</button>
-    </div>
-  </header>
-  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
   <div class="layout">
-    <aside class="sidebar">
-      <nav class="sidebar-nav">
-        <p class="sidebar-group-label">Sitio web</p>
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-brand"><img src="../assets/akatdemy-logo-blanco.png" alt="Akatdemy" width="287" height="42"><span>Panel de administración</span></div>
+      <nav aria-label="Secciones del panel">
+        <p class="nav-label">Sitio web</p>
         <ul>
-          <li><button type="button" data-page="company" class="active">
-            <svg class="sb-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg>Empresa
-          </button></li>
-          <li><button type="button" data-page="home">
-            <svg class="sb-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>Inicio
-          </button></li>
-          <li><button type="button" data-page="nosotros">
-            <svg class="sb-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>Nosotros
-          </button></li>
-          <li><button type="button" data-page="servicios">
-            <svg class="sb-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>Servicios
-          </button></li>
-          <li><button type="button" data-page="publicaciones">
-            <svg class="sb-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>Publicaciones
-          </button></li>
+          <li><button type="button" data-page="home"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.500L12 3l9 7.500V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Portada</span></button></li>
+          <li><button type="button" data-page="catalogo"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.500"/><rect x="14" y="3" width="7" height="7" rx="1.500"/><rect x="3" y="14" width="7" height="7" rx="1.500"/><rect x="14" y="14" width="7" height="7" rx="1.500"/></svg><span>Página de cursos</span></button></li>
+          <li><button type="button" data-page="nosotros"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.500"/><path d="M2.500 20a6.500 6.500 0 0 1 13 0M16 4.800a3.500 3.500 0 0 1 0 6.400M18 14.200a6.500 6.500 0 0 1 3.500 5.800"/></svg><span>Nosotros</span></button></li>
+          <li><button type="button" data-page="servicios"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12.500h18"/></svg><span>Servicios</span></button></li>
+          <li><button type="button" data-page="publicaciones"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h13v16H6a2 2 0 0 1-2-2zM17 9h3v9a2 2 0 0 1-2 2M8 8h5M8 12h5M8 16h3"/></svg><span>Publicaciones</span></button></li>
+          <li><button type="button" data-page="kdbweb"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M7 21h10M5 6h14M5 6l-3 7a3 3 0 0 0 6 0zM19 6l-3 7a3 3 0 0 0 6 0z"/></svg><span>KATWeb</span></button></li>
+          <li><button type="button" data-page="legales"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg><span>Textos legales</span></button></li>
         </ul>
-
-        <p class="sidebar-group-label">Akatdemy</p>
+        <p class="nav-label">Academia</p>
         <ul>
-          <li><button type="button" data-page="academia">
-            <svg class="sb-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>Akatdemy
-          </button></li>
-          <li><button type="button" data-page="pagos">
-            <svg class="sb-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>Pagos
-          </button></li>
+          <li><button type="button" data-page="cursos"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 9L12 4 2 9l10 5zM6 11.500V17c3 2.700 9 2.700 12 0v-5.500"/></svg><span>Cursos</span></button></li>
+          <li><button type="button" data-page="ordenes"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2zM9 8h6M9 12h6"/></svg><span>Órdenes</span></button></li>
+          <li><button type="button" data-page="alumnos"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.500"/><path d="M2.500 20a6.500 6.500 0 0 1 13 0M16 4.800a3.500 3.500 0 0 1 0 6.400M18 14.200a6.500 6.500 0 0 1 3.500 5.800"/></svg><span>Alumnos</span></button></li>
+          <li><button type="button" data-page="pagos"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10l9-6 9 6zM5 10v8M10 10v8M14 10v8M19 10v8M3 21h18"/></svg><span>Medios de pago</span></button></li>
         </ul>
-
-        <p class="sidebar-group-label">Legal</p>
+        <p class="nav-label">Mensajes</p>
         <ul>
-          <li><button type="button" data-page="kdbweb">
-            <svg class="sb-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>KATWeb
-          </button></li>
+          <li><button type="button" data-page="contacto"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3.500 7l8.500 6 8.500-6"/></svg><span>Contacto</span></button></li>
+          <li><button type="button" data-page="subs"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v12H9l-5 4z"/></svg><span>Suscriptores</span></button></li>
         </ul>
-
-        <p class="sidebar-group-label">Gestión</p>
+        <p class="nav-label">Configuración</p>
         <ul>
-          <li><button type="button" data-page="subs">
-            <svg class="sb-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>Suscriptores
-          </button></li>
-          <li><button type="button" data-page="contacto">
-            <svg class="sb-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Contactos
-          </button></li>
-          <li><button type="button" data-page="legales">
-            <svg class="sb-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>Legales
-          </button></li>
-          <li><button type="button" data-page="usuarios">
-            <svg class="sb-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/><circle cx="18" cy="8" r="3"/><path d="M20 19c0-2.7-1.8-4.9-4-5.8"/></svg>Usuarios
-          </button></li>
+          <li><button type="button" data-page="company"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16M16 9h2a2 2 0 0 1 2 2v10M2 21h20M8 7h4M8 11h4M8 15h4"/></svg><span>Empresa y redes</span></button></li>
+          <li><button type="button" data-page="paginas"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.500-7 10-7 10 7 10 7-3.500 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span>Páginas visibles</span></button></li>
+          <li><button type="button" data-page="usuarios"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="5"/><path d="M11.500 11.500L21 2M16 7l3 3"/></svg><span>Usuarios</span></button></li>
         </ul>
       </nav>
+      <div class="sidebar-user"><span id="admin-user-label"></span><button type="button" id="admin-logout"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg><span>Salir</span></button></div>
     </aside>
-    <main>
-      <section id="company-section">
-        <h2>Datos de la empresa</h2>
-        <div class="grid-2">
-          <div><label>Nombre</label><input id="c-name" type="text"></div>
-          <div><label>Tagline</label><input id="c-tagline" type="text"></div>
-          <div><label>Telefono</label><input id="c-phone" type="text"></div>
-          <div><label>Email</label><input id="c-email" type="email"></div>
-          <div class="full"><label>Direccion</label><input id="c-address" type="text"></div>
-          <div><label>LinkedIn</label><input id="c-linkedin" type="text"></div>
-          <div><label>Facebook</label><input id="c-facebook" type="text"></div>
-          <div><label>Instagram</label><input id="c-instagram" type="text"></div>
-        </div>
-        <div class="row row-space-top">
-          <button class="cta" id="save-company">Guardar datos</button>
-          <span class="status" id="status-company"></span>
-        </div>
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
 
-        <div class="section-card">
-          <div class="section-head spaced">
-            <div>
-              <h3>Logo del sitio</h3>
-              <p class="small">Selecciona el logo que se mostrará en navegación y footer.</p>
-            </div>
-          </div>
-          <div class="logo-picker">
-            <div class="logo-preview">
-              <img id="c-logo-preview" src="" alt="Logo seleccionado">
-            </div>
-            <div class="logo-actions">
-              <label>Logo seleccionado</label>
-              <div class="logo-url" id="c-logo-url-display">Sin seleccionar</div>
-              <input id="c-logo-url" type="hidden">
-              <div class="row row-space-top">
-                <button class="secondary small-btn" id="logo-open">Elegir en galería</button>
-                <button class="secondary small-btn" id="logo-clear">Quitar logo</button>
+    <div class="workspace">
+      <header class="topbar">
+        <button type="button" class="sidebar-toggle" id="sidebar-toggle" aria-label="Abrir menú"><span></span><span></span><span></span></button>
+        <div class="topbar-title"><h1 id="section-title">Panel</h1><p id="section-desc"></p></div>
+        <div class="topbar-actions">
+          <span class="dirty-flag" id="dirty-flag" hidden>Cambios sin guardar</span>
+          <a class="ghost button-link" id="section-view" target="_blank" rel="noopener" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg><span>Ver en el sitio</span></a>
+          <button type="button" class="ghost" id="section-discard" hidden>Descartar</button>
+          <button type="button" class="cta" id="section-save" hidden>Guardar cambios</button>
+        </div>
+      </header>
+      <main id="main">
+
+      <section id="home-section" class="hidden">
+        <div class="home-editor">
+          <div class="home-editor-form">
+        <div class="card" id="home-card-hero">
+          <div class="card-head"><div><h2>Encabezado</h2><p>Lo primero que se ve al entrar.</p></div></div>
+          <div class="form-grid">
+            <div class="field full"><label for="home-hero-title">Título principal</label><textarea id="home-hero-title" rows="2" data-home="hero.title"></textarea></div>
+            <div class="field full"><label for="home-hero-text">Texto</label><textarea id="home-hero-text" rows="3" data-home="hero.text"></textarea></div>
+            <div class="field"><label for="home-hero-btn_label">Texto del botón</label><input type="text" id="home-hero-btn_label" data-home="hero.btn_label"></div>
+            <div class="field" data-link-field><label for="home-hero-btn_href-page">El botón lleva a</label><select id="home-hero-btn_href-page" class="form-select" data-link-page></select><input type="text" id="home-hero-btn_href" data-home="hero.btn_href" data-link-url placeholder="https://…" aria-label="El botón lleva a: dirección"></div>
+            <div class="field">
+              <label>Foto</label>
+              <div class="image-picker-field">
+                <input type="hidden" id="home-hero-image_url" data-home="hero.image_url">
+                <div class="img-picker-preview">
+                  <img class="img-picker-thumb" alt="Vista previa" style="display:none">
+                  <span class="img-picker-empty">Sin imagen</span>
+                </div>
+                <div class="img-picker-actions">
+                  <button type="button" class="secondary small-btn media-picker-btn">Elegir imagen</button>
+                  <button type="button" class="ghost small-btn img-picker-clear" style="display:none">Quitar</button>
+                </div>
               </div>
             </div>
+            <div class="field"><label for="home-hero-image_alt">Descripción de la foto</label><input type="text" id="home-hero-image_alt" data-home="hero.image_alt"><p class="hint">La leen los lectores de pantalla y Google.</p></div>
           </div>
         </div>
 
-        <div class="section-card">
-          <div class="section-head spaced">
-            <div>
-              <h3>Favicon del sitio</h3>
-              <p class="small">Icono que aparece en la pestaña del navegador.</p>
-            </div>
-          </div>
-          <div class="logo-picker">
-            <div class="logo-preview">
-              <img id="c-favicon-preview" src="" alt="Favicon seleccionado">
-            </div>
-            <div class="logo-actions">
-              <label>Favicon seleccionado</label>
-              <div class="logo-url" id="c-favicon-display">Sin seleccionar</div>
-              <input id="c-favicon-url" type="hidden">
-              <div class="row row-space-top">
-                <button class="secondary small-btn" id="favicon-open">Elegir en galería</button>
-                <button class="secondary small-btn" id="favicon-clear">Quitar favicon</button>
+        <div class="card" id="home-card-intro">
+          <div class="card-head"><div><h2>Conocimiento legal</h2></div></div>
+          <div class="form-grid">
+            <div class="field full"><label for="home-intro-title">Título</label><input type="text" id="home-intro-title" data-home="intro.title"></div>
+            <div class="field full"><label for="home-intro-text">Texto</label><textarea id="home-intro-text" rows="4" data-home="intro.text"></textarea></div>
+            <div class="field">
+              <label>Foto</label>
+              <div class="image-picker-field">
+                <input type="hidden" id="home-intro-image_url" data-home="intro.image_url">
+                <div class="img-picker-preview">
+                  <img class="img-picker-thumb" alt="Vista previa" style="display:none">
+                  <span class="img-picker-empty">Sin imagen</span>
+                </div>
+                <div class="img-picker-actions">
+                  <button type="button" class="secondary small-btn media-picker-btn">Elegir imagen</button>
+                  <button type="button" class="ghost small-btn img-picker-clear" style="display:none">Quitar</button>
+                </div>
               </div>
             </div>
+            <div class="field"><label for="home-intro-image_alt">Descripción de la foto</label><input type="text" id="home-intro-image_alt" data-home="intro.image_alt"></div>
+          </div>
+          <div class="list-head"><h3>Puntos destacados</h3><button type="button" class="secondary small-btn" id="home-bullet-add">Agregar punto</button></div>
+          <div class="rep-list" id="home-bullets"></div>
+        </div>
+
+        <div class="card" id="home-card-purpose">
+          <div class="card-head"><div><h2>Misión y visión</h2></div></div>
+          <div class="form-grid">
+            <div class="field full"><label for="home-mission-title">Título de la misión</label><input type="text" id="home-mission-title" data-home="mission.title"></div>
+            <div class="field full"><label for="home-mission-text">Texto de la misión</label><textarea id="home-mission-text" rows="5" data-home="mission.text"></textarea></div>
+            <div class="field full"><label for="home-vision-title">Título de la visión</label><input type="text" id="home-vision-title" data-home="vision.title"></div>
+            <div class="field full"><label for="home-vision-text">Texto de la visión</label><textarea id="home-vision-text" rows="5" data-home="vision.text"></textarea></div>
           </div>
         </div>
 
-        <div class="section-card">
-          <div class="section-head spaced">
-            <div>
-              <h3>Brochure descargable</h3>
-              <p class="small">PDF que se descarga al hacer clic en el botón del footer.</p>
-            </div>
-          </div>
-          <div class="logo-picker">
-            <div class="logo-actions">
-              <label>Archivo actual</label>
-              <div class="logo-url" id="c-brochure-display">Sin archivo</div>
-              <div class="row row-space-top">
-                <button class="secondary small-btn" id="brochure-upload-btn">Subir PDF</button>
-                <button class="secondary small-btn" id="brochure-clear-btn">Quitar brochure</button>
-              </div>
-              <input type="file" id="c-brochure-file" accept=".pdf,application/pdf" style="display:none;">
-            </div>
-          </div>
-          <span class="status" id="status-brochure"></span>
+        <div class="card" id="home-card-benefits">
+          <div class="card-head"><div><h2>Beneficios</h2></div></div>
+          <div class="form-grid"><div class="field full"><label for="home-benefits-title">Título de la sección</label><input type="text" id="home-benefits-title" data-home="benefits.title"></div></div>
+          <div class="list-head"><h3>Tarjetas</h3><button type="button" class="secondary small-btn" id="home-benefit-add">Agregar tarjeta</button></div>
+          <div class="rep-list" id="home-benefits-list"></div>
         </div>
 
-        <div class="section-card">
-          <div class="section-head spaced">
-            <div>
-              <h3>Visibilidad de paginas</h3>
-              <p class="small">Activa o desactiva secciones del sitio.</p>
-            </div>
-            <button class="collapse-btn" data-collapse-target="page-visibility-body">+</button>
+        <div class="card" id="home-card-cta">
+          <div class="card-head"><div><h2>Invitación a escribir</h2><p>Aparece encima del pie, en la portada y en la página de cursos.</p></div></div>
+          <div class="form-grid">
+            <div class="field full"><label for="home-cta-title">Título</label><textarea id="home-cta-title" rows="2" data-home="cta.title"></textarea></div>
+            <div class="field full"><label for="home-cta-text">Texto</label><textarea id="home-cta-text" rows="2" data-home="cta.text"></textarea></div>
+            <div class="field"><label for="home-cta-btn1_label">Botón dorado: texto</label><input type="text" id="home-cta-btn1_label" data-home="cta.btn1_label"></div>
+            <div class="field" data-link-field><label for="home-cta-btn1_href-page">Botón dorado: lleva a</label><select id="home-cta-btn1_href-page" class="form-select" data-link-page></select><input type="text" id="home-cta-btn1_href" data-home="cta.btn1_href" data-link-url placeholder="https://…" aria-label="Botón dorado: lleva a: dirección"></div>
+            <div class="field"><label for="home-cta-btn2_label">Botón con borde: texto</label><input type="text" id="home-cta-btn2_label" data-home="cta.btn2_label"></div>
+            <div class="field" data-link-field><label for="home-cta-btn2_href-page">Botón con borde: lleva a</label><select id="home-cta-btn2_href-page" class="form-select" data-link-page></select><input type="text" id="home-cta-btn2_href" data-home="cta.btn2_href" data-link-url placeholder="https://…" aria-label="Botón con borde: lleva a: dirección"></div>
           </div>
-          <div class="collapsible-body collapsed" id="page-visibility-body">
-            <div class="page-toggle-grid" id="page-visibility-grid"></div>
-            <div class="row row-space-top">
-              <button class="cta" id="save-page-visibility">Guardar cambios</button>
-              <span class="status" id="status-page-visibility"></span>
-            </div>
+        </div>
           </div>
+          <aside class="home-preview" aria-label="Vista previa de la portada">
+            <div class="home-preview-bar"><strong>Vista previa</strong>
+              <div class="segmented"><button type="button" data-preview="desktop" aria-pressed="true"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>Computadora</button><button type="button" data-preview="mobile" aria-pressed="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2.500"/><path d="M11 18.500h2"/></svg>Celular</button></div>
+            </div>
+            <div class="home-preview-frame" id="home-preview-box"><iframe id="home-preview" title="Vista previa de la portada" tabindex="-1"></iframe></div>
+          </aside>
         </div>
       </section>
 
-      <section id="page-section" class="hidden">
-        <div class="page-header">
-          <div class="title">
-            <h2 id="page-title">Contenido: Home</h2>
-            <!-- <p class="small">Hero, historia y equipo segun la pagina seleccionada.</p> -->
-          </div>
-          <div class="row">
-            <button class="secondary" id="cancel-page">Cancelar cambios</button>
-            <button class="cta" id="save-page">Guardar pagina</button>
-          </div>
+      <section id="catalogo-section" class="hidden">
+        <div class="card">
+          <div class="card-head"><div><h2>Encabezado</h2></div></div>
+          <div class="form-grid"><div class="field full"><label for="cat-title">Título</label><input type="text" id="cat-title"></div><div class="field full"><label for="cat-text">Texto</label><textarea id="cat-text" rows="2"></textarea></div></div>
         </div>
-
-        <div class="section-card">
-          <div class="section-head spaced">
-            <div>
-              <h3>Banner</h3>
-              <!-- <p class="small">Slides principales de la portada (Home).</p> -->
-            </div>
-            <button class="collapse-btn" data-collapse-target="page-hero-body">+</button>
-          </div>
-          <div class="collapsible-body collapsed" id="page-hero-body">
-            <div class="row" style="justify-content:flex-end;">
-              <button class="secondary" id="add-hero">Agregar slide</button>
-            </div>
-            <div id="hero-slides" class="grid-2 card-grid"></div>
-          </div>
+        <div class="card">
+          <div class="card-head"><div><h2>Cifras</h2><p>Números de la barra debajo de los cursos. Si no hay ninguno, la barra se oculta.</p></div><button type="button" class="secondary small-btn" id="ac-stat-add">Agregar cifra</button></div>
+          <div class="rep-list" id="ac-stats-rows"></div>
         </div>
+        <div class="card">
+          <div class="card-head"><div><h2>Testimonios</h2><p>Si no hay ninguno, la sección se oculta.</p></div><button type="button" class="secondary small-btn" id="ac-testimonial-add">Agregar testimonio</button></div>
+          <div class="rep-list" id="ac-testimonials-rows"></div>
+        </div>
+      </section>
 
-        <div id="story-section" class="section-card">
-          <div class="section-head spaced">
-            <div>
-              <h3>Historia</h3>
-              <!-- <p class="small">Solo visible en paginas con historia.</p> -->
-            </div>
-            <button class="collapse-btn" data-collapse-target="story-body">+</button>
-          </div>
-          <div class="collapsible-body collapsed" id="story-body">
-            <div class="grid-2" id="story-image-row">
-              <div>
-                <label>Imagen</label>
-                <div class="image-picker-field">
-                  <input type="hidden" id="story-image">
-                  <div class="img-picker-preview">
-                    <img class="img-picker-thumb" alt="Vista previa" style="display:none">
-                    <span class="img-picker-empty">Sin imagen seleccionada</span>
-                  </div>
-                  <div class="img-picker-actions">
-                    <button type="button" class="secondary small-btn media-picker-btn">Elegir imagen</button>
-                    <button type="button" class="secondary small-btn danger img-picker-clear" style="display:none">&#10005; Quitar</button>
-                  </div>
-                </div>
-              </div>
-              </div>
-              <label>Titulo</label>
+      <section id="page-section" class="hidden"><div class="notice hidden" id="page-hidden-notice"><span>Esta página está oculta: los visitantes no la ven ni aparece en los menús.</span><button type="button" class="secondary small-btn" data-goto="paginas">Cambiar visibilidad</button></div>
+        <div class="card" id="hero-section">
+          <div class="card-head"><div><h2>Banner</h2><p>La imagen grande de la parte superior.</p></div><button type="button" class="secondary small-btn" id="add-hero">Agregar banner</button></div>
+          <div id="hero-slides" class="rep-list"></div>
+        </div>
+        <div class="card" id="story-section">
+          <div class="card-head"><div><h2>Historia</h2></div></div>
+          <div class="form-grid"><div class="field full"><label>Título</label>
               <div class="rich-editor">
-                <div class="editor-toolbar" id="story-title-toolbar">
-                  <button type="button" class="editor-icon-btn editor-text-btn" data-cmd="bold" title="Negrita"><strong>B</strong></button>
-                  <button type="button" class="editor-icon-btn editor-text-btn" data-cmd="italic" title="Italica"><em>I</em></button>
-                  <button type="button" class="editor-icon-btn editor-text-btn" data-cmd="underline" title="Subrayado"><u>U</u></button>
-                  <button type="button" class="editor-pill-btn" data-cmd="removeFormat" title="Limpiar formato">Limpiar</button>
+                <div class="editor-toolbar" id="story-title-toolbar"><button type="button" data-cmd="bold" title="Negrita" aria-label="Negrita"><strong>B</strong></button><button type="button" data-cmd="italic" title="Cursiva" aria-label="Cursiva"><em>I</em></button><button type="button" data-cmd="underline" title="Subrayado" aria-label="Subrayado"><u>U</u></button><button type="button" data-cmd="removeFormat" title="Limpiar formato" aria-label="Limpiar formato">Limpiar</button></div>
+                <div id="story-title-editor" class="editor-surface editor-surface--line" contenteditable="true" role="textbox" aria-label="Título"></div>
+              </div></div><div class="field full"><label>Contenido</label>
+              <div class="rich-editor">
+                <div class="editor-toolbar" id="story-toolbar"><button type="button" data-cmd="bold" title="Negrita" aria-label="Negrita"><strong>B</strong></button><button type="button" data-cmd="italic" title="Cursiva" aria-label="Cursiva"><em>I</em></button><button type="button" data-cmd="underline" title="Subrayado" aria-label="Subrayado"><u>U</u></button><button type="button" data-cmd="insertUnorderedList" title="Lista con viñetas" aria-label="Lista con viñetas">• Lista</button><button type="button" data-cmd="insertOrderedList" title="Lista numerada" aria-label="Lista numerada">1. Lista</button><button type="button" data-cmd="createLink" title="Insertar enlace" aria-label="Insertar enlace">Enlace</button><button type="button" data-cmd="unlink" title="Quitar enlace" aria-label="Quitar enlace">Quitar enlace</button><button type="button" data-cmd="removeFormat" title="Limpiar formato" aria-label="Limpiar formato">Limpiar</button></div>
+                <div id="story-content-editor" class="editor-surface" contenteditable="true" role="textbox" aria-label="Contenido"></div>
+              </div></div><div class="field">
+              <label>Imagen</label>
+              <div class="image-picker-field">
+                <input type="hidden" id="story-image">
+                <div class="img-picker-preview">
+                  <img class="img-picker-thumb" alt="Vista previa" style="display:none">
+                  <span class="img-picker-empty">Sin imagen</span>
                 </div>
-                <div id="story-title-editor" class="editor-surface" contenteditable="true"></div>
-                <textarea id="story-title" class="hidden"></textarea>
+                <div class="img-picker-actions">
+                  <button type="button" class="secondary small-btn media-picker-btn">Elegir imagen</button>
+                  <button type="button" class="ghost small-btn img-picker-clear" style="display:none">Quitar</button>
+                </div>
               </div>
-              <label>Contenido</label>
-            <div class="rich-editor">
-              <div class="editor-toolbar" id="story-toolbar">
+            </div></div>
+        </div>
+        <div class="card" id="about-section">
+          <div class="card-head"><div><h2>Mensaje previo al equipo</h2></div></div>
+          <div class="form-grid"><div class="field full"><label>Contenido</label>
+              <div class="rich-editor">
+                <div class="editor-toolbar" id="about-toolbar"><button type="button" data-cmd="bold" title="Negrita" aria-label="Negrita"><strong>B</strong></button><button type="button" data-cmd="italic" title="Cursiva" aria-label="Cursiva"><em>I</em></button><button type="button" data-cmd="underline" title="Subrayado" aria-label="Subrayado"><u>U</u></button><button type="button" data-cmd="insertUnorderedList" title="Lista con viñetas" aria-label="Lista con viñetas">• Lista</button><button type="button" data-cmd="insertOrderedList" title="Lista numerada" aria-label="Lista numerada">1. Lista</button><button type="button" data-cmd="createLink" title="Insertar enlace" aria-label="Insertar enlace">Enlace</button><button type="button" data-cmd="unlink" title="Quitar enlace" aria-label="Quitar enlace">Quitar enlace</button><button type="button" data-cmd="removeFormat" title="Limpiar formato" aria-label="Limpiar formato">Limpiar</button></div>
+                <div id="about-content-editor" class="editor-surface" contenteditable="true" role="textbox" aria-label="Contenido"></div>
+              </div></div></div>
+        </div>
+        <div class="card" id="services-section">
+          <div class="card-head"><div><h2>Servicios</h2></div></div>
+          <div class="form-grid"><div class="field"><label for="services-title">Título principal</label><input type="text" id="services-title"></div><div class="field"><label for="services-subtitle">Subtítulo</label><input type="text" id="services-subtitle"></div></div><div class="list-head"><h3>Lista de servicios</h3><button type="button" class="secondary small-btn" id="add-service">Agregar servicio</button></div><div id="services-cards" class="rep-list"></div>
+        </div>
+        <div class="card" id="team-wrapper">
+          <div class="card-head"><div><h2>Equipo</h2></div></div>
+          <div class="form-grid"><div class="field"><label for="team-title">Título</label><input type="text" id="team-title"></div><div class="field"><label for="team-subtitle">Descripción</label><input type="text" id="team-subtitle"></div></div><div class="list-head"><h3>Miembros</h3><button type="button" class="secondary small-btn" id="add-team">Agregar miembro</button></div><div id="team-cards" class="rep-list"></div>
+        </div>
+      </section>
+
+      <section id="publications-section" class="hidden">
+        <div class="tabs" role="tablist"><button type="button" role="tab" data-tab="pub-tab-list" aria-selected="true">Publicaciones</button><button type="button" role="tab" data-tab="pub-tab-cats" aria-selected="false">Categorías</button><button type="button" role="tab" data-tab="pub-tab-hero" aria-selected="false">Banner</button></div>
+        <div class="tab-panel" id="pub-tab-list" role="tabpanel">
+          <div class="card list-view" id="pub-table-card">
+            <div class="toolbar" data-no-dirty>
+              <input type="search" id="pub-filter-title" placeholder="Buscar por título" aria-label="Buscar por título">
+              <select id="pub-filter-category" class="form-select" aria-label="Categoría"><option value="">Todas las categorías</option></select>
+              <select id="pub-filter-active" class="form-select" aria-label="Estado"><option value="">Todos los estados</option><option value="1">Activas</option><option value="0">Inactivas</option></select>
+              <label class="inline-date">Desde <input type="date" id="pub-filter-start"></label>
+              <label class="inline-date">Hasta <input type="date" id="pub-filter-end"></label>
+              <button type="button" class="ghost small-btn" id="pub-filter-clear">Limpiar</button>
+              <button type="button" class="cta" id="pub-add-new">Nueva publicación</button>
+            </div>
+            <div class="table-responsive"><table class="subs-table">
+                <thead>
+                  <tr>
+                    <th>Titulo</th>
+                    <th>Categoria</th>
+                    <th>Fecha</th>
+                    <th>Estado</th>
+                    <th>Acciones</th>
+                  </tr>
+                </thead>
+                <tbody id="pub-table-body"></tbody>
+              </table></div>
+            <div class="table-foot"><span class="status" id="status-publications"></span><div class="subs-pagination"><button type="button" class="secondary small-btn" id="pub-prev">Anterior</button><span id="pub-page-info" class="small"></span><button type="button" class="secondary small-btn" id="pub-next">Siguiente</button></div></div>
+          </div>
+          <div id="pub-edit-panel" class="edit-panel hidden">
+            <div class="edit-panel-bar"><button type="button" class="back-link" id="pub-cancel-edit"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Volver a publicaciones</button><div class="row"><span class="status" id="status-pub-edit"></span><button type="button" class="cta" id="pub-save-edit">Guardar publicación</button></div></div>
+            <div class="card"><div class="card-head"><div><h2 id="pub-edit-title">Editar publicación</h2></div></div>
+              <div class="form-grid">
+                <div class="field full"><label for="pub-form-title">Título</label><input type="text" id="pub-form-title"></div>
+                <div class="field"><label for="pub-form-category">Categoría</label><select id="pub-form-category" class="form-select"></select></div>
+                <div class="field"><label for="pub-form-active">Estado</label><select id="pub-form-active" class="form-select"><option value="1">Activa (visible)</option><option value="0">Inactiva (oculta)</option></select></div>
+                <div class="field"><label for="pub-form-date">Fecha de publicación</label><input type="date" id="pub-form-date"></div>
+                <div class="field"><label for="pub-form-author">Autor</label><input type="text" id="pub-form-author"></div>
+                <div class="field">
+              <label>Imagen principal</label>
+              <div class="image-picker-field">
+                <input type="hidden" id="pub-hero-image">
+                <div class="img-picker-preview">
+                  <img class="img-picker-thumb" alt="Vista previa" style="display:none">
+                  <span class="img-picker-empty">Sin imagen</span>
+                </div>
+                <div class="img-picker-actions">
+                  <button type="button" class="secondary small-btn media-picker-btn">Elegir imagen</button>
+                  <button type="button" class="ghost small-btn img-picker-clear" style="display:none">Quitar</button>
+                </div>
+              </div>
+            </div>
+                <div class="field"><label for="pub-form-slug">Dirección web</label><input type="text" id="pub-form-slug" readonly><p class="hint">Se genera a partir del título.</p></div>
+              </div>
+              <div class="field"><label>Contenido</label><div class="rich-editor">
+              <div class="editor-toolbar editor-toolbar--publication" id="pub-content-toolbar">
+                <button type="button" class="editor-pill-btn" data-cmd="undo" title="Deshacer">&#8592; Deshacer</button>
+                <button type="button" class="editor-pill-btn" data-cmd="redo" title="Rehacer">Rehacer &#8594;</button>
+                <span class="editor-sep" aria-hidden="true"></span>
                 <button type="button" class="editor-icon-btn editor-text-btn" data-cmd="bold" title="Negrita"><strong>B</strong></button>
-                <button type="button" class="editor-icon-btn editor-text-btn" data-cmd="italic" title="Italica"><em>I</em></button>
+                <button type="button" class="editor-icon-btn editor-text-btn" data-cmd="italic" title="Cursiva"><em>I</em></button>
                 <button type="button" class="editor-icon-btn editor-text-btn" data-cmd="underline" title="Subrayado"><u>U</u></button>
-                <button type="button" class="editor-pill-btn" data-cmd="insertUnorderedList" title="Lista con vi?etas">Lista</button>
+                <span class="editor-sep" aria-hidden="true"></span>
+                <button type="button" class="editor-pill-btn" data-cmd="styleTitle" title="Titulo">Titulo</button>
+                <button type="button" class="editor-pill-btn" data-cmd="styleSubtitle" title="Subtitulo">Subtitulo</button>
+                <select class="editor-block-select" data-cmd="formatBlock">
+                  <option value="">Bloque</option>
+                  <option value="P">Parrafo</option>
+                  <option value="H2">H2</option>
+                  <option value="H3">H3</option>
+                  <option value="H4">H4</option>
+                </select>
+                <select class="font-size-select" data-cmd="fontSizePx">
+                  <option value="">Tamano</option>
+                  <option value="10">10 px</option>
+                  <option value="11">11 px</option>
+                  <option value="12">12 px</option>
+                  <option value="14">14 px</option>
+                  <option value="16">16 px</option>
+                  <option value="18">18 px</option>
+                  <option value="20">20 px</option>
+                  <option value="24">24 px</option>
+                  <option value="28">28 px</option>
+                  <option value="32">32 px</option>
+                </select>
+                <span class="editor-sep" aria-hidden="true"></span>
+                <button type="button" class="editor-icon-btn editor-align-btn align-left" data-cmd="textAlignLeft" title="Alinear a la izquierda"><span class="editor-bars" aria-hidden="true"></span></button>
+                <button type="button" class="editor-icon-btn editor-align-btn align-center" data-cmd="textAlignCenter" title="Centrar"><span class="editor-bars" aria-hidden="true"></span></button>
+                <button type="button" class="editor-icon-btn editor-align-btn align-right" data-cmd="textAlignRight" title="Alinear a la derecha"><span class="editor-bars" aria-hidden="true"></span></button>
+                <button type="button" class="editor-icon-btn editor-align-btn align-justify" data-cmd="textAlignJustify" title="Justificado"><span class="editor-bars" aria-hidden="true"></span></button>
+                <span class="editor-sep" aria-hidden="true"></span>
+                <div class="editor-palette-group">
+                  <span>Color</span>
+                  <button type="button" class="editor-color-swatch" data-cmd="textColor" data-value="#0b3b91" style="--swatch:#0b3b91" title="Azul marca"></button>
+                  <button type="button" class="editor-color-swatch" data-cmd="textColor" data-value="#b07d2f" style="--swatch:#b07d2f" title="Dorado marca"></button>
+                  <button type="button" class="editor-color-swatch" data-cmd="textColor" data-value="#233656" style="--swatch:#233656" title="Azul oscuro"></button>
+                  <button type="button" class="editor-color-swatch" data-cmd="textColor" data-value="#4b5563" style="--swatch:#4b5563" title="Gris"></button>
+                  <button type="button" class="editor-color-swatch" data-cmd="textColor" data-value="#111111" style="--swatch:#111111" title="Negro"></button>
+                </div>
+                <div class="editor-palette-group">
+                  <span>Resaltado</span>
+                  <button type="button" class="editor-color-swatch light" data-cmd="textBackgroundColor" data-value="#fff4bf" style="--swatch:#fff4bf" title="Amarillo suave"></button>
+                  <button type="button" class="editor-color-swatch light" data-cmd="textBackgroundColor" data-value="#dbeafe" style="--swatch:#dbeafe" title="Azul suave"></button>
+                  <button type="button" class="editor-color-swatch light" data-cmd="textBackgroundColor" data-value="#dcfce7" style="--swatch:#dcfce7" title="Verde suave"></button>
+                  <button type="button" class="editor-color-swatch light" data-cmd="textBackgroundColor" data-value="#fee2e2" style="--swatch:#fee2e2" title="Rojo suave"></button>
+                  <button type="button" class="editor-color-swatch light" data-cmd="textBackgroundColor" data-value="#f3e8ff" style="--swatch:#f3e8ff" title="Lila suave"></button>
+                </div>
+                <span class="editor-sep" aria-hidden="true"></span>
+                <button type="button" class="editor-pill-btn" data-cmd="insertUnorderedList" title="Lista con vinetas">&#8226; Lista</button>
                 <button type="button" class="editor-pill-btn" data-cmd="insertOrderedList" title="Lista numerada">1. Lista</button>
-                <button type="button" class="editor-pill-btn" data-cmd="createLink" title="Insertar enlace">Enlace</button>
+                <button type="button" class="editor-pill-btn" data-cmd="blockquote" title="Cita">&#8220; Cita</button>
+                <button type="button" class="editor-pill-btn" data-cmd="insertHorizontalRule" title="Linea divisoria">&#8212; Linea</button>
+                <span class="editor-sep" aria-hidden="true"></span>
+                <button type="button" class="editor-pill-btn" data-cmd="createLink" title="Insertar enlace">&#128279; Enlace</button>
                 <button type="button" class="editor-pill-btn" data-cmd="unlink" title="Quitar enlace">Sin enlace</button>
-                <button type="button" class="editor-pill-btn" data-cmd="removeFormat" title="Limpiar formato">Limpiar</button>
+                <button type="button" class="editor-pill-btn" data-cmd="insertImage" title="Insertar imagen de galeria">&#128247; Imagen</button>
+                <button type="button" class="editor-icon-btn editor-wrap-btn wrap-square" data-cmd="wrapSquare" title="Imagen con texto al lado"><span class="editor-wrap-glyph" aria-hidden="true"></span></button>
+                <button type="button" class="editor-icon-btn editor-wrap-btn wrap-block" data-cmd="wrapBlock" title="Imagen en bloque"><span class="editor-wrap-glyph" aria-hidden="true"></span></button>
+                <span class="editor-sep" aria-hidden="true"></span>
+                <button type="button" class="editor-pill-btn" data-cmd="insertTable" title="Insertar tabla">&#9776; Tabla</button>
+                <button type="button" class="editor-icon-btn editor-table-btn" data-cmd="addRowAfter" title="Agregar fila"><span class="editor-table-glyph add-row" aria-hidden="true"></span></button>
+                <button type="button" class="editor-icon-btn editor-table-btn" data-cmd="addColumnAfter" title="Agregar columna"><span class="editor-table-glyph add-col" aria-hidden="true"></span></button>
+                <button type="button" class="editor-icon-btn editor-table-btn" data-cmd="deleteRow" title="Eliminar fila"><span class="editor-table-glyph del-row" aria-hidden="true"></span></button>
+                <button type="button" class="editor-icon-btn editor-table-btn" data-cmd="deleteColumn" title="Eliminar columna"><span class="editor-table-glyph del-col" aria-hidden="true"></span></button>
+                <span class="editor-sep" aria-hidden="true"></span>
+                <button type="button" class="editor-pill-btn" data-cmd="removeFormat" title="Limpiar formato">&#10006; Limpiar</button>
               </div>
-              <div id="story-content-editor" class="editor-surface" contenteditable="true"></div>
-              <textarea id="story-paragraphs" class="hidden"></textarea>
+              <div id="pub-content-editor" class="editor-surface pub-editor-surface"></div>
+              <textarea id="pub-form-content" class="hidden"></textarea>
+            </div>
+            </div>
             </div>
           </div>
         </div>
-
-        <div id="about-section" class="section-card hidden">
-          <div class="section-head spaced">
-            <div>
-              <h3>Seccion sobre la empresa</h3>
-              <!-- <p class="small">Contenido destacado en Home.</p> -->
-            </div>
-            <button class="collapse-btn" data-collapse-target="about-body">+</button>
-          </div>
-          <div class="collapsible-body collapsed" id="about-body">
-            <div class="grid-2">
-              <div class="stack" id="about-title-wrap">
-                <label>Titulo</label>
-                <div class="rich-editor">
-                  <div class="editor-toolbar" id="about-title-toolbar">
-                    <button type="button" class="editor-icon-btn editor-text-btn" data-cmd="bold" title="Negrita"><strong>B</strong></button>
-                    <button type="button" class="editor-icon-btn editor-text-btn" data-cmd="italic" title="Italica"><em>I</em></button>
-                    <button type="button" class="editor-icon-btn editor-text-btn" data-cmd="underline" title="Subrayado"><u>U</u></button>
-                    <button type="button" class="editor-pill-btn" data-cmd="removeFormat" title="Limpiar formato">Limpiar</button>
-                  </div>
-                  <div id="about-title-editor" class="editor-surface" contenteditable="true"></div>
-                  <textarea id="about-title" class="hidden"></textarea>
-                </div>
-              </div>
-              <div id="about-image-wrap">
-                <label>Imagen</label>
-                <div class="image-picker-field">
-                  <input type="hidden" id="about-image">
-                  <div class="img-picker-preview">
-                    <img class="img-picker-thumb" alt="Vista previa" style="display:none">
-                    <span class="img-picker-empty">Sin imagen seleccionada</span>
-                  </div>
-                  <div class="img-picker-actions">
-                    <button type="button" class="secondary small-btn media-picker-btn">Elegir imagen</button>
-                    <button type="button" class="secondary small-btn danger img-picker-clear" style="display:none">&#10005; Quitar</button>
-                  </div>
-                </div>
-              </div>
-            </div>
-            <div class="stack">
-              <label>Contenido</label>
-              <div class="rich-editor">
-                <div class="editor-toolbar" id="about-toolbar">
-                  <button type="button" class="editor-icon-btn editor-text-btn" data-cmd="bold" title="Negrita"><strong>B</strong></button>
-                  <button type="button" class="editor-icon-btn editor-text-btn" data-cmd="italic" title="Italica"><em>I</em></button>
-                  <button type="button" class="editor-icon-btn editor-text-btn" data-cmd="underline" title="Subrayado"><u>U</u></button>
-                  <button type="button" class="editor-pill-btn" data-cmd="insertUnorderedList" title="Lista con vi?etas">Lista</button>
-                  <button type="button" class="editor-pill-btn" data-cmd="insertOrderedList" title="Lista numerada">1. Lista</button>
-                  <button type="button" class="editor-pill-btn" data-cmd="createLink" title="Insertar enlace">Enlace</button>
-                  <button type="button" class="editor-pill-btn" data-cmd="unlink" title="Quitar enlace">Sin enlace</button>
-                  <button type="button" class="editor-pill-btn" data-cmd="removeFormat" title="Limpiar formato">Limpiar</button>
-                </div>
-                <div id="about-content-editor" class="editor-surface" contenteditable="true"></div>
-                <textarea id="about-content" class="hidden"></textarea>
-              </div>
-            </div>
-            <div class="grid-2" id="about-actions-wrap">
-              <div><label>Boton primario (texto)</label><input id="about-primary-label" type="text"></div>
-              <div><label>Boton primario (enlace)</label><input id="about-primary-href" type="text"></div>
-              <div><label>Boton secundario (texto)</label><input id="about-secondary-label" type="text"></div>
-              <div><label>Boton secundario (enlace)</label><input id="about-secondary-href" type="text"></div>
-            </div>
-          </div>
-        </div>
-
-        <div id="services-section" class="section-card hidden">
-          <div class="section-head spaced">
-            <div>
-              <h3>Servicios</h3>
-              <!-- <p class="small">Listado de ofertas para la pagina de servicios.</p> -->
-            </div>
-            <button class="collapse-btn" data-collapse-target="services-body">+</button>
-          </div>
-          <div class="collapsible-body collapsed" id="services-body">
-            <div class="row" style="justify-content:flex-end;">
-              <button class="secondary" id="add-service">Agregar servicio</button>
-            </div>
-            <div class="grid-2" style="margin-bottom:0.75rem;">
-              <div><label>Titulo principal</label><input id="services-title" type="text"></div>
-              <div><label>Subtitulo</label><input id="services-subtitle" type="text"></div>
-            </div>
-            <div id="services-cards" class="grid-2 card-grid"></div>
-          </div>
-        </div>
-
-        <div id="team-wrapper" class="section-card team-panel">
-          <div class="section-head spaced">
-            <div>
-              <h3>Equipo</h3>
-              <!-- <p class="small">Titulo, descripcion y miembros para la pagina Nosotros.</p> -->
-            </div>
-            <button class="collapse-btn" data-collapse-target="team-body">+</button>
-          </div>
-          <div class="collapsible-body collapsed" id="team-body">
-            <div class="grid-2 team-meta">
-              <div><label>Titulo</label><input id="team-title" type="text"></div>
-              <div><label>Descripcion</label><input id="team-subtitle" type="text"></div>
-            </div>
-            <div class="section-head spaced" style="margin-top:1rem;">
-              <div>
-                <h4>Miembros</h4>
-                <p class="small">Arrastra para reordenar o elimina los que no necesites.</p>
-              </div>
-            </div>
-            <div class="row" style="justify-content:flex-end;">
-              <button class="secondary" id="add-team">Agregar miembro</button>
-            </div>
-            <div id="team-cards" class="team-grid"></div>
-          </div>
-        </div>
-
-        <div class="status" id="status-page"></div>
-      </section>
-
-      <section id="legales-section" class="hidden">
-        <div class="page-header">
-          <div class="title">
-            <h2>Legales</h2>
-            <p class="small">Edita las politicas legales del sitio.</p>
-          </div>
-          <div class="row">
-            <button class="secondary" id="legal-cancel">Cancelar</button>
-            <button class="cta" id="legal-save">Guardar legal</button>
-          </div>
-        </div>
-
+        <div class="tab-panel hidden" id="pub-tab-cats" role="tabpanel">
         <div class="card">
-          <div class="grid-2">
-            <div>
-              <label>Pagina</label>
-              <select id="legal-page-select" class="form-select">
-                <option value="cookies">Politica de cookies</option>
-                <option value="terminos">Terminos y condiciones</option>
-                <option value="privacidad">Politica de privacidad</option>
-              </select>
-            </div>
-            <div><label>Titulo</label><input type="text" id="legal-title"></div>
-          </div>
-          <label>Contenido (HTML permitido)</label>
-          <div class="rich-editor">
-            <div class="editor-toolbar" id="legal-content-toolbar">
-              <button type="button" class="editor-icon-btn editor-text-btn" data-cmd="bold" title="Negrita"><strong>B</strong></button>
-              <button type="button" class="editor-icon-btn editor-text-btn" data-cmd="italic" title="Italica"><em>I</em></button>
-              <button type="button" class="editor-icon-btn editor-text-btn" data-cmd="underline" title="Subrayado"><u>U</u></button>
-              <button type="button" class="editor-pill-btn" data-cmd="insertUnorderedList" title="Lista con vi?etas">Lista</button>
-              <button type="button" class="editor-pill-btn" data-cmd="insertOrderedList" title="Lista numerada">1. Lista</button>
-              <button type="button" class="editor-pill-btn" data-cmd="createLink" title="Insertar enlace">Enlace</button>
-              <button type="button" class="editor-pill-btn" data-cmd="unlink" title="Quitar enlace">Sin enlace</button>
-              <button type="button" class="editor-pill-btn" data-cmd="insertImage" title="Insertar imagen">Imagen</button>
-              <button type="button" class="editor-icon-btn editor-align-btn align-left" data-cmd="textAlignLeft" title="Alinear a la izquierda"><span class="editor-bars" aria-hidden="true"></span></button>
-              <button type="button" class="editor-icon-btn editor-align-btn align-center" data-cmd="textAlignCenter" title="Centrar"><span class="editor-bars" aria-hidden="true"></span></button>
-              <button type="button" class="editor-icon-btn editor-align-btn align-right" data-cmd="textAlignRight" title="Alinear a la derecha"><span class="editor-bars" aria-hidden="true"></span></button>
-              <button type="button" class="editor-icon-btn editor-wrap-btn wrap-square" data-cmd="wrapSquare" title="Ajuste cuadrado"><span class="editor-wrap-glyph" aria-hidden="true"></span></button>
-              <button type="button" class="editor-icon-btn editor-wrap-btn wrap-block" data-cmd="wrapBlock" title="Ajuste arriba y abajo"><span class="editor-wrap-glyph" aria-hidden="true"></span></button>
-              <button type="button" class="editor-pill-btn" data-cmd="removeFormat" title="Limpiar formato">Limpiar</button>
-            </div>
-            <div id="legal-content-editor" class="editor-surface" contenteditable="true"></div>
-            <textarea id="legal-content" class="hidden"></textarea>
-          </div>
-          <div class="row row-space-top">
-            <button class="cta" id="legal-save-bottom">Guardar</button>
-            <span class="status" id="status-legales"></span>
-          </div>
+          <div class="card-head"><div><h2>Categorías</h2></div></div>
+          <div class="inline-form" data-no-dirty><div class="field"><label for="new-category-name">Nueva categoría</label><input type="text" id="new-category-name"></div><button type="button" class="cta" id="add-category-btn">Agregar</button></div><div class="table-responsive"><table class="subs-table">
+                <thead>
+                  <tr>
+                    <th>Nombre</th>
+                    <th>Posts</th>
+                    <th>Acciones</th>
+                  </tr>
+                </thead>
+                <tbody id="categories-list"></tbody>
+              </table></div>
+        </div>
+        </div>
+        <div class="tab-panel hidden" id="pub-tab-hero" role="tabpanel">
+        <div class="card">
+          <div class="card-head"><div><h2>Banner de la página</h2></div><button type="button" class="secondary small-btn" id="add-pub-hero">Agregar banner</button></div>
+          <div id="pub-hero-slides" class="rep-list"></div><div class="card-foot"><button type="button" class="cta" id="save-pub-hero">Guardar banner</button><button type="button" class="ghost" id="reload-pub-hero">Descartar cambios</button><span class="status" id="status-pub-hero"></span></div>
+        </div>
         </div>
       </section>
-      <section id="subs-section" class="hidden">
-        <div class="page-header">
-          <div class="title">
-            <h2>Suscriptores del boletin</h2>
-            <p class="small">Correos registrados via formulario de suscripcion.</p>
-          </div>
-          <div class="row">
-            <button class="secondary" id="refresh-subs">Refrescar</button>
-            <button class="secondary" id="export-subs">Exportar CSV</button>
-          </div>
-        </div>
-        <div class="card">
-          <div class="filter-row">
-            <div>
-              <label class="small">Email</label>
-              <input type="text" id="subs-filter-email" placeholder="Filtrar por email" />
-            </div>
-            <div>
-              <label class="small">Desde</label>
-              <input type="date" id="subs-filter-start" />
-            </div>
-            <div>
-              <label class="small">Hasta</label>
-              <input type="date" id="subs-filter-end" />
-            </div>
-            <div class="filter-actions">
-              <button class="secondary small-btn" id="subs-filter-clear">Limpiar filtros</button>
-            </div>
-          </div>
-          <div class="table-responsive">
-            <table class="subs-table">
-              <thead>
-                <tr>
-                  <th>Email</th>
-                  <th>Fecha</th>
-                  <th>Acciones</th>
-                </tr>
-              </thead>
-              <tbody id="subs-body"></tbody>
-            </table>
-          </div>
-          <div class="subs-pagination">
-            <button class="secondary small-btn" id="subs-prev">Anterior</button>
-            <span id="subs-page-info" class="small"></span>
-            <button class="secondary small-btn" id="subs-next">Siguiente</button>
-          </div>
-          <div class="status" id="status-subs"></div>
-        </div>
-      </section>
-
-      <section id="contact-section" class="hidden">
-        <div class="page-header">
-          <div class="title">
-            <h2>Mensajes de contacto</h2>
-            <p class="small">Mensajes enviados desde la p gina Cont ctanos.</p>
-          </div>
-          <div class="row">
-            <button class="secondary" id="refresh-contact">Refrescar</button>
-            <button class="secondary" id="export-contact">Exportar CSV</button>
-          </div>
-        </div>
-        <div class="card">
-          <div class="filter-row">
-            <div>
-              <label class="small">Nombre</label>
-              <input type="text" id="contact-filter-name" placeholder="Filtrar por nombre" />
-            </div>
-            <div>
-              <label class="small">Email</label>
-              <input type="text" id="contact-filter-email" placeholder="Filtrar por email" />
-            </div>
-            <div>
-              <label class="small">Asunto</label>
-              <input type="text" id="contact-filter-subject" placeholder="Filtrar por asunto" />
-            </div>
-            <div>
-              <label class="small">Desde</label>
-              <input type="date" id="contact-filter-start" />
-            </div>
-            <div>
-              <label class="small">Hasta</label>
-              <input type="date" id="contact-filter-end" />
-            </div>
-            <div class="filter-actions">
-              <button class="secondary small-btn" id="contact-filter-clear">Limpiar filtros</button>
-            </div>
-          </div>
-          <div class="table-responsive">
-            <table class="subs-table contact-table">
-              <thead>
-                <tr>
-                  <th>Nombre</th>
-                  <th>Email</th>
-                  <th>Asunto</th>
-                  <th>Mensaje</th>
-                  <th>Fecha</th>
-                  <th>Ver</th>
-                  <th>Eliminar</th>
-                </tr>
-              </thead>
-              <tbody id="contact-body"></tbody>
-            </table>
-          </div>
-          <div class="subs-pagination">
-            <button class="secondary small-btn" id="contact-prev">Anterior</button>
-            <span id="contact-page-info" class="small"></span>
-            <button class="secondary small-btn" id="contact-next">Siguiente</button>
-          </div>
-          <div class="status" id="status-contact"></div>
-        </div>
-      </section>
-
-      <div class="modal hidden" id="contact-modal" aria-hidden="true">
-        <div class="modal-backdrop" id="contact-modal-backdrop"></div>
-        <div class="modal-content" role="dialog" aria-modal="true" aria-label="Mensaje de contacto">
-          <div class="modal-head">
-            <h3 id="contact-modal-title">Mensaje</h3>
-            <button type="button" class="secondary small-btn" id="contact-modal-close">Cerrar</button>
-          </div>
-          <div class="modal-body">
-            <p class="small" id="contact-modal-meta"></p>
-            <div class="modal-message" id="contact-modal-message"></div>
-          </div>
-        </div>
-      </div>
-      <div class="modal hidden" id="media-modal" aria-hidden="true">
-        <div class="modal-backdrop" id="media-modal-backdrop"></div>
-        <div class="modal-content media-explorer" role="dialog" aria-modal="true" aria-label="Seleccionar imagen">
-          <!-- Cabecera -->
-          <div class="expl-header">
-            <span class="expl-title">Seleccionar imagen</span>
-            <button type="button" class="secondary small-btn" id="media-modal-close">✕ Cerrar</button>
-          </div>
-          <!-- Barra de herramientas -->
-          <div class="expl-toolbar">
-            <div class="expl-nav-btns">
-              <button type="button" class="expl-nav-btn" id="media-back" title="Atrás" disabled>&#8592;</button>
-              <button type="button" class="expl-nav-btn" id="media-forward" title="Adelante" disabled>&#8594;</button>
-            </div>
-            <nav class="expl-breadcrumb" id="media-breadcrumb" aria-label="Ruta actual"></nav>
-            <div class="expl-toolbar-right">
-              <input type="text" id="media-search" placeholder="Buscar...">
-              <button type="button" class="expl-view-btn active" id="media-view-grid" title="Vista cuadrícula">&#9638;</button>
-              <button type="button" class="expl-view-btn" id="media-view-list" title="Vista lista">&#9776;</button>
-              <button type="button" class="expl-nav-btn" id="media-refresh" title="Refrescar">&#8635;</button>
-            </div>
-          </div>
-          <!-- Área principal -->
-          <div class="expl-body">
-            <div class="explorer-files grid" id="media-files"></div>
-            <div class="explorer-preview hidden" id="media-preview">
-              <div class="preview-img-wrap">
-                <img id="preview-img" src="" alt="Vista previa">
-              </div>
-              <div class="preview-info">
-                <p class="preview-name" id="preview-name"></p>
-                <p class="preview-meta" id="preview-meta"></p>
-              </div>
-              <button type="button" class="cta preview-select-btn" id="preview-select-btn">Seleccionar</button>
-            </div>
-          </div>
-          <!-- Barra de estado -->
-          <div class="expl-statusbar">
-            <span class="expl-status-msg" id="media-status"></span>
-            <div class="expl-status-right">
-              <label class="expl-upload-lbl" for="media-upload-input" title="Subir imagen">&#8679; Subir imagen</label>
-              <input type="file" id="media-upload-input" accept="image/*" style="display:none">
-              <button type="button" class="secondary small-btn" id="media-create-folder">+ Carpeta</button>
-              <button type="button" class="secondary small-btn" id="media-optimize-all" title="Recomprime todas las imágenes del bucket para reducir su peso">&#9889; Optimizar todo</button>
-              <button type="button" class="secondary small-btn danger" id="media-delete-folder">Eliminar carpeta</button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- ═══════════════════════════ PAGOS ═══════════════════════════ -->
-      <section id="pagos-section" class="hidden">
-        <div class="page-header">
-          <div class="title">
-            <h2>Configuración de pagos</h2>
-            <p class="small">Configura los métodos de pago que verán los alumnos en la página de inscripción.</p>
-          </div>
-        </div>
-
-        <!-- Yape -->
-        <div class="card">
-          <div class="card-head between">
-            <h3>Yape</h3>
-            <label class="pay-toggle">
-              <input type="checkbox" id="pay-yape-enabled" checked />
-              <span class="pay-toggle-track"><span class="pay-toggle-thumb"></span></span>
-              <span class="pay-toggle-label" id="pay-yape-enabled-label">Habilitado</span>
-            </label>
-          </div>
-          <div class="grid-2" style="margin-top:.75rem;">
-            <div>
-              <label>Número de Yape</label>
-              <input type="text" id="pay-yape-number" placeholder="999 999 999" />
-            </div>
-            <div class="full">
-              <label>Imagen QR de Yape</label>
-              <div class="image-picker-field">
-                <input type="hidden" id="pay-yape-qr-url" />
-                <div class="img-picker-preview">
-                  <img class="img-picker-thumb" alt="QR Yape" style="display:none" />
-                  <span class="img-picker-empty">Sin imagen</span>
-                </div>
-                <div class="img-picker-actions">
-                  <button type="button" class="secondary small-btn media-picker-btn">Elegir imagen</button>
-                  <button type="button" class="secondary small-btn danger img-picker-clear" style="display:none">&#10005; Quitar</button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Plin -->
-        <div class="card">
-          <div class="card-head between">
-            <h3>Plin</h3>
-            <label class="pay-toggle">
-              <input type="checkbox" id="pay-plin-enabled" checked />
-              <span class="pay-toggle-track"><span class="pay-toggle-thumb"></span></span>
-              <span class="pay-toggle-label" id="pay-plin-enabled-label">Habilitado</span>
-            </label>
-          </div>
-          <div class="grid-2" style="margin-top:.75rem;">
-            <div>
-              <label>Número de Plin</label>
-              <input type="text" id="pay-plin-number" placeholder="999 999 999" />
-            </div>
-            <div class="full">
-              <label>Imagen QR de Plin</label>
-              <div class="image-picker-field">
-                <input type="hidden" id="pay-plin-qr-url" />
-                <div class="img-picker-preview">
-                  <img class="img-picker-thumb" alt="QR Plin" style="display:none" />
-                  <span class="img-picker-empty">Sin imagen</span>
-                </div>
-                <div class="img-picker-actions">
-                  <button type="button" class="secondary small-btn media-picker-btn">Elegir imagen</button>
-                  <button type="button" class="secondary small-btn danger img-picker-clear" style="display:none">&#10005; Quitar</button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Tarjeta -->
-        <div class="card">
-          <div class="card-head between">
-            <h3>Tarjeta de crédito / débito</h3>
-            <label class="pay-toggle">
-              <input type="checkbox" id="pay-card-enabled" />
-              <span class="pay-toggle-track"><span class="pay-toggle-thumb"></span></span>
-              <span class="pay-toggle-label" id="pay-card-enabled-label">Deshabilitado</span>
-            </label>
-          </div>
-          <div style="margin-top:.75rem;">
-            <label>Link de pago (Culqi, Stripe, PayPal, etc.)</label>
-            <input type="url" id="pay-card-link" placeholder="https://checkout.culqi.com/..." />
-            <p class="small muted" style="margin-top:.35rem;">Al habilitarlo, el alumno verá un botón que abre este link para pagar con tarjeta.</p>
-          </div>
-        </div>
-
-        <!-- Cuentas bancarias -->
-        <div class="card">
-          <div class="card-head between">
-            <h3>Transferencia bancaria</h3>
-            <div style="display:flex;align-items:center;gap:.75rem;">
-              <label class="pay-toggle">
-                <input type="checkbox" id="pay-bank-enabled" checked />
-                <span class="pay-toggle-track"><span class="pay-toggle-thumb"></span></span>
-                <span class="pay-toggle-label" id="pay-bank-enabled-label">Habilitado</span>
-              </label>
-              <button type="button" class="secondary small-btn" id="pay-add-bank">+ Agregar banco</button>
-            </div>
-          </div>
-          <p class="small muted" style="margin:.25rem 0 1rem;">Agrega las cuentas bancarias que se mostrarán en la opción "Transferencia". Ejemplo: BCP, BBVA.</p>
-          <div id="pay-banks-list"></div>
-        </div>
-
-        <div class="row row-space-top">
-          <button type="button" class="cta" id="pay-save-btn">Guardar configuración de pagos</button>
-          <span class="status" id="pay-save-status"></span>
-        </div>
-      </section>
-      <!-- ═══════════════════════════ /PAGOS ══════════════════════════ -->
 
       <section id="kdbweb-section" class="hidden">
-        <div class="page-header">
-          <div class="title">
-            <h2>KDBWEB</h2>
-            <p class="small">Configura el banner y las subpaginas de KDBWEB.</p>
+        <div class="tabs" role="tablist"><button type="button" role="tab" data-tab="kdb-tab-list" aria-selected="true">Páginas</button><button type="button" role="tab" data-tab="kdb-tab-hero" aria-selected="false">Banner</button></div>
+        <div class="tab-panel" id="kdb-tab-list" role="tabpanel">
+          <div class="card list-view" id="kdbweb-list-card">
+            <div class="card-head"><div><h2>Páginas de KATWeb</h2><p>Pulsa Editar para cambiar una página. Arrastra las filas para reordenarlas dentro del mismo nivel.</p></div></div>
+            <div class="kdbweb-tree" id="kdbweb-tree" data-kdbweb-children="true" data-parent=""></div>
+            <div class="card-foot"><button type="button" class="cta" id="kdbweb-save-all">Guardar orden</button><button type="button" class="ghost" id="kdbweb-reload-all">Descartar cambios</button><span class="status" id="status-kdbweb"></span><span class="status" id="status-kdbweb-list"></span></div>
           </div>
-        </div>
-
-        <div class="card" id="kdbweb-hero-card">
-          <div class="section-head spaced">
-            <div>
-              <h3>Banner</h3>
-            </div>
-            <button class="collapse-btn" data-collapse-target="kdbweb-hero-body">+</button>
-          </div>
-          <div class="collapsible-body collapsed" id="kdbweb-hero-body">
-            <div class="row" style="justify-content:flex-end;">
-              <button class="secondary small-btn" id="add-kdbweb-hero">Agregar slide</button>
-              <button class="secondary small-btn" id="reload-kdbweb-hero">Revertir</button>
-              <button class="cta small-btn" id="save-kdbweb-hero">Guardar banner</button>
-            </div>
-            <div id="kdbweb-hero-slides" class="grid-2 card-grid"></div>
-            <div class="status" id="status-kdbweb-hero"></div>
-          </div>
-        </div>
-
-        <div class="card" id="kdbweb-list-card">
-          <div class="card-head between">
-            <h3>Subpaginas</h3>
-            <button type="button" class="collapse-btn" data-collapse-target="kdbweb-list-body">+</button>
-          </div>
-            <div class="collapsible-body collapsed" id="kdbweb-list-body">
-              <div class="kdbweb-tree-wrap">
-                <div class="kdbweb-tree" id="kdbweb-tree" data-kdbweb-children="true" data-parent=""></div>
-              </div>
-              <p class="small kdbweb-help">Arrastra para ordenar dentro del mismo nivel.</p>
-              <div class="status" id="status-kdbweb-list"></div>
-            </div>
-          </div>
-
-        <div id="kdbweb-edit-panel" class="section-card hidden">
-          <div class="section-head spaced">
-            <div>
-              <h3 id="kdbweb-edit-title">Editar subpagina</h3>
-              <p class="small">Actualiza el contenido de esta subpagina.</p>
-            </div>
-            <button class="collapse-btn" data-collapse-target="kdbweb-edit-body">+</button>
-          </div>
-          <div class="collapsible-body collapsed" id="kdbweb-edit-body">
-            <div class="grid-2">
-              <div><label>Titulo pagina</label><input type="text" id="kdbweb-form-title"></div>
-              <div><label>Slug</label><input type="text" id="kdbweb-form-slug" readonly></div>
-              <div class="full"><label>Resumen (tarjeta)</label><textarea id="kdbweb-form-summary"></textarea></div>
-            </div>
-            <div class="grid-2">
-              <div>
-                <label>Imagen hero</label>
-                <div class="image-picker-field">
-                  <input type="hidden" id="kdbweb-form-hero-image">
-                  <div class="img-picker-preview">
-                    <img class="img-picker-thumb" alt="Vista previa" style="display:none">
-                    <span class="img-picker-empty">Sin imagen seleccionada</span>
-                  </div>
-                  <div class="img-picker-actions">
-                    <button type="button" class="secondary small-btn media-picker-btn">Elegir imagen</button>
-                    <button type="button" class="secondary small-btn danger img-picker-clear" style="display:none">&#10005; Quitar</button>
-                  </div>
+          <div id="kdbweb-edit-panel" class="edit-panel hidden">
+            <div class="edit-panel-bar"><button type="button" class="back-link" id="kdbweb-cancel-edit"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Volver a las páginas</button><div class="row"><span class="status" id="status-kdbweb-edit"></span><button type="button" class="cta" id="kdbweb-save-edit">Guardar página</button></div></div>
+            <div class="card"><div class="card-head"><div><h2 id="kdbweb-edit-title">Editar página</h2></div></div>
+              <div class="form-grid">
+                <div class="field"><label for="kdbweb-form-title">Título de la página</label><input type="text" id="kdbweb-form-title"></div>
+                <div class="field"><label for="kdbweb-form-slug">Dirección web</label><input type="text" id="kdbweb-form-slug" readonly><p class="hint">No se puede cambiar.</p></div>
+                <div class="field full"><label for="kdbweb-form-summary">Resumen (texto de la tarjeta)</label><textarea id="kdbweb-form-summary" rows="3"></textarea></div>
+                <div class="field">
+              <label>Imagen principal</label>
+              <div class="image-picker-field">
+                <input type="hidden" id="kdbweb-form-hero-image">
+                <div class="img-picker-preview">
+                  <img class="img-picker-thumb" alt="Vista previa" style="display:none">
+                  <span class="img-picker-empty">Sin imagen</span>
+                </div>
+                <div class="img-picker-actions">
+                  <button type="button" class="secondary small-btn media-picker-btn">Elegir imagen</button>
+                  <button type="button" class="ghost small-btn img-picker-clear" style="display:none">Quitar</button>
                 </div>
               </div>
             </div>
-            <!-- ══ DATOS ESTRUCTURADOS (meta_json) ══════════════════════ -->
-            <div id="kdbweb-meta-section" class="section-card hidden" style="margin-top:1rem;">
-              <div class="section-head spaced">
-                <div>
-                  <h4>Datos estructurados</h4>
-                  <p class="small" id="kdbweb-meta-desc">Configura el contenido específico de esta subpágina.</p>
-                </div>
               </div>
-
-              <!-- Constitución: textos + URL de acceso -->
+            </div>
+            <div id="kdbweb-meta-section" class="card hidden">
+              <div class="card-head"><div><h2>Contenido de la página</h2><p id="kdbweb-meta-desc">Textos, botones y enlaces propios de esta página.</p></div></div>
               <div id="kdbweb-meta-constitucion" class="hidden">
 
                 <div style="margin-bottom:1rem;">
@@ -807,7 +412,7 @@
                   <div class="rich-editor">
                     <div class="editor-toolbar" id="kw-const-right-toolbar">
                       <button type="button" class="editor-icon-btn editor-text-btn" data-cmd="bold" title="Negrita"><strong>B</strong></button>
-                      <button type="button" class="editor-icon-btn editor-text-btn" data-cmd="italic" title="Italica"><em>I</em></button>
+                      <button type="button" class="editor-icon-btn editor-text-btn" data-cmd="italic" title="Cursiva"><em>I</em></button>
                       <button type="button" class="editor-icon-btn editor-text-btn" data-cmd="underline" title="Subrayado"><u>U</u></button>
                       <button type="button" class="editor-pill-btn" data-cmd="insertUnorderedList" title="Lista con viñetas">Lista</button>
                       <button type="button" class="editor-pill-btn" data-cmd="insertOrderedList" title="Lista numerada">1. Lista</button>
@@ -836,8 +441,6 @@
                   </div>
                 </div>
               </div>
-
-              <!-- Simple: URL de acceso (sentencias-del-tc) -->
               <div id="kdbweb-meta-access" class="hidden">
                 <div class="grid-2">
                   <div class="full">
@@ -846,12 +449,8 @@
                   </div>
                 </div>
               </div>
-
-              <!-- Doctrina: editor completo -->
               <div id="kdbweb-meta-doctrina" class="hidden">
                 <p class="small" style="color:#6b7280;margin:0 0 1.25rem;">Edita todos los textos y tarjetas de la página Doctrina.</p>
-
-                <!-- Sección de presentación -->
                 <fieldset style="border:1px solid #d1d5db;border-radius:8px;padding:1rem;margin-bottom:1.25rem;background:#f9fafb;">
                   <legend style="font-weight:600;padding:0 0.5rem;color:#111827;">Sección de presentación</legend>
                   <div style="margin-bottom:0.75rem;">
@@ -863,7 +462,7 @@
                     <div class="rich-editor">
                       <div class="editor-toolbar" id="kdbweb-doc-right-toolbar">
                         <button type="button" class="editor-icon-btn editor-text-btn" data-cmd="bold" title="Negrita"><strong>B</strong></button>
-                        <button type="button" class="editor-icon-btn editor-text-btn" data-cmd="italic" title="Italica"><em>I</em></button>
+                        <button type="button" class="editor-icon-btn editor-text-btn" data-cmd="italic" title="Cursiva"><em>I</em></button>
                         <button type="button" class="editor-icon-btn editor-text-btn" data-cmd="underline" title="Subrayado"><u>U</u></button>
                         <button type="button" class="editor-pill-btn" data-cmd="removeFormat" title="Limpiar formato">Limpiar</button>
                       </div>
@@ -871,12 +470,8 @@
                     </div>
                   </div>
                 </fieldset>
-
-                <!-- Tarjetas de categorías -->
                 <fieldset style="border:1px solid #d1d5db;border-radius:8px;padding:1rem;margin-bottom:1.25rem;background:#f9fafb;">
                   <legend style="font-weight:600;padding:0 0.5rem;color:#111827;">Tarjetas de categorías</legend>
-
-                  <!-- Tarjeta 1 -->
                   <div style="border:1px solid #e5e7eb;border-radius:6px;padding:0.75rem;margin-bottom:0.75rem;background:#fff;">
                     <p style="font-size:0.8rem;font-weight:600;color:#6b7280;margin:0 0 0.5rem;">Tarjeta 1</p>
                     <div style="display:grid;grid-template-columns:80px 1fr;gap:0.5rem;margin-bottom:0.5rem;">
@@ -892,8 +487,6 @@
                     <label style="font-size:0.8rem;">Descripción</label>
                     <input type="text" id="kdbweb-meta-doc-card-desc-0" placeholder="Descripción de la categoría..." style="width:100%;">
                   </div>
-
-                  <!-- Tarjeta 2 -->
                   <div style="border:1px solid #e5e7eb;border-radius:6px;padding:0.75rem;margin-bottom:0.75rem;background:#fff;">
                     <p style="font-size:0.8rem;font-weight:600;color:#6b7280;margin:0 0 0.5rem;">Tarjeta 2</p>
                     <div style="display:grid;grid-template-columns:80px 1fr;gap:0.5rem;margin-bottom:0.5rem;">
@@ -909,8 +502,6 @@
                     <label style="font-size:0.8rem;">Descripción</label>
                     <input type="text" id="kdbweb-meta-doc-card-desc-1" placeholder="Descripción de la categoría..." style="width:100%;">
                   </div>
-
-                  <!-- Tarjeta 3 -->
                   <div style="border:1px solid #e5e7eb;border-radius:6px;padding:0.75rem;margin-bottom:0.75rem;background:#fff;">
                     <p style="font-size:0.8rem;font-weight:600;color:#6b7280;margin:0 0 0.5rem;">Tarjeta 3</p>
                     <div style="display:grid;grid-template-columns:80px 1fr;gap:0.5rem;margin-bottom:0.5rem;">
@@ -926,8 +517,6 @@
                     <label style="font-size:0.8rem;">Descripción</label>
                     <input type="text" id="kdbweb-meta-doc-card-desc-2" placeholder="Descripción de la categoría..." style="width:100%;">
                   </div>
-
-                  <!-- Tarjeta 4 -->
                   <div style="border:1px solid #e5e7eb;border-radius:6px;padding:0.75rem;background:#fff;">
                     <p style="font-size:0.8rem;font-weight:600;color:#6b7280;margin:0 0 0.5rem;">Tarjeta 4</p>
                     <div style="display:grid;grid-template-columns:80px 1fr;gap:0.5rem;margin-bottom:0.5rem;">
@@ -944,8 +533,6 @@
                     <input type="text" id="kdbweb-meta-doc-card-desc-3" placeholder="Descripción de la categoría..." style="width:100%;">
                   </div>
                 </fieldset>
-
-                <!-- CTA de acceso -->
                 <fieldset style="border:1px solid #d1d5db;border-radius:8px;padding:1rem;background:#f9fafb;">
                   <legend style="font-weight:600;padding:0 0.5rem;color:#111827;">Barra de acceso (CTA)</legend>
                   <div style="margin-bottom:0.75rem;">
@@ -962,12 +549,8 @@
                   </div>
                 </fieldset>
               </div>
-
-              <!-- Casaciones de la Corte Suprema: editor completo -->
               <div id="kdbweb-meta-casaciones" class="hidden">
                 <p class="small" style="color:#6b7280;margin:0 0 1.25rem;">Edita todos los textos de la página Casaciones de la Corte Suprema.</p>
-
-                <!-- Sección de presentación -->
                 <fieldset style="border:1px solid #d1d5db;border-radius:8px;padding:1rem;margin-bottom:1.25rem;background:#f9fafb;">
                   <legend style="font-weight:600;padding:0 0.5rem;color:#111827;">Sección de presentación</legend>
                   <div style="margin-bottom:0.75rem;">
@@ -979,7 +562,7 @@
                     <div class="rich-editor">
                       <div class="editor-toolbar" id="kdbweb-cas-right-toolbar">
                         <button type="button" class="editor-icon-btn editor-text-btn" data-cmd="bold" title="Negrita"><strong>B</strong></button>
-                        <button type="button" class="editor-icon-btn editor-text-btn" data-cmd="italic" title="Italica"><em>I</em></button>
+                        <button type="button" class="editor-icon-btn editor-text-btn" data-cmd="italic" title="Cursiva"><em>I</em></button>
                         <button type="button" class="editor-icon-btn editor-text-btn" data-cmd="underline" title="Subrayado"><u>U</u></button>
                         <button type="button" class="editor-pill-btn" data-cmd="createLink" title="Insertar enlace">Enlace</button>
                         <button type="button" class="editor-pill-btn" data-cmd="unlink" title="Quitar enlace">Sin enlace</button>
@@ -989,8 +572,6 @@
                     </div>
                   </div>
                 </fieldset>
-
-                <!-- Caja de acceso -->
                 <fieldset style="border:1px solid #e5e7eb;border-radius:8px;padding:1rem;margin-bottom:1.25rem;">
                   <legend style="font-weight:600;padding:0 0.5rem;color:#374151;">Caja de acceso</legend>
                   <div class="grid-2">
@@ -999,8 +580,6 @@
                     <div><label>URL del botón</label><input type="url" id="kdbweb-meta-cas-access-url" placeholder="https://..."></div>
                   </div>
                 </fieldset>
-
-                <!-- Sugerencia de búsqueda -->
                 <fieldset style="border:1px solid #e5e7eb;border-radius:8px;padding:1rem;">
                   <legend style="font-weight:600;padding:0 0.5rem;color:#374151;">Sugerencia de búsqueda</legend>
                   <div style="margin-bottom:0.75rem;">
@@ -1021,12 +600,8 @@
                   </div>
                 </fieldset>
               </div>
-
-              <!-- Tribunal Fiscal: editor completo de tarjetas de herramientas -->
               <div id="kdbweb-meta-tf" class="hidden">
                 <p class="small" style="color:#6b7280;margin:0 0 1.25rem;">Edita todos los textos y herramientas de la página Tribunal Fiscal.</p>
-
-                <!-- Sección de dos columnas (¿Qué es y por qué importa?) -->
                 <fieldset style="border:1px solid #d1d5db;border-radius:8px;padding:1rem;margin-bottom:1.25rem;background:#f9fafb;">
                   <legend style="font-weight:600;padding:0 0.5rem;color:#111827;">Sección de presentación</legend>
                   <div style="margin-bottom:0.75rem;">
@@ -1038,7 +613,7 @@
                     <div class="rich-editor">
                       <div class="editor-toolbar" id="kdbweb-tf-right-toolbar">
                         <button type="button" class="editor-icon-btn editor-text-btn" data-cmd="bold" title="Negrita"><strong>B</strong></button>
-                        <button type="button" class="editor-icon-btn editor-text-btn" data-cmd="italic" title="Italica"><em>I</em></button>
+                        <button type="button" class="editor-icon-btn editor-text-btn" data-cmd="italic" title="Cursiva"><em>I</em></button>
                         <button type="button" class="editor-icon-btn editor-text-btn" data-cmd="underline" title="Subrayado"><u>U</u></button>
                         <button type="button" class="editor-pill-btn" data-cmd="createLink" title="Insertar enlace">Enlace</button>
                         <button type="button" class="editor-pill-btn" data-cmd="unlink" title="Quitar enlace">Sin enlace</button>
@@ -1048,8 +623,6 @@
                     </div>
                   </div>
                 </fieldset>
-
-                <!-- Sección 1: subtítulo + descripción -->
                 <fieldset style="border:1px solid #d1d5db;border-radius:8px;padding:1rem;margin-bottom:1.25rem;background:#f9fafb;">
                   <legend style="font-weight:600;padding:0 0.5rem;color:#111827;">Bloque "1. Resoluciones"</legend>
                   <div style="margin-bottom:0.75rem;">
@@ -1061,8 +634,6 @@
                     <textarea id="kdbweb-meta-tf-s1desc" rows="2" placeholder="Herramientas oficiales que permiten realizar búsquedas..."></textarea>
                   </div>
                 </fieldset>
-
-                <!-- Tarjeta 1 -->
                 <fieldset style="border:1px solid #e5e7eb;border-radius:8px;padding:1rem;margin-bottom:1.25rem;">
                   <legend style="font-weight:600;padding:0 0.5rem;color:#374151;">Tarjeta 1</legend>
                   <div class="grid-2">
@@ -1073,8 +644,6 @@
                     <div class="full"><label>URL del botón</label><input type="url" id="kdbweb-meta-tf-url1" placeholder="https://..."></div>
                   </div>
                 </fieldset>
-
-                <!-- Tarjeta 2 -->
                 <fieldset style="border:1px solid #e5e7eb;border-radius:8px;padding:1rem;margin-bottom:1.25rem;">
                   <legend style="font-weight:600;padding:0 0.5rem;color:#374151;">Tarjeta 2</legend>
                   <div class="grid-2">
@@ -1085,8 +654,6 @@
                     <div class="full"><label>URL del botón</label><input type="url" id="kdbweb-meta-tf-url2" placeholder="https://..."></div>
                   </div>
                 </fieldset>
-
-                <!-- Sección 2: subtítulo + descripción -->
                 <fieldset style="border:1px solid #d1d5db;border-radius:8px;padding:1rem;">
                   <legend style="font-weight:600;padding:0 0.5rem;color:#111827;">Bloque "2. Boletines de Jurisprudencia Tributaria"</legend>
                   <div style="margin-bottom:0.75rem;">
@@ -1098,7 +665,7 @@
                     <div class="rich-editor">
                       <div class="editor-toolbar" id="kdbweb-tf-s2-toolbar">
                         <button type="button" class="editor-icon-btn editor-text-btn" data-cmd="bold" title="Negrita"><strong>B</strong></button>
-                        <button type="button" class="editor-icon-btn editor-text-btn" data-cmd="italic" title="Italica"><em>I</em></button>
+                        <button type="button" class="editor-icon-btn editor-text-btn" data-cmd="italic" title="Cursiva"><em>I</em></button>
                         <button type="button" class="editor-pill-btn" data-cmd="removeFormat" title="Limpiar formato">Limpiar</button>
                       </div>
                       <div id="kdbweb-meta-tf-s2desc" class="editor-surface" contenteditable="true" style="min-height:90px;"></div>
@@ -1106,12 +673,8 @@
                   </div>
                 </fieldset>
               </div>
-
-              <!-- Sentencias del TC: editor completo -->
               <div id="kdbweb-meta-sentencias" class="hidden">
                 <p class="small" style="color:#6b7280;margin:0 0 1.25rem;">Edita todos los textos de la página Sentencias del TC.</p>
-
-                <!-- Sección de presentación -->
                 <fieldset style="border:1px solid #e5e7eb;border-radius:6px;padding:1rem;margin-bottom:1.25rem;">
                   <legend style="font-size:0.82rem;font-weight:600;color:#4b5563;padding:0 0.4rem;">Sección de presentación</legend>
 
@@ -1125,7 +688,7 @@
                     <div class="rich-editor">
                       <div class="editor-toolbar" id="kdbweb-sen-right-toolbar">
                         <button type="button" class="editor-icon-btn editor-text-btn" data-cmd="bold" title="Negrita"><strong>B</strong></button>
-                        <button type="button" class="editor-icon-btn editor-text-btn" data-cmd="italic" title="Italica"><em>I</em></button>
+                        <button type="button" class="editor-icon-btn editor-text-btn" data-cmd="italic" title="Cursiva"><em>I</em></button>
                         <button type="button" class="editor-icon-btn editor-text-btn" data-cmd="underline" title="Subrayado"><u>U</u></button>
                         <button type="button" class="editor-pill-btn" data-cmd="removeFormat" title="Limpiar formato">Limpiar</button>
                       </div>
@@ -1133,8 +696,6 @@
                     </div>
                   </div>
                 </fieldset>
-
-                <!-- Caja del buscador -->
                 <fieldset style="border:1px solid #e5e7eb;border-radius:6px;padding:1rem;margin-bottom:1.25rem;">
                   <legend style="font-size:0.82rem;font-weight:600;color:#4b5563;padding:0 0.4rem;">Caja del buscador</legend>
 
@@ -1164,23 +725,17 @@
                   </div>
                 </fieldset>
               </div>
-
-              <!-- Tratados Internacionales: texts + treaty list builder -->
               <div id="kdbweb-meta-tratados" class="hidden">
-
-                <!-- Título columna izquierda -->
                 <div style="margin-bottom:1rem;">
                   <label>Título de la columna izquierda <span style="color:#9ca3af;font-size:0.8rem;">(ej. "¿Qué es y por qué importa?")</span></label>
                   <input type="text" id="kw-tratados-left-title" placeholder="¿Qué es y por qué importa?" style="width:100%;">
                 </div>
-
-                <!-- Cuerpo columna derecha -->
                 <div style="margin-bottom:1rem;">
                   <label>Texto explicativo</label>
                   <div class="rich-editor">
                     <div class="editor-toolbar" id="kw-tratados-right-toolbar">
                       <button type="button" class="editor-icon-btn editor-text-btn" data-cmd="bold" title="Negrita"><strong>B</strong></button>
-                      <button type="button" class="editor-icon-btn editor-text-btn" data-cmd="italic" title="Italica"><em>I</em></button>
+                      <button type="button" class="editor-icon-btn editor-text-btn" data-cmd="italic" title="Cursiva"><em>I</em></button>
                       <button type="button" class="editor-icon-btn editor-text-btn" data-cmd="underline" title="Subrayado"><u>U</u></button>
                       <button type="button" class="editor-pill-btn" data-cmd="insertUnorderedList" title="Lista con viñetas">Lista</button>
                       <button type="button" class="editor-pill-btn" data-cmd="insertOrderedList" title="Lista numerada">1. Lista</button>
@@ -1191,8 +746,6 @@
                     <div id="kw-tratados-right-editor" class="editor-surface" contenteditable="true"></div>
                   </div>
                 </div>
-
-                <!-- Título de la tabla de convenios -->
                 <div style="margin-bottom:1.25rem;">
                   <label>Encabezado de la tabla de convenios</label>
                   <input type="text" id="kw-tratados-section-title" placeholder="Convenios para evitar la doble Imposición en vigor:" style="width:100%;">
@@ -1205,23 +758,17 @@
                 </div>
                 <div id="kw-treaties-admin"></div>
               </div>
-
-              <!-- Legislación: two-tab category/norm builder -->
               <div id="kdbweb-meta-legislacion" class="hidden">
-
-                <!-- Título columna izquierda -->
                 <div style="margin-bottom:1rem;">
                   <label>Título de la columna izquierda <span style="color:#9ca3af;font-size:0.8rem;">(ej. "¿Qué es y por qué importa?")</span></label>
                   <input type="text" id="kw-leg-left-title" placeholder="¿Qué es y por qué importa?" style="width:100%;">
                 </div>
-
-                <!-- Cuerpo columna derecha -->
                 <div style="margin-bottom:1.25rem;">
                   <label>Texto explicativo</label>
                   <div class="rich-editor">
                     <div class="editor-toolbar" id="kw-leg-right-toolbar">
                       <button type="button" class="editor-icon-btn editor-text-btn" data-cmd="bold" title="Negrita"><strong>B</strong></button>
-                      <button type="button" class="editor-icon-btn editor-text-btn" data-cmd="italic" title="Italica"><em>I</em></button>
+                      <button type="button" class="editor-icon-btn editor-text-btn" data-cmd="italic" title="Cursiva"><em>I</em></button>
                       <button type="button" class="editor-icon-btn editor-text-btn" data-cmd="underline" title="Subrayado"><u>U</u></button>
                       <button type="button" class="editor-pill-btn" data-cmd="insertUnorderedList" title="Lista con viñetas">Lista</button>
                       <button type="button" class="editor-pill-btn" data-cmd="insertOrderedList" title="Lista numerada">1. Lista</button>
@@ -1252,28 +799,22 @@
                   <div id="kw-leg-cats-aduanera"></div>
                 </div>
               </div>
-
-              <!-- Jurisprudencia: solo textos de banner (las tarjetas se editan desde cada sub-entrada) -->
               <div id="kdbweb-meta-jurisprudencia" class="hidden">
 
                 <p class="small" style="color:#6b7280;margin:0 0 1rem;">
                   Los títulos, descripciones e imágenes de las 3 tarjetas se editan directamente
                   desde cada sub-entrada (Tribunal Fiscal, Casaciones, Sentencias del TC).
                 </p>
-
-                <!-- Título columna izquierda -->
                 <div style="margin-bottom:1rem;">
                   <label>Título de la columna izquierda <span style="color:#9ca3af;font-size:0.8rem;">(ej. "¿Qué es y por qué importa?")</span></label>
                   <input type="text" id="kw-juris-left-title" placeholder="¿Qué es y por qué importa?" style="width:100%;">
                 </div>
-
-                <!-- Cuerpo columna derecha -->
                 <div style="margin-bottom:1.25rem;">
                   <label>Texto explicativo</label>
                   <div class="rich-editor">
                     <div class="editor-toolbar" id="kw-juris-right-toolbar">
                       <button type="button" class="editor-icon-btn editor-text-btn" data-cmd="bold" title="Negrita"><strong>B</strong></button>
-                      <button type="button" class="editor-icon-btn editor-text-btn" data-cmd="italic" title="Italica"><em>I</em></button>
+                      <button type="button" class="editor-icon-btn editor-text-btn" data-cmd="italic" title="Cursiva"><em>I</em></button>
                       <button type="button" class="editor-icon-btn editor-text-btn" data-cmd="underline" title="Subrayado"><u>U</u></button>
                       <button type="button" class="editor-pill-btn" data-cmd="insertUnorderedList" title="Lista con viñetas">Lista</button>
                       <button type="button" class="editor-pill-btn" data-cmd="insertOrderedList" title="Lista numerada">1. Lista</button>
@@ -1286,8 +827,6 @@
                 </div>
 
               </div>
-
-              <!-- Fallback: raw JSON textarea -->
               <div id="kdbweb-meta-raw" class="hidden">
                 <label>Datos JSON (edición directa)</label>
                 <textarea id="kdbweb-form-meta-json" rows="8" placeholder='{"key": "value"}' style="font-family:monospace;font-size:0.82rem;width:100%;resize:vertical;"></textarea>
@@ -1299,598 +838,66 @@
               </details>
             </div>
 
-            <div class="row">
-              <button class="secondary" id="kdbweb-cancel-edit">Cancelar</button>
-              <button class="cta" id="kdbweb-save-edit">Guardar cambios</button>
-            </div>
-            <div class="status" id="status-kdbweb-edit"></div>
-          </div>
-        </div>
 
-        <!-- ══ BOLETINES DEL TRIBUNAL FISCAL (visible solo al editar tribunal-fiscal) ════ -->
-        <div class="card hidden" id="kdbweb-boletines-card">
-          <div class="section-head spaced">
-            <div>
-              <h3>Boletines del Tribunal Fiscal</h3>
-              <p class="small">PDFs de boletines mensuales, organizados por año.</p>
-            </div>
-            <button class="collapse-btn" data-collapse-target="kdbweb-boletines-body">+</button>
-          </div>
-          <div class="collapsible-body collapsed" id="kdbweb-boletines-body">
-            <div class="section-head spaced" style="margin-top:0;">
-              <h4>Agregar nuevo boletín</h4>
-            </div>
-            <div class="grid-2" style="margin-bottom:0.75rem;">
-              <div><label>Año</label><input type="number" id="kw-bol-year" min="2000" max="2050" placeholder="2025"></div>
-              <div><label>Etiqueta del mes (ej: Enero 2025)</label><input type="text" id="kw-bol-month" placeholder="Enero 2025"></div>
-              <div class="full">
-                <label>URL del PDF</label>
-                <div class="row media-input-row">
-                  <input type="url" id="kw-bol-url" placeholder="https://...">
-                  <button type="button" class="cta small-btn" id="kw-bol-add">Agregar</button>
-                </div>
+            <div class="card hidden" id="kdbweb-boletines-card">
+              <div class="card-head"><div><h2>Boletines del Tribunal Fiscal</h2><p>PDF mensuales, agrupados por año. Se guardan aparte de la página.</p></div></div>
+              <div class="form-grid" data-no-dirty>
+                <div class="field"><label for="kw-bol-year">Año</label><input type="number" id="kw-bol-year" min="2000" max="2050" placeholder="2026"></div>
+                <div class="field"><label for="kw-bol-month">Mes</label><input type="text" id="kw-bol-month" placeholder="Enero 2026"></div>
+                <div class="field full"><label for="kw-bol-url">Enlace del PDF</label><input type="url" id="kw-bol-url" placeholder="https://…"></div>
               </div>
-            </div>
-            <div id="kw-boletines-list-admin" style="margin-top:0.5rem;"></div>
-            <div class="row row-space-top">
-              <button class="cta small-btn" id="kw-save-boletines">Guardar boletines</button>
-              <button class="secondary small-btn" id="kw-reload-boletines">Revertir</button>
-              <span class="status" id="status-boletines"></span>
+              <button type="button" class="secondary" id="kw-bol-add">Agregar boletín</button>
+              <div id="kw-boletines-list-admin"></div>
+              <div class="card-foot"><button type="button" class="cta" id="kw-save-boletines">Guardar boletines</button><button type="button" class="ghost" id="kw-reload-boletines">Descartar cambios</button><span class="status" id="status-boletines"></span></div>
             </div>
           </div>
         </div>
-
-        <div class="row row-space-top">
-          <button class="cta" id="kdbweb-save-all">Guardar KDBWEB</button>
-          <button class="secondary" id="kdbweb-reload-all">Revertir cambios</button>
-          <span class="status" id="status-kdbweb"></span>
-        </div>
-      </section>
-
-      <section id="publications-section" class="hidden">
-        <div class="page-header">
-          <div class="title">
-            <h2>Publicaciones</h2>
-            <p class="small">Gestiona publicaciones y categorias.</p>
-          </div>
-        </div>
-
-        <div class="card" id="pub-hero-card">
-          <div class="section-head spaced">
-            <div>
-              <h3>Banner</h3>
-            </div>
-            <button class="collapse-btn" data-collapse-target="pub-hero-body">+</button>
-          </div>
-          <div class="collapsible-body collapsed" id="pub-hero-body">
-            <div class="row" style="justify-content:flex-end;">
-              <button class="secondary small-btn" id="add-pub-hero">Agregar slide</button>
-              <button class="secondary small-btn" id="reload-pub-hero">Revertir</button>
-              <button class="cta small-btn" id="save-pub-hero">Guardar hero</button>
-            </div>
-            <div id="pub-hero-slides" class="grid-2 card-grid"></div>
-            <div class="status" id="status-pub-hero"></div>
-          </div>
-        </div>
-
-        <div class="card" id="categories-card">
-          <div class="card-head between">
-            <h3>Categorias</h3>
-            <button type="button" class="collapse-btn" data-collapse-target="categories-card-body">+</button>
-          </div>
-          <div class="collapsible-body collapsed" id="categories-card-body">
-            <div class="grid-2" style="margin-bottom:0.75rem;">
-              <div><label>Nueva categoria</label><input type="text" id="new-category-name" placeholder="Nombre de categoria"></div>
-              <div class="row" style="align-items:flex-end;"><button class="cta small-btn" id="add-category-btn" type="button">Agregar</button></div>
-            </div>
-            <div class="table-responsive">
-              <table class="subs-table">
-                <thead>
-                  <tr>
-                    <th>Nombre</th>
-                    <th>Posts</th>
-                    <th>Acciones</th>
-                  </tr>
-                </thead>
-                <tbody id="categories-list"></tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-
-        <div class="card" id="pub-table-card">
-          <div class="card-head between">
-            <h3>Publicaciones</h3>
-            <button type="button" class="collapse-btn" data-collapse-target="pub-table-wrap">+</button>
-          </div>
-          <div class="collapsible-body collapsed" id="pub-table-wrap">
-            <div class="filter-row">
-              <div>
-                <label class="small">Titulo</label>
-                <input type="text" id="pub-filter-title" placeholder="Filtrar por titulo" />
-              </div>
-              <div>
-                <label class="small">Categoria</label>
-                <select id="pub-filter-category">
-                  <option value="">Todas</option>
-                </select>
-              </div>
-              <div>
-                <label class="small">Estado</label>
-                <select id="pub-filter-active">
-                  <option value="">Todos</option>
-                  <option value="1">Activa</option>
-                  <option value="0">Inactiva</option>
-                </select>
-              </div>
-              <div>
-                <label class="small">Desde</label>
-                <input type="date" id="pub-filter-start" />
-              </div>
-              <div>
-                <label class="small">Hasta</label>
-                <input type="date" id="pub-filter-end" />
-              </div>
-              <div class="filter-actions">
-                <button class="cta small-btn" id="pub-add-new">Nueva publicacion</button>
-              </div>
-            </div>
-            <div class="table-responsive">
-              <table class="subs-table">
-                <thead>
-                  <tr>
-                    <th>Titulo</th>
-                    <th>Categoria</th>
-                    <th>Fecha</th>
-                    <th>Estado</th>
-                    <th>Acciones</th>
-                  </tr>
-                </thead>
-                <tbody id="pub-table-body"></tbody>
-              </table>
-            </div>
-            <div class="subs-pagination">
-              <button class="secondary small-btn" id="pub-prev">Anterior</button>
-              <span id="pub-page-info" class="small"></span>
-              <button class="secondary small-btn" id="pub-next">Siguiente</button>
-            </div>
-            <div class="status" id="status-publications"></div>
-          </div>
-        </div>
-
-        <div id="pub-edit-panel" class="section-card hidden">
-          <div class="section-head spaced">
-            <div>
-              <h3 id="pub-edit-title">Editar publicacion</h3>
-              <p class="small">Actualiza solo esta publicacion.</p>
-            </div>
-            <button class="collapse-btn" data-collapse-target="pub-edit-body">+</button>
-          </div>
-          <div class="collapsible-body collapsed" id="pub-edit-body">
-            <div class="grid-2">
-              <div><label>Titulo</label><input type="text" id="pub-form-title"></div>
-              <div><label>Slug</label><input type="text" id="pub-form-slug"></div>
-              <div>
-                <label>Categoria</label>
-                <select id="pub-form-category" class="form-select"></select>
-              </div>
-              <div>
-                <label>Estado</label>
-                <select id="pub-form-active" class="form-select">
-                  <option value="1">Activa</option>
-                  <option value="0">Inactiva</option>
-                </select>
-              </div>
-              <div>
-                <label>Fecha de publicacion</label>
-                <input type="date" id="pub-form-date">
-              </div>
-              <div><label>Autor</label><input type="text" id="pub-form-author"></div>
-            </div>
-            <div class="grid-2">
-              <div>
-                <label>Imagen hero</label>
-                <div class="image-picker-field">
-                  <input type="hidden" id="pub-hero-image">
-                  <div class="img-picker-preview">
-                    <img class="img-picker-thumb" alt="Vista previa" style="display:none">
-                    <span class="img-picker-empty">Sin imagen seleccionada</span>
-                  </div>
-                  <div class="img-picker-actions">
-                    <button type="button" class="secondary small-btn media-picker-btn">Elegir imagen</button>
-                    <button type="button" class="secondary small-btn danger img-picker-clear" style="display:none">&#10005; Quitar</button>
-                  </div>
-                </div>
-              </div>
-            </div>
-            <label>Contenido (HTML permitido)</label>
-            <div class="rich-editor">
-              <div class="editor-toolbar editor-toolbar--publication" id="pub-content-toolbar">
-                <!-- Deshacer / Rehacer -->
-                <button type="button" class="editor-pill-btn" data-cmd="undo" title="Deshacer">&#8592; Deshacer</button>
-                <button type="button" class="editor-pill-btn" data-cmd="redo" title="Rehacer">Rehacer &#8594;</button>
-                <span class="editor-sep" aria-hidden="true"></span>
-                <!-- Estilos de texto -->
-                <button type="button" class="editor-icon-btn editor-text-btn" data-cmd="bold" title="Negrita"><strong>B</strong></button>
-                <button type="button" class="editor-icon-btn editor-text-btn" data-cmd="italic" title="Italica"><em>I</em></button>
-                <button type="button" class="editor-icon-btn editor-text-btn" data-cmd="underline" title="Subrayado"><u>U</u></button>
-                <span class="editor-sep" aria-hidden="true"></span>
-                <!-- Bloques y tamano -->
-                <button type="button" class="editor-pill-btn" data-cmd="styleTitle" title="Titulo">Titulo</button>
-                <button type="button" class="editor-pill-btn" data-cmd="styleSubtitle" title="Subtitulo">Subtitulo</button>
-                <select class="editor-block-select" data-cmd="formatBlock">
-                  <option value="">Bloque</option>
-                  <option value="P">Parrafo</option>
-                  <option value="H2">H2</option>
-                  <option value="H3">H3</option>
-                  <option value="H4">H4</option>
-                </select>
-                <select class="font-size-select" data-cmd="fontSizePx">
-                  <option value="">Tamano</option>
-                  <option value="10">10 px</option>
-                  <option value="11">11 px</option>
-                  <option value="12">12 px</option>
-                  <option value="14">14 px</option>
-                  <option value="16">16 px</option>
-                  <option value="18">18 px</option>
-                  <option value="20">20 px</option>
-                  <option value="24">24 px</option>
-                  <option value="28">28 px</option>
-                  <option value="32">32 px</option>
-                </select>
-                <span class="editor-sep" aria-hidden="true"></span>
-                <!-- Alineacion de parrafo -->
-                <button type="button" class="editor-icon-btn editor-align-btn align-left" data-cmd="textAlignLeft" title="Alinear a la izquierda"><span class="editor-bars" aria-hidden="true"></span></button>
-                <button type="button" class="editor-icon-btn editor-align-btn align-center" data-cmd="textAlignCenter" title="Centrar"><span class="editor-bars" aria-hidden="true"></span></button>
-                <button type="button" class="editor-icon-btn editor-align-btn align-right" data-cmd="textAlignRight" title="Alinear a la derecha"><span class="editor-bars" aria-hidden="true"></span></button>
-                <button type="button" class="editor-icon-btn editor-align-btn align-justify" data-cmd="textAlignJustify" title="Justificado"><span class="editor-bars" aria-hidden="true"></span></button>
-                <span class="editor-sep" aria-hidden="true"></span>
-                <!-- Colores de texto -->
-                <div class="editor-palette-group">
-                  <span>Color</span>
-                  <button type="button" class="editor-color-swatch" data-cmd="textColor" data-value="#0b3b91" style="--swatch:#0b3b91" title="Azul marca"></button>
-                  <button type="button" class="editor-color-swatch" data-cmd="textColor" data-value="#b07d2f" style="--swatch:#b07d2f" title="Dorado marca"></button>
-                  <button type="button" class="editor-color-swatch" data-cmd="textColor" data-value="#233656" style="--swatch:#233656" title="Azul oscuro"></button>
-                  <button type="button" class="editor-color-swatch" data-cmd="textColor" data-value="#4b5563" style="--swatch:#4b5563" title="Gris"></button>
-                  <button type="button" class="editor-color-swatch" data-cmd="textColor" data-value="#111111" style="--swatch:#111111" title="Negro"></button>
-                </div>
-                <!-- Resaltado -->
-                <div class="editor-palette-group">
-                  <span>Resaltado</span>
-                  <button type="button" class="editor-color-swatch light" data-cmd="textBackgroundColor" data-value="#fff4bf" style="--swatch:#fff4bf" title="Amarillo suave"></button>
-                  <button type="button" class="editor-color-swatch light" data-cmd="textBackgroundColor" data-value="#dbeafe" style="--swatch:#dbeafe" title="Azul suave"></button>
-                  <button type="button" class="editor-color-swatch light" data-cmd="textBackgroundColor" data-value="#dcfce7" style="--swatch:#dcfce7" title="Verde suave"></button>
-                  <button type="button" class="editor-color-swatch light" data-cmd="textBackgroundColor" data-value="#fee2e2" style="--swatch:#fee2e2" title="Rojo suave"></button>
-                  <button type="button" class="editor-color-swatch light" data-cmd="textBackgroundColor" data-value="#f3e8ff" style="--swatch:#f3e8ff" title="Lila suave"></button>
-                </div>
-                <span class="editor-sep" aria-hidden="true"></span>
-                <!-- Listas y bloques especiales -->
-                <button type="button" class="editor-pill-btn" data-cmd="insertUnorderedList" title="Lista con vinetas">&#8226; Lista</button>
-                <button type="button" class="editor-pill-btn" data-cmd="insertOrderedList" title="Lista numerada">1. Lista</button>
-                <button type="button" class="editor-pill-btn" data-cmd="blockquote" title="Cita">&#8220; Cita</button>
-                <button type="button" class="editor-pill-btn" data-cmd="insertHorizontalRule" title="Linea divisoria">&#8212; Linea</button>
-                <span class="editor-sep" aria-hidden="true"></span>
-                <!-- Enlace e imagen -->
-                <button type="button" class="editor-pill-btn" data-cmd="createLink" title="Insertar enlace">&#128279; Enlace</button>
-                <button type="button" class="editor-pill-btn" data-cmd="unlink" title="Quitar enlace">Sin enlace</button>
-                <button type="button" class="editor-pill-btn" data-cmd="insertImage" title="Insertar imagen de galeria">&#128247; Imagen</button>
-                <!-- Ajuste de imagen -->
-                <button type="button" class="editor-icon-btn editor-wrap-btn wrap-square" data-cmd="wrapSquare" title="Imagen con texto al lado"><span class="editor-wrap-glyph" aria-hidden="true"></span></button>
-                <button type="button" class="editor-icon-btn editor-wrap-btn wrap-block" data-cmd="wrapBlock" title="Imagen en bloque"><span class="editor-wrap-glyph" aria-hidden="true"></span></button>
-                <span class="editor-sep" aria-hidden="true"></span>
-                <!-- Tabla -->
-                <button type="button" class="editor-pill-btn" data-cmd="insertTable" title="Insertar tabla">&#9776; Tabla</button>
-                <button type="button" class="editor-icon-btn editor-table-btn" data-cmd="addRowAfter" title="Agregar fila"><span class="editor-table-glyph add-row" aria-hidden="true"></span></button>
-                <button type="button" class="editor-icon-btn editor-table-btn" data-cmd="addColumnAfter" title="Agregar columna"><span class="editor-table-glyph add-col" aria-hidden="true"></span></button>
-                <button type="button" class="editor-icon-btn editor-table-btn" data-cmd="deleteRow" title="Eliminar fila"><span class="editor-table-glyph del-row" aria-hidden="true"></span></button>
-                <button type="button" class="editor-icon-btn editor-table-btn" data-cmd="deleteColumn" title="Eliminar columna"><span class="editor-table-glyph del-col" aria-hidden="true"></span></button>
-                <span class="editor-sep" aria-hidden="true"></span>
-                <button type="button" class="editor-pill-btn" data-cmd="removeFormat" title="Limpiar formato">&#10006; Limpiar</button>
-              </div>
-              <div id="pub-content-editor" class="editor-surface pub-editor-surface"></div>
-              <textarea id="pub-form-content" class="hidden"></textarea>
-            </div>
-            <div class="row">
-              <button class="secondary" id="pub-cancel-edit">Cancelar</button>
-              <button class="cta" id="pub-save-edit">Guardar</button>
-            </div>
-            <div class="status" id="status-pub-edit"></div>
-          </div>
-        </div>
-      </section>
-
-      <section id="users-section" class="hidden">
-        <div class="page-header">
-          <div class="title">
-            <h2>Usuarios admin</h2>
-            <p class="small">Crea, edita o desactiva usuarios del panel.</p>
-          </div>
-        </div>
-
+        <div class="tab-panel hidden" id="kdb-tab-hero" role="tabpanel">
         <div class="card">
-          <div class="grid-2">
-            <div><label>Usuario</label><input type="text" id="admin-user-username"></div>
-            <div><label>Password</label><input type="password" id="admin-user-password" placeholder="Solo si deseas cambiar"></div>
-            <div>
-              <label>Rol</label>
-              <select id="admin-user-role" class="form-select">
-                <option value="editor">Editor</option>
-                <option value="super">Super</option>
-              </select>
-            </div>
-            <div>
-              <label>Activo</label>
-              <select id="admin-user-active" class="form-select">
-                <option value="1">Activo</option>
-                <option value="0">Inactivo</option>
-              </select>
-            </div>
-          </div>
-          <div class="row row-space-top">
-            <button class="cta" id="admin-user-save">Guardar</button>
-            <button class="secondary" id="admin-user-cancel">Limpiar</button>
-            <span class="status" id="admin-user-status"></span>
-          </div>
+          <div class="card-head"><div><h2>Banner de KATWeb</h2></div><button type="button" class="secondary small-btn" id="add-kdbweb-hero">Agregar banner</button></div>
+          <div id="kdbweb-hero-slides" class="rep-list"></div><div class="card-foot"><button type="button" class="cta" id="save-kdbweb-hero">Guardar banner</button><button type="button" class="ghost" id="reload-kdbweb-hero">Descartar cambios</button><span class="status" id="status-kdbweb-hero"></span></div>
         </div>
+        </div>
+      </section>
 
+      <section id="legales-section" class="hidden">
         <div class="card">
-          <div class="table-responsive">
-            <table class="subs-table">
-              <thead>
-                <tr>
-                  <th>Usuario</th>
-                  <th>Rol</th>
-                  <th>Activo</th>
-                  <th>Acciones</th>
-                </tr>
-              </thead>
-              <tbody id="admin-user-table"></tbody>
-            </table>
+          <div class="card-head"><div><h2>Documento</h2></div></div>
+          <div class="form-grid"><div class="field"><label for="legal-page-select">Documento</label><select id="legal-page-select" class="form-select"><option value="terminos">Términos y condiciones</option><option value="privacidad">Política de privacidad</option><option value="cookies">Política de cookies</option></select></div><div class="field"><label for="legal-title">Título</label><input type="text" id="legal-title"></div></div><div class="field"><label>Contenido</label><div class="rich-editor">
+            <div class="editor-toolbar" id="legal-content-toolbar">
+              <button type="button" class="editor-icon-btn editor-text-btn" data-cmd="bold" title="Negrita"><strong>B</strong></button>
+              <button type="button" class="editor-icon-btn editor-text-btn" data-cmd="italic" title="Cursiva"><em>I</em></button>
+              <button type="button" class="editor-icon-btn editor-text-btn" data-cmd="underline" title="Subrayado"><u>U</u></button>
+              <button type="button" class="editor-pill-btn" data-cmd="insertUnorderedList" title="Lista con viñetas">Lista</button>
+              <button type="button" class="editor-pill-btn" data-cmd="insertOrderedList" title="Lista numerada">1. Lista</button>
+              <button type="button" class="editor-pill-btn" data-cmd="createLink" title="Insertar enlace">Enlace</button>
+              <button type="button" class="editor-pill-btn" data-cmd="unlink" title="Quitar enlace">Sin enlace</button>
+              <button type="button" class="editor-pill-btn" data-cmd="insertImage" title="Insertar imagen">Imagen</button>
+              <button type="button" class="editor-icon-btn editor-align-btn align-left" data-cmd="textAlignLeft" title="Alinear a la izquierda"><span class="editor-bars" aria-hidden="true"></span></button>
+              <button type="button" class="editor-icon-btn editor-align-btn align-center" data-cmd="textAlignCenter" title="Centrar"><span class="editor-bars" aria-hidden="true"></span></button>
+              <button type="button" class="editor-icon-btn editor-align-btn align-right" data-cmd="textAlignRight" title="Alinear a la derecha"><span class="editor-bars" aria-hidden="true"></span></button>
+              <button type="button" class="editor-icon-btn editor-wrap-btn wrap-square" data-cmd="wrapSquare" title="Ajuste cuadrado"><span class="editor-wrap-glyph" aria-hidden="true"></span></button>
+              <button type="button" class="editor-icon-btn editor-wrap-btn wrap-block" data-cmd="wrapBlock" title="Ajuste arriba y abajo"><span class="editor-wrap-glyph" aria-hidden="true"></span></button>
+              <button type="button" class="editor-pill-btn" data-cmd="removeFormat" title="Limpiar formato">Limpiar</button>
+            </div>
+            <div id="legal-content-editor" class="editor-surface" contenteditable="true"></div>
+
+          </div>
           </div>
         </div>
       </section>
 
-      <!-- ══ ACADEMIA ══ -->
-      <section id="academia-section" class="hidden">
-        <div class="page-header">
-          <div class="title">
-            <h2>Academia — Cursos</h2>
-            <p class="small">Gestiona los cursos de la plataforma y consulta las órdenes.</p>
+      <section id="cursos-section" class="hidden">
+        <div class="tabs" role="tablist"><button type="button" role="tab" data-tab="ac-tab-list" aria-selected="true">Cursos</button><button type="button" role="tab" data-tab="ac-tab-cats" aria-selected="false">Categorías</button></div>
+        <div class="tab-panel" id="ac-tab-list" role="tabpanel">
+          <div class="card list-view" id="ac-table-card">
+            <div class="toolbar" data-no-dirty><input type="search" class="table-search" data-filter-table="ac-table-body" placeholder="Buscar curso" aria-label="Buscar curso"><span class="count"><span id="ac-count">0</span> cursos</span><span class="status" id="ac-sync-status"></span><button type="button" class="cta" id="ac-new-btn">Nuevo curso</button></div>
+            <div class="table-responsive"><table class="subs-table"><thead><tr><th>Curso</th><th>Categoría</th><th>Precio</th><th>Visibilidad</th><th>Acciones</th></tr></thead><tbody id="ac-table-body"></tbody></table></div>
           </div>
-        </div>
-
-        <!-- ── Contenido de la página ── -->
-        <div class="card" id="ac-page-content-card">
-          <div class="card-head between">
-            <h3>Contenido de la página</h3>
-            <button type="button" class="collapse-btn" data-collapse-target="ac-page-content-wrap">+</button>
-          </div>
-          <div class="collapsible-body collapsed" id="ac-page-content-wrap">
-
-            <!-- 1. Hero -->
-            <div class="ac-editor-section">
-              <div class="ac-editor-section-head">
-                <span class="ac-editor-section-num">1</span>
-                <h4>Hero</h4>
-              </div>
-              <div class="grid-2">
-                <div>
-                  <label>Etiqueta superior (kicker)</label>
-                  <input type="text" id="ac-page-kicker" placeholder="KATARZYNA ACADEMY" />
-                </div>
-                <div class="full">
-                  <label>Título principal (h1)</label>
-                  <input type="text" id="ac-page-title" placeholder="Formación legal y tributaria..." />
-                </div>
-                <div class="full">
-                  <label>Descripción</label>
-                  <textarea id="ac-page-desc" rows="3" placeholder="Cursos diseñados por abogados en ejercicio..."></textarea>
-                </div>
-                <div class="full">
-                  <label>Imagen de fondo</label>
-                  <div class="image-picker-field">
-                    <input type="hidden" id="ac-page-hero-image">
-                    <div class="img-picker-preview">
-                      <img class="img-picker-thumb" alt="Vista previa" style="display:none">
-                      <span class="img-picker-empty">Sin imagen seleccionada</span>
-                    </div>
-                    <div class="img-picker-actions">
-                      <button type="button" class="secondary small-btn media-picker-btn">Elegir imagen</button>
-                      <button type="button" class="secondary small-btn danger img-picker-clear" style="display:none">&#10005; Quitar</button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-              <p class="small muted" style="margin:.75rem 0 .35rem;">Botones del hero</p>
-              <div class="grid-2">
-                <div>
-                  <label>Botón principal — Texto</label>
-                  <input type="text" id="ac-hero-btn1-label" placeholder="Ver cursos disponibles" />
-                </div>
-                <div>
-                  <label>Botón principal — URL</label>
-                  <input type="text" id="ac-hero-btn1-href" placeholder="#cursos" />
-                </div>
-                <div>
-                  <label>Botón secundario — Texto</label>
-                  <input type="text" id="ac-hero-btn2-label" placeholder="Nuestros servicios" />
-                </div>
-                <div>
-                  <label>Botón secundario — URL</label>
-                  <input type="text" id="ac-hero-btn2-href" placeholder="servicios.html" />
-                </div>
-              </div>
-            </div>
-
-            <!-- 2. Estadísticas -->
-            <div class="ac-editor-section">
-              <div class="ac-editor-section-head between">
-                <div style="display:flex;align-items:center;gap:.6rem;">
-                  <span class="ac-editor-section-num">2</span>
-                  <h4>Estadísticas</h4>
-                </div>
-                <button type="button" class="secondary small-btn" id="ac-stat-add">+ Agregar</button>
-              </div>
-              <p class="small muted" style="margin:0 0 .5rem;">Aparecen en la barra debajo del hero (número + etiqueta, ej.: "6+ Cursos").</p>
-              <div id="ac-stats-rows"></div>
-            </div>
-
-            <!-- 3. Sección introductoria -->
-            <div class="ac-editor-section">
-              <div class="ac-editor-section-head">
-                <span class="ac-editor-section-num">3</span>
-                <h4>Sección introductoria</h4>
-              </div>
-              <div class="grid-2">
-                <div>
-                  <label>Etiqueta de sección</label>
-                  <input type="text" id="ac-intro-label" placeholder="¿Por qué Katarzyna Academy?" />
-                </div>
-                <div>
-                  <label>Título (h2)</label>
-                  <input type="text" id="ac-intro-title" placeholder="Conocimiento legal al servicio de tu negocio" />
-                </div>
-                <div class="full">
-                  <label>Párrafo</label>
-                  <textarea id="ac-intro-text" rows="3" placeholder="Nuestros cursos son creados por abogados con ejercicio activo..."></textarea>
-                </div>
-                <div class="full">
-                  <label>Imagen (columna izquierda)</label>
-                  <div class="image-picker-field">
-                    <input type="hidden" id="ac-intro-image">
-                    <div class="img-picker-preview">
-                      <img class="img-picker-thumb" alt="Vista previa" style="display:none">
-                      <span class="img-picker-empty">Sin imagen seleccionada</span>
-                    </div>
-                    <div class="img-picker-actions">
-                      <button type="button" class="secondary small-btn media-picker-btn">Elegir imagen</button>
-                      <button type="button" class="secondary small-btn danger img-picker-clear" style="display:none">&#10005; Quitar</button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-              <div class="row between" style="margin:.75rem 0 .4rem;align-items:center;">
-                <p class="small muted" style="margin:0;">Puntos destacados (lista de ventajas)</p>
-                <button type="button" class="secondary small-btn" id="ac-intro-bullet-add">+ Agregar punto</button>
-              </div>
-              <div id="ac-intro-bullets-rows"></div>
-              <div class="grid-2" style="margin-top:.75rem;">
-                <div>
-                  <label>Texto del botón</label>
-                  <input type="text" id="ac-intro-btn-label" placeholder="Explorar cursos" />
-                </div>
-                <div>
-                  <label>URL del botón</label>
-                  <input type="text" id="ac-intro-btn-href" placeholder="#cursos" />
-                </div>
-              </div>
-            </div>
-
-            <!-- 4. Beneficios -->
-            <div class="ac-editor-section">
-              <div class="ac-editor-section-head between">
-                <div style="display:flex;align-items:center;gap:.6rem;">
-                  <span class="ac-editor-section-num">4</span>
-                  <h4>Beneficios</h4>
-                </div>
-                <button type="button" class="secondary small-btn" id="ac-benefit-add">+ Agregar</button>
-              </div>
-              <div style="margin-bottom:.75rem;">
-                <label>Título de la sección</label>
-                <input type="text" id="ac-benefits-title" placeholder="Una formación pensada para profesionales" />
-              </div>
-              <p class="small muted" style="margin:0 0 .5rem;">El ícono puede ser una imagen de tu galería de medios (SVG, PNG) o un ícono predefinido del sistema.</p>
-              <div id="ac-benefits-rows"></div>
-            </div>
-
-            <!-- 5. Testimonios -->
-            <div class="ac-editor-section">
-              <div class="ac-editor-section-head between">
-                <div style="display:flex;align-items:center;gap:.6rem;">
-                  <span class="ac-editor-section-num">5</span>
-                  <h4>Testimonios</h4>
-                </div>
-                <button type="button" class="secondary small-btn" id="ac-testimonial-add">+ Agregar</button>
-              </div>
-              <p class="small muted" style="margin:0 0 .5rem;">Citas de estudiantes que aparecen en la sección de testimonios.</p>
-              <div id="ac-testimonials-rows"></div>
-            </div>
-
-            <!-- 6. CTA -->
-            <div class="ac-editor-section">
-              <div class="ac-editor-section-head">
-                <span class="ac-editor-section-num">6</span>
-                <h4>Llamada a la acción (CTA)</h4>
-              </div>
-              <div class="grid-2">
-                <div class="full">
-                  <label>Título</label>
-                  <input type="text" id="ac-cta-title" placeholder="¿Tienes dudas sobre cuál curso es el indicado para ti?" />
-                </div>
-                <div class="full">
-                  <label>Descripción</label>
-                  <textarea id="ac-cta-desc" rows="2" placeholder="Escríbenos y nuestro equipo te orientará..."></textarea>
-                </div>
-                <div>
-                  <label>Texto del botón</label>
-                  <input type="text" id="ac-cta-btn-label" placeholder="Consultar ahora" />
-                </div>
-                <div>
-                  <label>URL del botón</label>
-                  <input type="text" id="ac-cta-btn-href" placeholder="contacto.html" />
-                </div>
-              </div>
-            </div>
-
-            <div class="row row-space-top">
-              <button type="button" class="cta" id="ac-page-save">Guardar contenido de página</button>
-              <span class="status" id="ac-page-status"></span>
-            </div>
-          </div>
-        </div>
-
-        <!-- Course categories management -->
-        <div class="card" id="ac-categories-card">
-          <div class="card-head between">
-            <h3>Categorías de cursos</h3>
-            <button type="button" class="collapse-btn" data-collapse-target="ac-categories-card-body">+</button>
-          </div>
-          <div class="collapsible-body collapsed" id="ac-categories-card-body">
-            <div style="display:flex;gap:.5rem;align-items:flex-end;margin-bottom:1rem;flex-wrap:wrap;">
-              <div style="flex:1;min-width:180px;">
-                <label>Nombre de categoría</label>
-                <input type="text" id="ac-new-cat-label" placeholder="Ej. Derecho Tributario" />
-              </div>
-              <button type="button" class="cta small-btn" id="ac-add-cat-btn" style="margin-bottom:2px;">+ Agregar categoría</button>
-              <span class="status" id="ac-cat-status"></span>
-            </div>
-            <div class="table-responsive">
-              <table class="subs-table">
-                <thead>
-                  <tr>
-                    <th>Categoría</th>
-                    <th>Número ID</th>
-                    <th style="text-align:center;">Cursos en Moodle</th>
-                    <th>Visibilidad</th>
-                    <th>Acciones</th>
-                  </tr>
-                </thead>
-                <tbody id="ac-categories-tbody"></tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-
-        <!-- Course form (hidden by default, shown on new/edit) -->
-        <div class="card hidden" id="ac-form-card">
-          <div class="section-head spaced">
-            <h3 id="ac-form-title">Nuevo curso</h3>
-            <button type="button" class="secondary small-btn" id="ac-form-cancel">Cancelar</button>
-          </div>
-
+          <div class="edit-panel hidden" id="ac-form-card">
+            <div class="edit-panel-bar"><button type="button" class="back-link" id="ac-form-cancel"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Volver a cursos</button><div class="row"><span class="status" id="ac-save-status"></span><button type="button" class="cta" id="ac-save-btn">Guardar curso</button></div></div>
+            <div class="card"><div class="card-head"><div><h2 id="ac-form-title">Nuevo curso</h2></div></div>
           <input type="hidden" id="ac-id" />
-
-          <!-- Moodle reference banner (shown when linked) -->
           <div id="ac-moodle-ref-banner" class="hidden" style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:.7rem 1rem;margin-bottom:1rem;display:flex;align-items:center;gap:.6rem;font-size:.875rem;">
             <span style="font-size:1.1rem;">🔗</span>
             <div>
@@ -1898,8 +905,6 @@
               <span class="muted" style="margin-left:.5rem;">El título, descripción y categoría se sincronizan con Moodle al abrir y guardar.</span>
             </div>
           </div>
-
-          <!-- ── Sección Moodle ─────────────────────────────────────── -->
           <div style="margin-bottom:1rem;">
             <div style="display:flex;align-items:center;gap:.5rem;margin-bottom:.75rem;">
               <span style="font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:#6b7280;">Datos Moodle</span>
@@ -1925,8 +930,6 @@
               </div>
             </div>
           </div>
-
-          <!-- ── Sección KDB ─────────────────────────────────────────── -->
           <div style="margin-bottom:1rem;">
             <div style="display:flex;align-items:center;gap:.5rem;margin-bottom:.75rem;">
               <span style="font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:#6b7280;">Datos KDB</span>
@@ -1980,7 +983,7 @@
                   </div>
                   <div class="img-picker-actions">
                     <button type="button" class="secondary small-btn media-picker-btn">Elegir imagen</button>
-                    <button type="button" class="secondary small-btn danger img-picker-clear" style="display:none">&#10005; Quitar</button>
+                    <button type="button" class="ghost small-btn img-picker-clear" style="display:none">Quitar</button>
                   </div>
                 </div>
               </div>
@@ -1991,8 +994,6 @@
               </div>
             </div>
           </div>
-
-          <!-- Modules editor -->
           <div style="margin-top:1.5rem;">
             <div class="section-head spaced" style="margin-bottom:.75rem;">
               <h4 style="margin:0;">Módulos y lecciones</h4>
@@ -2001,8 +1002,6 @@
             <p class="small muted" style="margin-bottom:.75rem;">Agrega los módulos del curso. Cada módulo puede tener varias lecciones.</p>
             <div id="ac-modules-list"></div>
           </div>
-
-          <!-- About (Descripción tab: sección 1) -->
           <div style="margin-top:1.5rem;">
             <div class="section-head" style="margin-bottom:.5rem;">
               <h4 style="margin:0;">Acerca de este curso <small class="muted" style="font-weight:400;">(opcional)</small></h4>
@@ -2010,8 +1009,6 @@
             <p class="small muted" style="margin-bottom:.75rem;">Texto principal del tab "Descripción" en la página del curso.</p>
             <textarea id="ac-description" rows="4" placeholder="Texto largo del curso..." style="width:100%;box-sizing:border-box;"></textarea>
           </div>
-
-          <!-- What you'll learn (Descripción tab: sección 2) -->
           <div style="margin-top:1.5rem;">
             <div class="section-head spaced" style="margin-bottom:.5rem;">
               <h4 style="margin:0;">¿Qué aprenderás? <small class="muted" style="font-weight:400;">(opcional)</small></h4>
@@ -2020,8 +1017,6 @@
             <p class="small muted" style="margin-bottom:.75rem;">Lista de resultados de aprendizaje. Se muestra en la pestaña "Descripción".</p>
             <div id="ac-learn-list"></div>
           </div>
-
-          <!-- Audience (Descripción tab: sección 3) -->
           <div style="margin-top:1.5rem;">
             <div class="section-head spaced" style="margin-bottom:.5rem;">
               <h4 style="margin:0;">¿Para quién es este curso? <small class="muted" style="font-weight:400;">(opcional)</small></h4>
@@ -2030,8 +1025,6 @@
             <p class="small muted" style="margin-bottom:.75rem;">Perfil del estudiante ideal. Se muestra en la pestaña "Descripción".</p>
             <div id="ac-audience-list"></div>
           </div>
-
-          <!-- Course includes (Descripción tab: sección 4) -->
           <div style="margin-top:1.5rem;">
             <div class="section-head spaced" style="margin-bottom:.5rem;">
               <h4 style="margin:0;">Este curso incluye <small class="muted" style="font-weight:400;">(opcional)</small></h4>
@@ -2040,8 +1033,6 @@
             <p class="small muted" style="margin-bottom:.75rem;">Características del curso (acceso ilimitado, certificado, etc.). Si no se configura se usan valores por defecto.</p>
             <div id="ac-includes-list"></div>
           </div>
-
-          <!-- Instructors tab -->
           <div style="margin-top:1.5rem;">
             <div class="section-head spaced" style="margin-bottom:.5rem;">
               <h4 style="margin:0;">Instructores <small class="muted" style="font-weight:400;">(opcional)</small></h4>
@@ -2051,105 +1042,246 @@
             <div id="ac-instructors-list"></div>
           </div>
 
-          <div class="row row-space-top">
-            <button type="button" class="cta" id="ac-save-btn">Guardar curso</button>
-            <button type="button" class="secondary" id="ac-form-cancel2">Cancelar</button>
-            <span class="status" id="ac-save-status"></span>
+
+            </div>
           </div>
         </div>
-
-        <!-- Courses table -->
-        <div class="card" id="ac-table-card">
-          <div class="card-head between">
-            <h3>Cursos (<span id="ac-count">0</span>)</h3>
-            <button type="button" class="collapse-btn" data-collapse-target="ac-table-wrap">+</button>
-          </div>
-          <div class="collapsible-body collapsed" id="ac-table-wrap">
-            <div style="margin-bottom:.75rem;">
-              <button type="button" class="cta small-btn" id="ac-new-btn">+ Nuevo curso</button>
-            </div>
-            <div class="table-responsive">
-              <table class="subs-table">
+        <div class="tab-panel hidden" id="ac-tab-cats" role="tabpanel">
+        <div class="card">
+          <div class="card-head"><div><h2>Categorías de cursos</h2><p>También se crean y actualizan en Moodle.</p></div></div>
+          <div class="inline-form" data-no-dirty><div class="field"><label for="ac-new-cat-label">Nueva categoría</label><input type="text" id="ac-new-cat-label" placeholder="Ej. Derecho Tributario"></div><button type="button" class="cta" id="ac-add-cat-btn">Agregar</button><span class="status" id="ac-cat-status"></span></div><div class="table-responsive"><table class="subs-table">
                 <thead>
                   <tr>
-                    <th>Título</th>
                     <th>Categoría</th>
-                    <th>Precio</th>
+                    <th>Número ID</th>
+                    <th style="text-align:center;">Cursos en Moodle</th>
                     <th>Visibilidad</th>
                     <th>Acciones</th>
                   </tr>
                 </thead>
-                <tbody id="ac-table-body"></tbody>
-              </table>
-            </div>
-            <div class="status" id="ac-table-status"></div>
+                <tbody id="ac-categories-tbody"></tbody>
+              </table></div>
+        </div>
+        </div>
+      </section>
+
+      <section id="ordenes-section" class="hidden">
+        <div class="card">
+          <ol class="steps"><li>Confirma el pago</li><li>Emite el comprobante</li><li>Matricula al alumno</li></ol>
+          <div class="toolbar" data-no-dirty><input type="search" class="table-search" data-filter-table="ac-orders-body" placeholder="Buscar por alumno, correo, curso u orden" aria-label="Buscar por alumno, correo, curso u orden">
+            <select class="form-select" data-filter-state="ac-orders-body" aria-label="Estado"><option value="">Todas</option><option value="pendiente">Pago pendiente</option><option value="sin-matricula">Pagadas sin matricular</option><option value="completa">Completas</option></select>
+            <span class="count"><span id="ac-orders-count">0</span> órdenes</span>
+            <button type="button" class="cta" id="ac-new-student-btn">Nueva orden</button></div>
+          <div class="table-responsive"><table class="subs-table scroll-table"><thead><tr><th>Orden</th><th>Alumno</th><th>Curso</th><th>Constancia</th><th>Comprobante</th><th>Estado</th><th>Acciones</th></tr></thead><tbody id="ac-orders-body"></tbody></table></div>
+        </div>
+      </section>
+
+      <section id="alumnos-section" class="hidden">
+        <div class="card">
+          <div class="toolbar" data-no-dirty><input type="search" class="table-search" data-filter-table="ac-students-body" placeholder="Buscar por nombre o correo" aria-label="Buscar por nombre o correo"><span class="count"><span id="ac-students-count">0</span> alumnos</span></div>
+          <div class="table-responsive"><table class="subs-table scroll-table"><thead><tr><th>Alumno</th><th>Correo</th><th>Órdenes</th><th>Pagadas</th><th>Total pagado</th><th>Matriculado</th><th>Acciones</th></tr></thead><tbody id="ac-students-body"></tbody></table></div>
+        </div>
+      </section>
+
+      <section id="pagos-section" class="hidden">
+        <div class="card">
+          <div class="card-head"><div><h2>Transferencia interbancaria</h2><p>Las cuentas que ve el alumno en la página de pago.</p></div><div class="row"><label class="pay-toggle"><input type="checkbox" id="pay-bank-enabled"><span class="pay-toggle-track"><span class="pay-toggle-thumb"></span></span><span class="pay-toggle-label" id="pay-bank-enabled-label">Deshabilitado</span></label><button type="button" class="secondary small-btn" id="pay-add-bank">Agregar cuenta</button></div></div>
+          <div id="pay-banks-list" class="rep-list"></div>
+        </div>
+        <details class="card more"><summary><h2>Otros medios de pago</h2><p>Yape, Plin y tarjeta. La página de pago actual solo muestra la transferencia, así que hoy no aparecen.</p></summary>
+          <div class="pay-method"><div class="card-head"><div><h3>Yape</h3></div><label class="pay-toggle"><input type="checkbox" id="pay-yape-enabled"><span class="pay-toggle-track"><span class="pay-toggle-thumb"></span></span><span class="pay-toggle-label" id="pay-yape-enabled-label">Deshabilitado</span></label></div><div class="form-grid"><div class="field"><label for="pay-yape-number">Número de Yape</label><input type="text" id="pay-yape-number"></div><div class="field">
+              <label>Código QR</label>
+              <div class="image-picker-field">
+                <input type="hidden" id="pay-yape-qr-url">
+                <div class="img-picker-preview">
+                  <img class="img-picker-thumb" alt="Vista previa" style="display:none">
+                  <span class="img-picker-empty">Sin imagen</span>
+                </div>
+                <div class="img-picker-actions">
+                  <button type="button" class="secondary small-btn media-picker-btn">Elegir imagen</button>
+                  <button type="button" class="ghost small-btn img-picker-clear" style="display:none">Quitar</button>
+                </div>
+              </div>
+            </div></div></div>
+          <div class="pay-method"><div class="card-head"><div><h3>Plin</h3></div><label class="pay-toggle"><input type="checkbox" id="pay-plin-enabled"><span class="pay-toggle-track"><span class="pay-toggle-thumb"></span></span><span class="pay-toggle-label" id="pay-plin-enabled-label">Deshabilitado</span></label></div><div class="form-grid"><div class="field"><label for="pay-plin-number">Número de Plin</label><input type="text" id="pay-plin-number"></div><div class="field">
+              <label>Código QR</label>
+              <div class="image-picker-field">
+                <input type="hidden" id="pay-plin-qr-url">
+                <div class="img-picker-preview">
+                  <img class="img-picker-thumb" alt="Vista previa" style="display:none">
+                  <span class="img-picker-empty">Sin imagen</span>
+                </div>
+                <div class="img-picker-actions">
+                  <button type="button" class="secondary small-btn media-picker-btn">Elegir imagen</button>
+                  <button type="button" class="ghost small-btn img-picker-clear" style="display:none">Quitar</button>
+                </div>
+              </div>
+            </div></div></div>
+          <div class="pay-method"><div class="card-head"><div><h3>Tarjeta</h3></div><label class="pay-toggle"><input type="checkbox" id="pay-card-enabled"><span class="pay-toggle-track"><span class="pay-toggle-thumb"></span></span><span class="pay-toggle-label" id="pay-card-enabled-label">Deshabilitado</span></label></div><div class="form-grid"><div class="field full"><label for="pay-card-link">Enlace de pago</label><input type="url" id="pay-card-link"></div></div></div>
+        </details>
+      </section>
+
+      <section id="contact-section" class="hidden">
+        <div class="card">
+          <div class="toolbar" data-no-dirty>
+            <input type="search" id="contact-filter-text" placeholder="Buscar por nombre, correo o asunto" aria-label="Buscar mensaje">
+            <label class="inline-date">Desde <input type="date" id="contact-filter-start"></label>
+            <label class="inline-date">Hasta <input type="date" id="contact-filter-end"></label>
+            <button type="button" class="ghost small-btn" id="contact-filter-clear">Limpiar</button>
+            <button type="button" class="ghost small-btn" id="refresh-contact">Actualizar</button>
+            <button type="button" class="secondary" id="export-contact">Exportar CSV</button></div>
+          <div class="table-responsive"><table class="subs-table contact-table"><thead><tr><th>Nombre</th><th>Correo</th><th>Asunto</th><th>Mensaje</th><th>Fecha</th><th>Acciones</th></tr></thead><tbody id="contact-body"></tbody></table></div>
+          <div class="table-foot"><span class="status" id="status-contact"></span><div class="subs-pagination"><button type="button" class="secondary small-btn" id="contact-prev">Anterior</button><span id="contact-page-info" class="small"></span><button type="button" class="secondary small-btn" id="contact-next">Siguiente</button></div></div>
+        </div>
+      </section>
+
+      <section id="subs-section" class="hidden">
+        <div class="notice"><span>El formulario del boletín ya no se muestra en el sitio. Aquí conservas los correos registrados y puedes exportarlos.</span></div>
+        <div class="card">
+          <div class="toolbar" data-no-dirty>
+            <input type="search" id="subs-filter-email" placeholder="Buscar por correo" aria-label="Buscar por correo">
+            <label class="inline-date">Desde <input type="date" id="subs-filter-start"></label>
+            <label class="inline-date">Hasta <input type="date" id="subs-filter-end"></label>
+            <button type="button" class="ghost small-btn" id="subs-filter-clear">Limpiar</button>
+            <button type="button" class="ghost small-btn" id="refresh-subs">Actualizar</button>
+            <button type="button" class="secondary" id="export-subs">Exportar CSV</button></div>
+          <div class="table-responsive"><table class="subs-table">
+              <thead>
+                <tr>
+                  <th>Email</th>
+                  <th>Fecha</th>
+                  <th>Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="subs-body"></tbody>
+            </table></div>
+          <div class="table-foot"><span class="status" id="status-subs"></span><div class="subs-pagination"><button type="button" class="secondary small-btn" id="subs-prev">Anterior</button><span id="subs-page-info" class="small"></span><button type="button" class="secondary small-btn" id="subs-next">Siguiente</button></div></div>
+        </div>
+      </section>
+
+      <section id="company-section" class="hidden">
+        <div class="card">
+          <div class="card-head"><div><h2>Datos de contacto</h2><p>Aparecen en el pie de todas las páginas.</p></div></div>
+          <div class="form-grid"><div class="field"><label for="c-name">Nombre de la empresa</label><input type="text" id="c-name"></div><div class="field"><label for="c-tagline">Eslogan</label><input type="text" id="c-tagline"></div><div class="field"><label for="c-phone">Teléfono y WhatsApp</label><input type="tel" id="c-phone"><p class="hint">Se usa en el pie y en el botón de WhatsApp. Inclúyelo con código de país: +51…</p></div><div class="field"><label for="c-email">Correo</label><input type="email" id="c-email"></div><div class="field full"><label for="c-address">Dirección</label><input type="text" id="c-address"></div></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><div><h2>Redes sociales</h2><p>Pega el enlace completo de cada perfil. Sin enlace, el nombre aparece en el pie pero no se puede pulsar.</p></div></div>
+          <div class="form-grid"><div class="field"><label for="c-instagram">Instagram</label><input type="url" id="c-instagram" placeholder="https://www.instagram.com/akatdemy"></div><div class="field"><label for="c-tiktok">TikTok</label><input type="url" id="c-tiktok" placeholder="https://www.tiktok.com/@akatdemy"></div><div class="field"><label for="c-linkedin">LinkedIn</label><input type="url" id="c-linkedin" placeholder="https://www.linkedin.com/company/akatdemy"></div></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><div><h2>Ícono de la pestaña</h2><p>El ícono pequeño que muestra el navegador.</p></div></div>
+          <div class="form-grid"><div class="field">
+              <label>Favicon</label>
+              <div class="image-picker-field">
+                <input type="hidden" id="c-favicon-url">
+                <div class="img-picker-preview">
+                  <img class="img-picker-thumb" alt="Vista previa" style="display:none">
+                  <span class="img-picker-empty">Sin imagen</span>
+                </div>
+                <div class="img-picker-actions">
+                  <button type="button" class="secondary small-btn media-picker-btn">Elegir imagen</button>
+                  <button type="button" class="ghost small-btn img-picker-clear" style="display:none">Quitar</button>
+                </div>
+              </div><p class="hint">Imagen cuadrada, de 32 × 32 píxeles o más.</p>
+            </div></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><div><h2>Brochure</h2><p>El PDF del botón “Descargar Brochure” del pie. Se publica al subirlo.</p></div></div>
+          <div class="file-row"><span id="c-brochure-display">Sin archivo</span><button type="button" class="secondary small-btn" id="brochure-upload-btn">Subir PDF</button><button type="button" class="ghost small-btn" id="brochure-clear-btn">Quitar</button><input type="file" id="c-brochure-file" accept=".pdf,application/pdf" hidden></div>
+        </div>
+      </section>
+
+      <section id="paginas-section" class="hidden">
+        <div class="card">
+          <div class="card-head"><div><h2>Páginas del sitio</h2><p>Una página apagada desaparece de los menús y los visitantes no pueden abrirla.</p></div></div>
+          <div class="page-toggle-grid" id="page-visibility-grid"></div>
+        </div>
+      </section>
+
+      <section id="users-section" class="hidden">
+        <div class="card list-view">
+          <div class="toolbar"><span class="status" id="admin-user-status"></span><button type="button" class="cta" id="admin-user-new">Nuevo usuario</button></div>
+          <div class="table-responsive"><table class="subs-table"><thead><tr><th>Usuario</th><th>Rol</th><th>Activo</th><th>Acciones</th></tr></thead><tbody id="admin-user-table"></tbody></table></div>
+        </div>
+        <div class="edit-panel hidden" id="admin-user-panel">
+          <div class="edit-panel-bar"><button type="button" class="back-link" id="admin-user-cancel"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Volver a usuarios</button><button type="button" class="cta" id="admin-user-save">Guardar usuario</button></div>
+          <div class="card"><div class="card-head"><div><h2 id="admin-user-title">Nuevo usuario</h2></div></div>
+            <div class="form-grid"><div class="field"><label for="admin-user-username">Usuario</label><input type="text" id="admin-user-username" autocomplete="off"></div><div class="field"><label for="admin-user-password">Contraseña</label><input type="password" id="admin-user-password" autocomplete="new-password"><p class="hint">Al editar, déjala vacía para no cambiarla.</p></div>
+            <div class="field"><label for="admin-user-role">Rol</label><select id="admin-user-role" class="form-select"><option value="editor">Editor: edita el contenido</option><option value="super">Súper: también gestiona usuarios</option></select></div>
+            <div class="field"><label for="admin-user-active">Acceso</label><select id="admin-user-active" class="form-select"><option value="1">Activo</option><option value="0">Desactivado</option></select></div></div>
           </div>
         </div>
+      </section>
 
-        <!-- Orders table -->
-        <div class="card" id="ac-orders-card">
-          <div class="card-head between">
-            <h3>Órdenes de compra (<span id="ac-orders-count">0</span>)</h3>
-            <button type="button" class="collapse-btn" data-collapse-target="ac-orders-wrap">+</button>
+      </main>
+    </div>
+  </div>
+
+  <div class="modal hidden" id="contact-modal" aria-hidden="true">
+        <div class="modal-backdrop" id="contact-modal-backdrop"></div>
+        <div class="modal-content" role="dialog" aria-modal="true" aria-label="Mensaje de contacto">
+          <div class="modal-head">
+            <h3 id="contact-modal-title">Mensaje</h3>
+            <button type="button" class="secondary small-btn" id="contact-modal-close">Cerrar</button>
           </div>
-          <div class="collapsible-body collapsed" id="ac-orders-wrap">
-            <p class="small muted" style="margin-bottom:.75rem;">
-              Flujo de acciones por orden:
-              <strong>1)</strong> Confirmar pago recibido →
-              <strong>2)</strong> Emitir comprobante (boleta/factura) y registrar N° →
-              <strong>3)</strong> Crear cuenta en <a href="https://cursos.katarzyna.pe/admin/" target="_blank">cursos.katarzyna.pe</a> y marcar como inscrito.
-            </p>
-            <div class="table-responsive">
-              <table class="subs-table scroll-table" style="min-width:760px;">
-                <thead>
-                  <tr>
-                    <th>Orden</th>
-                    <th>Alumno</th>
-                    <th>Curso</th>
-                    <th>Constancia</th>
-                    <th>Comprobante</th>
-                    <th>Estado</th>
-                    <th></th>
-                    <th></th>
-                  </tr>
-                </thead>
-                <tbody id="ac-orders-body"></tbody>
-              </table>
+          <div class="modal-body">
+            <p class="small" id="contact-modal-meta"></p>
+            <div class="modal-message" id="contact-modal-message"></div>
+          </div>
+        </div>
+      </div>
+
+  <div class="modal hidden" id="media-modal" aria-hidden="true">
+        <div class="modal-backdrop" id="media-modal-backdrop"></div>
+        <div class="modal-content media-explorer" role="dialog" aria-modal="true" aria-label="Seleccionar imagen">
+
+          <div class="expl-header">
+            <span class="expl-title">Seleccionar imagen</span>
+            <button type="button" class="secondary small-btn" id="media-modal-close">✕ Cerrar</button>
+          </div>
+
+          <div class="expl-toolbar">
+            <div class="expl-nav-btns">
+              <button type="button" class="expl-nav-btn" id="media-back" title="Atrás" disabled>&#8592;</button>
+              <button type="button" class="expl-nav-btn" id="media-forward" title="Adelante" disabled>&#8594;</button>
+            </div>
+            <nav class="expl-breadcrumb" id="media-breadcrumb" aria-label="Ruta actual"></nav>
+            <div class="expl-toolbar-right">
+              <input type="text" id="media-search" placeholder="Buscar...">
+              <button type="button" class="expl-view-btn active" id="media-view-grid" title="Vista cuadrícula">&#9638;</button>
+              <button type="button" class="expl-view-btn" id="media-view-list" title="Vista lista">&#9776;</button>
+              <button type="button" class="expl-nav-btn" id="media-refresh" title="Refrescar">&#8635;</button>
+            </div>
+          </div>
+
+          <div class="expl-body">
+            <div class="explorer-files grid" id="media-files"></div>
+            <div class="explorer-preview hidden" id="media-preview">
+              <div class="preview-img-wrap">
+                <img id="preview-img" src="" alt="Vista previa">
+              </div>
+              <div class="preview-info">
+                <p class="preview-name" id="preview-name"></p>
+                <p class="preview-meta" id="preview-meta"></p>
+              </div>
+              <button type="button" class="cta preview-select-btn" id="preview-select-btn">Seleccionar</button>
+            </div>
+          </div>
+
+          <div class="expl-statusbar">
+            <span class="expl-status-msg" id="media-status"></span>
+            <div class="expl-status-right">
+              <label class="expl-upload-lbl" for="media-upload-input" title="Subir imagen">&#8679; Subir imagen</label>
+              <input type="file" id="media-upload-input" accept="image/*" style="display:none">
+              <button type="button" class="secondary small-btn" id="media-create-folder">+ Carpeta</button>
+              <button type="button" class="secondary small-btn" id="media-optimize-all" title="Recomprime todas las imágenes del bucket para reducir su peso">&#9889; Optimizar todo</button>
+              <button type="button" class="secondary small-btn danger" id="media-delete-folder">Eliminar carpeta</button>
             </div>
           </div>
         </div>
+      </div>
 
-        <!-- Students table -->
-        <div class="card" id="ac-students-card">
-          <div class="card-head between">
-            <h3>Alumnos (<span id="ac-students-count">0</span>)</h3>
-            <div style="display:flex;gap:.5rem;align-items:center;">
-              <button type="button" class="cta small-btn" id="ac-new-student-btn">+ Nuevo alumno</button>
-              <button type="button" class="collapse-btn" data-collapse-target="ac-students-wrap">+</button>
-            </div>
-          </div>
-          <div class="collapsible-body collapsed" id="ac-students-wrap">
-            <div class="table-responsive">
-              <table class="subs-table scroll-table" style="min-width:760px;">
-                <thead>
-                  <tr>
-                    <th>Nombre</th>
-                    <th>Email</th>
-                    <th style="text-align:center;">Órdenes</th>
-                    <th style="text-align:center;">Pagadas</th>
-                    <th>Total pagado</th>
-                    <th style="text-align:center;">Matriculado</th>
-                    <th>Acciones</th>
-                  </tr>
-                </thead>
-                <tbody id="ac-students-body"></tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-
-        <!-- Nuevo alumno modal -->
-        <div class="modal-overlay hidden" id="ac-new-student-modal" role="dialog" aria-modal="true">
+  <div class="modal-overlay hidden" id="ac-new-student-modal" role="dialog" aria-modal="true">
           <div class="modal-box" style="max-width:560px;">
             <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1.2rem;">
               <div>
@@ -2230,8 +1362,6 @@
             </form>
           </div>
         </div>
-
-        <!-- Student detail modal -->
         <div class="modal-overlay hidden" id="ac-student-modal" role="dialog" aria-modal="true">
           <div class="modal-box" style="max-width:960px;padding:0;border-radius:10px;max-height:92vh;overflow-y:auto;">
             <div style="display:flex;align-items:center;justify-content:space-between;padding:1rem 1.25rem;border-bottom:1px solid #e8e8e8;position:sticky;top:0;background:#fff;z-index:1;">
@@ -2290,12 +1420,8 @@
             </div>
           </div>
         </div>
-
-        <!-- ── Gestionar orden modal ─────────────────────────────────── -->
         <div class="modal-overlay hidden" id="ac-manage-modal" role="dialog" aria-modal="true">
           <div class="modal-box manage-order-modal">
-
-            <!-- Header -->
             <div class="mgmt-header">
               <div>
                 <p class="small muted" style="margin:0 0 .1rem;">Orden</p>
@@ -2303,8 +1429,6 @@
               </div>
               <button type="button" class="modal-close-x" id="ac-manage-close" aria-label="Cerrar">✕</button>
             </div>
-
-            <!-- Order summary -->
             <div class="mgmt-summary">
               <div class="mgmt-sum-row"><span class="mgmt-sum-lbl">Alumno</span><span id="mgmt-student"></span></div>
               <div class="mgmt-sum-row"><span class="mgmt-sum-lbl">Email</span><a id="mgmt-email" href="#"></a></div>
@@ -2315,11 +1439,7 @@
               <div class="mgmt-sum-row"><span class="mgmt-sum-lbl">Fecha</span><span id="mgmt-date"></span></div>
               <div class="mgmt-sum-row"><span class="mgmt-sum-lbl">Comprobante</span><span id="mgmt-comp-type-info"></span></div>
             </div>
-
-            <!-- Sections grid -->
             <div class="mgmt-sections">
-
-              <!-- Pago -->
               <div class="mgmt-section">
                 <h4 class="mgmt-section-title">Pago</h4>
                 <div class="mgmt-row" style="margin-bottom:.5rem;">
@@ -2334,8 +1454,6 @@
                 </div>
                 <p class="small mgmt-status" id="mgmt-pay-status"></p>
               </div>
-
-              <!-- Constancia -->
               <div class="mgmt-section">
                 <h4 class="mgmt-section-title">Constancia de pago</h4>
                 <div id="mgmt-voucher-current" style="margin-bottom:.6rem;"></div>
@@ -2346,8 +1464,6 @@
                 </div>
                 <button type="button" class="secondary mgmt-btn-full" id="mgmt-req-voucher" style="margin-top:.5rem;">📩 Solicitar al alumno</button>
                 <p class="small mgmt-status" id="mgmt-voucher-status"></p>
-
-                <!-- XML SUNAT -->
                 <div style="margin-top:1rem;padding-top:.75rem;border-top:1px solid var(--border-light);">
                   <p style="margin:0 0 .4rem;font-size:.8rem;font-weight:600;color:var(--text);">XML SUNAT (comprobante electrónico)</p>
                   <div id="mgmt-xml-current" style="margin-bottom:.5rem;"></div>
@@ -2360,8 +1476,6 @@
                   <p class="small mgmt-status" id="mgmt-xml-status"></p>
                 </div>
               </div>
-
-              <!-- Comprobante -->
               <div class="mgmt-section">
                 <h4 class="mgmt-section-title">Factura o boleta emitida</h4>
                 <div class="mgmt-row" style="margin-bottom:.6rem;">
@@ -2381,8 +1495,6 @@
                 </div>
                 <p class="small mgmt-status" id="mgmt-comp-status"></p>
               </div>
-
-              <!-- Moodle -->
               <div class="mgmt-section">
                 <h4 class="mgmt-section-title">Acceso Moodle</h4>
                 <div class="mgmt-row" style="margin-bottom:.75rem;">
@@ -2396,8 +1508,6 @@
                 </div>
                 <p class="small mgmt-status" id="mgmt-moodle-status"></p>
               </div>
-
-              <!-- Notas (full width) -->
               <div class="mgmt-section mgmt-section-full">
                 <h4 class="mgmt-section-title">Notas internas <span class="muted" style="font-weight:400;text-transform:none;font-size:.75rem;">(solo visibles en el panel)</span></h4>
                 <textarea id="mgmt-notes" class="mgmt-textarea" rows="3" placeholder="Ej: Cliente confirmó por WhatsApp, pendiente enviar factura..."></textarea>
@@ -2408,35 +1518,26 @@
             </div><!-- /mgmt-sections -->
           </div>
         </div>
-      </section>
 
-    </main>
-  </div>
+
   <div class="auth-overlay" id="admin-auth" aria-hidden="true">
-    <div class="auth-card" role="dialog" aria-modal="true" aria-label="Acceso administrador">
-      <h2>Acceso administrador</h2>
-      <p class="small">Ingresa tus credenciales para continuar.</p>
+    <div class="auth-card" role="dialog" aria-modal="true" aria-labelledby="auth-title">
+      <img src="../assets/akatdemy-logo.png" alt="Akatdemy" height="34">
+      <h2 id="auth-title">Ingresa al panel</h2>
       <form id="admin-login-form">
-        <label>Usuario</label>
-        <input type="text" id="admin-login-username" placeholder="Tu usuario" autocomplete="username" required>
-        <label>Password</label>
-        <input type="password" id="admin-login-password" placeholder="Tu contraseña" autocomplete="current-password" required>
-        <div class="row row-space-top">
-          <button type="submit" class="cta">Ingresar</button>
-          <span class="status" id="admin-login-status"></span>
-        </div>
+        <div class="field"><label for="admin-login-username">Usuario</label><input type="text" id="admin-login-username" autocomplete="username" required></div>
+        <div class="field"><label for="admin-login-password">Contraseña</label><input type="password" id="admin-login-password" autocomplete="current-password" required></div>
+        <p class="status" id="admin-login-status" role="alert"></p>
+        <button type="submit" class="cta">Ingresar</button>
       </form>
-      <div class="auth-bootstrap hidden" id="admin-bootstrap">
-        <p class="small">No hay usuarios admin. Crea el primero.</p>
-        <button type="button" class="secondary" id="admin-bootstrap-btn">Crear admin inicial</button>
-      </div>
     </div>
   </div>
+
+  <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+
   <script src="../js/config.js"></script>
-  <script type="module" src="./main.js?v=20260921d"></script>
-  <script src="./katweb-admin.js?v=20260419"></script>
-  <script>
-    console.log("admin template loaded");
-  </script>
+  <script src="../js/home.js?v=20261230"></script>
+  <script type="module" src="./admin.js?v=20261230"></script>
+  <script src="./katweb-admin.js?v=20261230"></script>
 </body>
 </html>

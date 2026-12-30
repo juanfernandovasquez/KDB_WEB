@@ -427,3 +427,11 @@
   .pay-wallet-qr { width: 110px; height: 110px; }
   .pay-qr-placeholder { font-size: .65rem; }
 }
+
+/* En celular los pasos van con el número arriba para no ensanchar la página */
+.pagar-inner > * { min-width: 0; }
+@media (max-width: 480px) {
+  .pagar-steps { justify-content: space-between; }
+  .pagar-step { flex-direction: column; gap: .3rem; text-align: center; }
+  .step-sep { min-width: 12px; margin: 0 .25rem 1.2rem; }
+}

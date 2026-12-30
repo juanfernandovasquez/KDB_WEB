@@ -22,26 +22,6 @@
       .replace(/'/g, "&#39;");
 
   const API_BASE = window.API_BASE || "";
-  const apiFetch = (path, opts = {}) => {
-    const token =
-      (window.__KDB_ADMIN_TOKEN__ && window.__KDB_ADMIN_TOKEN__()) || "";
-    const headers = new Headers(opts.headers || {});
-    if (token) headers.set("Authorization", `Bearer ${token}`);
-    return fetch(`${API_BASE}${path}`, { ...opts, headers });
-  };
-
-  /* We need to read the admin token from the same closure as admin.js.
-     admin.js exposes it via window.__getAdminToken if available; otherwise
-     we grab it from the Authorization header by monkey-patching apiFetch
-     on first request. For simplicity we re-use the same apiFetch pattern
-     by reading a known admin-token storage (admin.js sets it on login). */
-  const getToken = () => {
-    // admin.js stores the token in the closure — we can read it from cookies
-    // or localStorage if needed. For now rely on the fact that admin.js
-    // already set credentials via the browser's fetch interceptor.
-    return "";
-  };
-
   const adminApiFetch = (path, opts = {}) => {
     // Piggyback on the same token admin.js manages by reading from a shared
     // global we'll expose below (safe, no security risk since same origin).
@@ -55,6 +35,7 @@
 
   let currentSlug = null;          // slug of the entry being edited
   let currentMeta = {};            // parsed meta_json of current entry
+  let boletinesLoaded = false;     // guardar sin haber cargado borraría los existentes
   let boletinesData = [];          // array of { id, year, month_label, pdf_url, position }
   let legCurrentTab = "tributaria";// active legislation tab
 
@@ -639,7 +620,7 @@
         ? gdiv.parentElement.querySelectorAll(".kw-admin-leg-group").length
         : 1;
       if (siblings <= 1) {
-        alert("Debe haber al menos un grupo. Si no quieres usar grupos, deja el título vacío.");
+        window.adminUi.toast("Debe quedar al menos un grupo. Si no usas grupos, deja el título vacío.", "error");
         return;
       }
       gdiv.remove();
@@ -747,8 +728,8 @@
     });
 
     // Category actions
-    div.querySelector(".kw-cat-remove").addEventListener("click", () => {
-      if (confirm("¿Eliminar esta categoría y todas sus normas?")) {
+    div.querySelector(".kw-cat-remove").addEventListener("click", async () => {
+      if (await window.adminUi.confirmDialog("¿Eliminar esta categoría y todas sus normas?")) {
         div.remove();
       }
     });
@@ -796,6 +777,7 @@
       const res = await fetch(`${API_BASE}/api/katweb/boletines`);
       if (!res.ok) throw new Error("load");
       boletinesData = (await res.json()) || [];
+      boletinesLoaded = true;
       renderBoletinesAdmin();
       if (status) status.textContent = `${boletinesData.length} boletines`;
     } catch (err) {
@@ -857,6 +839,10 @@
   }
 
   async function saveBoletines() {
+    if (!boletinesLoaded) {
+      window.adminUi.toast("Los boletines no terminaron de cargar. Pulsa Descartar cambios para reintentar.", "error");
+      return;
+    }
     const status = q("status-boletines");
     if (status) status.textContent = "Guardando...";
 
@@ -897,7 +883,7 @@
     const url = (q("kw-bol-url")?.value || "").trim();
 
     if (!year || !month) {
-      alert("Completa el año y la etiqueta del mes.");
+      window.adminUi.toast("Completa el año y el mes.", "error");
       return;
     }
 
@@ -930,6 +916,7 @@
     document.addEventListener("katweb:open-form", (evt) => {
       const entry = evt.detail || {};
       currentSlug = entry.slug || "";
+      if (currentSlug === "tribunal-fiscal") loadBoletines();
       try {
         currentMeta = entry.meta_json ? JSON.parse(entry.meta_json) : {};
       } catch (_) {
@@ -1035,14 +1022,6 @@
     document.addEventListener("click", (evt) => {
       if (!evt.target.closest("#kw-reload-boletines")) return;
       loadBoletines();
-    });
-
-    /* ── Load boletines when kdbweb section is first visited ──────────── */
-    document.addEventListener("click", (evt) => {
-      const btn = evt.target.closest('[data-page="kdbweb"]');
-      if (!btn) return;
-      // Small delay so admin.js finishes its own loading first
-      setTimeout(loadBoletines, 400);
     });
 
     /* ── Expose token hook: admin.js sets window.__katwebAdminToken__

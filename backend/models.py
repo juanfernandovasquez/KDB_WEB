@@ -116,8 +116,8 @@ def save_company(payload):
     with conn:
         conn.execute(
             """
-            INSERT INTO company_info (id, name, tagline, phone, email, address, logo_url, favicon_url, linkedin, facebook, instagram)
-            VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO company_info (id, name, tagline, phone, email, address, logo_url, favicon_url, linkedin, facebook, instagram, tiktok)
+            VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET
               name=excluded.name,
               tagline=excluded.tagline,
@@ -128,7 +128,8 @@ def save_company(payload):
               favicon_url=excluded.favicon_url,
               linkedin=excluded.linkedin,
               facebook=excluded.facebook,
-              instagram=excluded.instagram
+              instagram=excluded.instagram,
+              tiktok=excluded.tiktok
             """,
             (
                 payload.get("name"),
@@ -141,6 +142,7 @@ def save_company(payload):
                 payload.get("linkedin"),
                 payload.get("facebook"),
                 payload.get("instagram"),
+                payload.get("tiktok"),
             ),
         )
     conn.close()

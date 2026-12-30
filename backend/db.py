@@ -78,7 +78,8 @@ def init_db():
               brochure_url TEXT,
               linkedin TEXT,
               facebook TEXT,
-              instagram TEXT
+              instagram TEXT,
+              tiktok TEXT
             )
             """
         )
@@ -399,6 +400,11 @@ def init_db():
         # Legacy DBs: add brochure_url to company info
         try:
             conn.execute("ALTER TABLE company_info ADD COLUMN brochure_url TEXT")
+        except Exception:
+            pass
+        # Legacy DBs: add tiktok to company info
+        try:
+            conn.execute("ALTER TABLE company_info ADD COLUMN tiktok TEXT")
         except Exception:
             pass
         # Legacy DBs: add image_url to page_story

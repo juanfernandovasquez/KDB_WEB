@@ -16,13 +16,6 @@
   --kw-section-padding: 4rem 1.5rem;
 }
 
-/* ─── Header siempre sólido en páginas KATWeb ───────────── */
-body[data-page="kdbweb"] .header-container,
-body[data-page="kdbweb-detail"] .header-container {
-  background: var(--brand-blue, #06186d) !important;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.16) !important;
-}
-
 /* ─── PÁGINA PRINCIPAL KATWeb ────────────────────────────── */
 
 /* Hero KATWeb — split layout */
@@ -33,14 +26,6 @@ body[data-page="kdbweb-detail"] .header-container {
   grid-template-columns: 1fr 1fr;
   background: var(--kw-blue);
   overflow: hidden;
-}
-
-/* ── TODAS las páginas KATWeb: header siempre en azul oscuro ─
-   Selector [data-page^="kdbweb"] cubre kdbweb + kdbweb-detail
-   ───────────────────────────────────────────────────────────── */
-[data-page^="kdbweb"] .header-container {
-  background: var(--brand-blue, #06186d) !important;
-  box-shadow: 0 2px 20px rgba(0, 0, 0, 0.18) !important;
 }
 
 /* ── MAIN INDEX only: hero como tarjeta contenida ────────────
@@ -1512,4 +1497,10 @@ body[data-page="kdbweb-detail"] .header-container {
   .kw-doctrina-section {
     padding: 2rem 1rem;
   }
+}
+
+/* Botones con nombres largos: en celular se parten en vez de ensanchar la página */
+.kw-tool-card { min-width: 0; }
+@media (max-width: 600px) {
+  .kw-access-btn { max-width: 100%; white-space: normal; }
 }

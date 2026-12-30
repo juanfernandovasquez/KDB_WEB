@@ -1,78 +1,53 @@
 <header class="header-container">
   <div class="header-inner">
-    <button class="hamburger" id="menu-btn" aria-label="Abrir menu" aria-expanded="false">
+    <a class="ak-logo" href="index.html" aria-label="Akatdemy by Katarzyna, inicio">
+      <img src="./assets/akatdemy-logo.png" alt="Akatdemy" width="150" height="22" />
+      <span>by Katarzyna</span>
+    </a>
+
+    <nav class="main-nav" aria-label="Principal">
+      <a href="index.html" data-page-key="home">Akatdemy</a>
+      <div class="nav-dropdown" data-page-key="academia">
+        <a href="academia.html" class="nav-parent" data-page-key="academia">
+          Cursos
+          <svg class="nav-caret" viewBox="0 0 16 10" aria-hidden="true"><path d="M2 2l6 6 6-6" /></svg>
+        </a>
+        <div class="nav-dropdown-menu" data-course-menu>
+          <a href="academia.html">Todos los cursos</a>
+        </div>
+      </div>
+      <a href="kdbweb.html" data-page-key="kdbweb">KATWeb</a>
+    </nav>
+
+    <div class="header-actions">
+      <a class="ak-btn-login" href="https://cursos.katarzyna.pe/login/index.php">Iniciar sesión</a>
+      <a class="ak-btn-register" href="registro.html">Regístrate</a>
+    </div>
+
+    <button class="hamburger" id="menu-btn" aria-label="Abrir menú" aria-expanded="false" aria-controls="side-panel">
       <span></span>
       <span></span>
       <span></span>
     </button>
-
-    <div class="logo">
-      <a href="index.html" data-page-key="home" aria-label="Inicio">
-        <img src="" alt="KDB Legal" class="logo-img" data-logo-role="nav" style="display:none;" />
-      </a>
-    </div>
-
-    <nav class="main-nav">
-      <a href="index.html" data-page-key="home">Inicio</a>
-      <a href="nosotros.html" data-page-key="nosotros">Nosotros</a>
-      <a href="servicios.html" data-page-key="servicios">Servicios</a>
-      <a href="academia.html" data-page-key="academia">Akatdemy</a>
-      <a href="publicaciones.html" data-page-key="publicaciones">Publicaciones</a>
-      <div class="nav-dropdown" data-page-key="kdbweb">
-        <a href="kdbweb.html" class="nav-link nav-parent" aria-haspopup="true" aria-expanded="false">KATWeb</a>
-        <div class="nav-dropdown-menu" data-page-key="kdbweb">
-          <a href="kdbweb-constitucion.html">Constitucion</a>
-          <a href="kdbweb-tratados-internacionales.html">Tratados internacionales</a>
-          <a href="kdbweb-legislacion-tributaria-aduanera.html">Legislacion tributaria y aduanera</a>
-          <a href="kdbweb-jurisprudencia.html">Jurisprudencia</a>
-          <a href="kdbweb-doctrina.html">Doctrina</a>
-        </div>
-      </div>
-    </nav>
-
-    <div class="header-actions">
-      <a class="btn-outline" href="contacto.html" data-page-key="contacto">Contáctanos</a>
-      <a class="btn-outline btn-outline-gold" href="https://cursos.katarzyna.pe/login/index.php" target="_blank" rel="noopener" title="Accede a tu plataforma de cursos">Mis cursos</a>
-      <span class="header-divider" aria-hidden="true"></span>
-      <button class="icon-btn search-btn" aria-label="Buscar" aria-expanded="false">
-        <img src="./icons/search-interface-symbol.png" alt="Buscar" class="search-icon" />
-      </button>
-    </div>
-
-    <div class="search-panel" id="search-panel" aria-hidden="true">
-      <div class="search-modal" role="dialog" aria-modal="false" aria-label="Buscar">
-        <div class="search-head">
-          <input type="search" id="search-input" placeholder="Buscar" />
-        </div>
-        <div class="search-results" id="search-results"></div>
-      </div>
-    </div>
   </div>
 </header>
 
 <div class="side-panel" id="side-panel">
-  <div class="logo">
-    <a href="index.html" data-page-key="home" aria-label="Inicio">
-      <img src="" alt="KDB Legal" class="logo-img" data-logo-role="side" style="display:none;" />
-    </a>
-  </div>
-  <a href="index.html" data-page-key="home">Inicio</a>
-  <a href="nosotros.html" data-page-key="nosotros">Nosotros</a>
-  <a href="servicios.html" data-page-key="servicios">Servicios</a>
-  <a href="academia.html" data-page-key="academia">Akatdemy</a>
-  <a href="publicaciones.html" data-page-key="publicaciones">Publicaciones</a>
+  <a class="ak-logo ak-logo-white" href="index.html" aria-label="Akatdemy by Katarzyna, inicio">
+    <img src="./assets/akatdemy-logo-blanco.png" alt="Akatdemy" width="150" height="22" />
+  </a>
+  <a href="index.html" data-page-key="home">Akatdemy</a>
+  <a href="academia.html" data-page-key="academia">Cursos</a>
+  <div class="side-submenu" data-course-menu data-page-key="academia"></div>
+  <a href="kdbweb.html" data-page-key="kdbweb">KATWeb</a>
   <a href="contacto.html" data-page-key="contacto">Contáctanos</a>
-  <button type="button" class="side-parent" data-side-toggle="kdbweb" data-parent-href="kdbweb.html" data-page-key="kdbweb">KATWeb</button>
-  <div class="side-submenu" id="side-kdbweb" data-page-key="kdbweb">
-    <a href="kdbweb-constitucion.html">Constitucion</a>
-    <a href="kdbweb-tratados-internacionales.html">Tratados internacionales</a>
-    <a href="kdbweb-legislacion-tributaria-aduanera.html">Legislacion tributaria y aduanera</a>
-    <a href="kdbweb-jurisprudencia.html">Jurisprudencia</a>
-    <a href="kdbweb-doctrina.html">Doctrina</a>
+  <div class="side-actions">
+    <a class="ak-btn-login" href="https://cursos.katarzyna.pe/login/index.php">Iniciar sesión</a>
+    <a class="ak-btn-register" href="registro.html">Regístrate</a>
   </div>
 </div>
 
-<button class="close-btn" id="close-btn" aria-label="Cerrar panel">
+<button class="close-btn" id="close-btn" aria-label="Cerrar menú">
   <span></span>
   <span></span>
 </button>

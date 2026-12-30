@@ -13,11 +13,9 @@ async function loadHeader() {
     await applyPageVisibility();
   }
   applyActiveNavState();
-  await applyHeaderLogo();
   initCookieBanner();
-  await updateKdbwebMenu();
-  initSearch();
-  initHeaderScrollState();
+  applyFavicon();
+  updateCourseMenu();
   setupGlobalImageReveal(document);
 }
 
@@ -49,64 +47,40 @@ function initHeaderEvents() {
   closeBtn?.addEventListener('click', () => {
     closeMenu();
   });
+  document.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Escape') closeMenu();
+  });
 
   sidePanel?.addEventListener('click', (ev) => {
-    const toggleBtn = ev.target.closest('[data-side-toggle]');
-    if (toggleBtn) {
-      ev.preventDefault();
-      const targetId = toggleBtn.getAttribute('data-side-toggle');
-      const submenu = targetId ? document.getElementById(`side-${targetId}`) : null;
-      if (submenu?.classList.contains('show')) {
-        const href = toggleBtn.getAttribute('data-parent-href');
-        if (href) window.location.href = href;
-      } else {
-        submenu?.classList.add('show');
-      }
-      return;
-    }
     if (ev.target.closest('a')) {
       closeMenu();
     }
   });
 }
 
-async function updateKdbwebMenu() {
-  const dropdown = document.querySelector('.nav-dropdown-menu');
-  const sideMenu = document.getElementById('side-kdbweb');
-  if (!dropdown || !sideMenu) return;
-  if (window.pageVisibility && window.pageVisibility.kdbweb === false) return;
+// Categorías de cursos en el menú "Cursos"
+async function updateCourseMenu() {
+  const menus = document.querySelectorAll('[data-course-menu]');
+  if (!menus.length || window.pageVisibility?.academia === false) return;
   try {
     const base = window.API_BASE || '';
-    const res = await fetch(`${base}/api/kdbweb`);
-    if (!res.ok) return;
-    const entries = await res.json();
-    if (!Array.isArray(entries) || entries.length === 0) return;
-    const topEntries = entries
-      .filter((entry) => !entry.parent_slug)
-      .sort((a, b) => {
-        const aPos = typeof a.position === 'number' ? a.position : 0;
-        const bPos = typeof b.position === 'number' ? b.position : 0;
-        return aPos - bPos;
+    const [catRes, courseRes] = await Promise.all([
+      fetch(`${base}/api/courses/categories`),
+      fetch(`${base}/api/courses`),
+    ]);
+    if (!catRes.ok || !courseRes.ok) return;
+    const used = new Set((await courseRes.json()).map((course) => course.category));
+    const categories = (await catRes.json()).filter((category) => used.has(category.slug));
+    menus.forEach((menu) => {
+      categories.forEach((category) => {
+        const link = document.createElement('a');
+        link.href = `academia.html?cat=${encodeURIComponent(category.slug)}`;
+        link.textContent = category.label;
+        menu.appendChild(link);
       });
-    if (!topEntries.length) return;
-    dropdown.innerHTML = '';
-    sideMenu.innerHTML = '';
-    topEntries.forEach((entry) => {
-      const slug = entry.slug || '';
-      const title = entry.title || slug;
-      if (!slug) return;
-      const href = `kdbweb-${slug}.html`;
-      const link = document.createElement('a');
-      link.href = href;
-      link.textContent = title;
-      dropdown.appendChild(link);
-      const sideLink = document.createElement('a');
-      sideLink.href = href;
-      sideLink.textContent = title;
-      sideMenu.appendChild(sideLink);
     });
   } catch (_) {
-    // keep static menu if API fails
+    // si la API falla queda el enlace a todos los cursos
   }
 }
 
@@ -126,28 +100,9 @@ async function fetchCompanyData() {
   return window.companyInfo || {};
 }
 
-async function applyHeaderLogo() {
+async function applyFavicon() {
   const info = await fetchCompanyData();
-  const logoUrl = (info && info.logo_url) || '';
-  if (logoUrl) {
-    document.querySelectorAll('[data-logo-role]').forEach((img) => {
-      if (img && img.tagName === 'IMG') {
-        img.src = logoUrl;
-        img.style.display = '';
-      }
-    });
-  } else {
-    document.querySelectorAll('[data-logo-role]').forEach((img) => {
-      if (img && img.tagName === 'IMG') {
-        img.removeAttribute('src');
-        img.style.display = 'none';
-      }
-    });
-  }
-  const faviconUrl = (info && info.favicon_url) || '';
-  if (faviconUrl) {
-    setFavicon(faviconUrl);
-  }
+  if (info?.favicon_url) setFavicon(info.favicon_url);
 }
 
 function setFavicon(url) {
@@ -188,25 +143,11 @@ function applyPageVisibility(pagesOverride) {
 }
 
 function applyActiveNavState() {
-  const page = document.body?.dataset?.page;
+  const page = document.body?.dataset?.page?.replace('kdbweb-detail', 'kdbweb');
   if (!page) return;
   document.querySelectorAll('.main-nav a[data-page-key], .side-panel a[data-page-key]').forEach((el) => {
     el.classList.toggle('is-active', el.dataset.pageKey === page);
   });
-  document.querySelectorAll('.nav-dropdown[data-page-key], .side-parent[data-page-key]').forEach((el) => {
-    el.classList.toggle('is-active', el.dataset.pageKey === page);
-  });
-}
-
-function initHeaderScrollState() {
-  const header = document.querySelector('.header-container');
-  if (!header) return;
-  const solid = document.body?.hasAttribute('data-header-solid');
-  const syncState = () => {
-    header.classList.toggle('is-scrolled', solid || window.scrollY > 20);
-  };
-  syncState();
-  window.addEventListener('scroll', syncState, { passive: true });
 }
 
 const COOKIE_CONSENT_NAME = 'kdb_cookie_consent';
@@ -289,165 +230,6 @@ function initCookieBanner() {
   const closeBtn = banner.querySelector('[data-action="cookie-close"]');
   acceptBtn?.addEventListener('click', () => hideBanner(true));
   closeBtn?.addEventListener('click', () => hideBanner(true));
-}
-
-let searchCache = null;
-let searchLoading = null;
-
-function stripHtml(html) {
-  if (!html) return '';
-  const tmp = document.createElement('div');
-  tmp.innerHTML = html;
-  return (tmp.textContent || '').trim();
-}
-
-function truncate(text, limit = 140) {
-  const s = (text || '').trim();
-  if (s.length <= limit) return s;
-  return s.slice(0, limit) + '...';
-}
-
-async function loadSearchData() {
-  if (searchCache) return searchCache;
-  if (searchLoading) return searchLoading;
-  searchLoading = (async () => {
-    const base = window.API_BASE || '';
-    const [pubRes, kdbRes] = await Promise.all([
-      fetch(`${base}/api/publications`),
-      fetch(`${base}/api/kdbweb`),
-    ]);
-    const pubs = pubRes.ok ? await pubRes.json() : [];
-    const kdbList = kdbRes.ok ? await kdbRes.json() : [];
-    const pubDetails = await Promise.all(
-      (pubs || []).map(async (entry) => {
-        const slug = entry.slug;
-        if (!slug) return entry;
-        try {
-          const res = await fetch(`${base}/api/publications/slug/${encodeURIComponent(slug)}`);
-          if (!res.ok) return entry;
-          return await res.json();
-        } catch (_) {
-          return entry;
-        }
-      }),
-    );
-    const kdbDetails = await Promise.all(
-      (kdbList || []).map(async (entry) => {
-        try {
-          const res = await fetch(`${base}/api/kdbweb/${encodeURIComponent(entry.slug)}`);
-          if (!res.ok) return entry;
-          return await res.json();
-        } catch (_) {
-          return entry;
-        }
-      }),
-    );
-    const items = [];
-    (pubDetails || []).forEach((p) => {
-      const title = p.title || '';
-      const content = stripHtml(p.content_html || p.excerpt || '');
-      items.push({
-        type: 'Publicacion',
-        title,
-        text: content,
-        url: `publicacion.html?slug=${encodeURIComponent(p.slug || '')}`,
-      });
-    });
-    (kdbDetails || []).forEach((k) => {
-      const title = k.title || '';
-      const content = stripHtml(k.summary || k.content_html || '');
-      items.push({
-        type: 'KDBWEB',
-        title,
-        text: content,
-        url: `kdbweb-${encodeURIComponent(k.slug || '')}.html`,
-      });
-    });
-    searchCache = items;
-    return items;
-  })();
-  return searchLoading;
-}
-
-function initSearch() {
-  const panel = document.getElementById('search-panel');
-  const openBtn = document.querySelector('.search-btn');
-  const input = document.getElementById('search-input');
-  const results = document.getElementById('search-results');
-  if (!panel || !openBtn || !input || !results) return;
-
-  const setOpen = (open) => {
-    panel.classList.toggle('show', open);
-    panel.setAttribute('aria-hidden', open ? 'false' : 'true');
-    openBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
-    if (open) {
-      input.focus();
-      input.select();
-      if (!input.value.trim()) {
-        results.innerHTML = '<p class="search-empty">Escribe para buscar.</p>';
-      }
-    } else {
-      input.value = '';
-      results.innerHTML = '';
-    }
-  };
-
-  openBtn.addEventListener('click', (ev) => {
-    ev.stopPropagation();
-    setOpen(!panel.classList.contains('show'));
-  });
-  document.addEventListener('keydown', (ev) => {
-    if (ev.key === 'Escape') setOpen(false);
-  });
-  document.addEventListener('click', (ev) => {
-    if (!panel.classList.contains('show')) return;
-    if (panel.contains(ev.target) || openBtn.contains(ev.target)) return;
-    setOpen(false);
-  });
-
-  let debounce = null;
-  input.addEventListener('input', () => {
-    clearTimeout(debounce);
-    debounce = setTimeout(async () => {
-      const term = input.value.trim().toLowerCase();
-      if (!term) {
-        results.innerHTML = '<p class="search-empty">Escribe para buscar.</p>';
-        requestAnimationFrame(() => {
-          results.querySelector('.search-empty')?.classList.add('is-visible');
-        });
-        return;
-      }
-      const items = await loadSearchData();
-      const matches = items.filter((item) => {
-        const haystack = `${item.title} ${item.text}`.toLowerCase();
-        return haystack.includes(term);
-      });
-      if (!matches.length) {
-        results.innerHTML = '<p class="search-empty">Sin resultados.</p>';
-        requestAnimationFrame(() => {
-          results.querySelector('.search-empty')?.classList.add('is-visible');
-        });
-        return;
-      }
-      results.innerHTML = '';
-      matches.slice(0, 20).forEach((item) => {
-        const el = document.createElement('a');
-        el.className = 'search-item';
-        el.href = item.url;
-        el.innerHTML = `
-          <span class="search-type">${item.type}</span>
-          <h5>${item.title}</h5>
-          <p>${truncate(item.text)}</p>
-        `;
-        results.appendChild(el);
-      });
-      requestAnimationFrame(() => {
-        results.querySelectorAll('.search-item').forEach((el) => {
-          el.classList.add('is-visible');
-        });
-      });
-    }, 180);
-  });
 }
 
 function setupGlobalImageReveal(root = document) {

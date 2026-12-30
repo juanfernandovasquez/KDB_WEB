@@ -1,9 +1,46 @@
+// Contenido editable de la portada; también trae la llamada final del pie
+window.loadHomeContent = function () {
+  window.homeContentRequest = window.homeContentRequest || fetch(`${window.API_BASE || ''}/api/page/home`)
+    .then((res) => (res.ok ? res.json() : null))
+    .then((page) => {
+      try {
+        const data = JSON.parse(page?.story?.html || '');
+        return data && data.hero ? data : null;
+      } catch (_) {
+        return null;
+      }
+    });
+  return window.homeContentRequest;
+};
+
+window.setSafeHref = function (el, href) {
+  if (!el || !href) return;
+  const isScript = /^[\s\u0000-\u001f]*(javascript|data|vbscript):/i.test(href);
+  if (!isScript) el.setAttribute('href', href);
+};
+
+window.renderFooterCta = function (cta) {
+  const box = document.querySelector('.ak-cta');
+  if (!box || !cta) return;
+  box.querySelector('h2').textContent = cta.title || '';
+  box.querySelector('p').textContent = cta.text || '';
+  [['.ak-cta-gold', cta.btn1_label, cta.btn1_href], ['.ak-cta-outline', cta.btn2_label, cta.btn2_href]].forEach(([sel, label, href]) => {
+    const btn = box.querySelector(sel);
+    btn.textContent = label || '';
+    btn.hidden = !label;
+    window.setSafeHref(btn, href);
+  });
+};
+
 async function loadFooter() {
   const target = document.getElementById('site-footer');
   if (!target) return;
   const resp = await fetch('./partials/footer.html');
   const html = await resp.text();
   target.outerHTML = html;
+  if (document.body.hasAttribute('data-footer-cta')) {
+    window.loadHomeContent().then((content) => window.renderFooterCta(content?.cta)).catch(() => {});
+  }
   await populateFooter();
   await applyFooterVisibility();
   window.dispatchEvent(new CustomEvent('footer:loaded'));
@@ -17,35 +54,31 @@ async function populateFooter() {
     const el = document.getElementById(id);
     if (el && value) el.textContent = value;
   };
+  // Solo enlaza las redes que tienen una URL real cargada en el panel
   const setLink = (id, href) => {
     const el = document.getElementById(id);
-    if (el && href) {
-      el.href = href;
-      el.style.display = '';  // show the element when it has a URL
-    }
-  };
-  const setLogo = (url) => {
-    footer.querySelectorAll('[data-logo-role]').forEach((img) => {
-      if (!img || img.tagName !== 'IMG') return;
-      if (url) {
-        img.src = url;
-        img.style.display = '';
-      } else {
-        img.removeAttribute('src');
-        img.style.display = 'none';
-      }
-    });
+    if (!el || !/^https?:/.test(href || '')) return;
+    el.href = href;
+    // Instagram y TikTok muestran el usuario que viene en el enlace
+    const label = el.querySelector('span');
+    const user = new URL(href).pathname.split('/').filter(Boolean)[0];
+    if (label && user) label.textContent = `@${user.replace(/^@/, '')}`;
   };
 
-  setText('footer-tagline', info.tagline);
   setText('footer-address', info.address);
   setText('footer-phone', info.phone);
   setText('footer-email', info.email);
 
+  const phoneDigits = (info.phone || '').replace(/\D/g, '');
+  if (phoneDigits) {
+    document.getElementById('footer-phone').href = `tel:+${phoneDigits}`;
+    document.getElementById('whatsapp-btn').href = `https://wa.me/${phoneDigits}`;
+  }
+  if (info.email) document.getElementById('footer-email').href = `mailto:${info.email}`;
+
   setLink('footer-linkedin', info.linkedin);
-  setLink('footer-facebook', info.facebook);
   setLink('footer-instagram', info.instagram);
-  setLogo(info.logo_url);
+  setLink('footer-tiktok', info.tiktok);
 
   const brochureBtn = document.getElementById('footer-brochure-btn');
   if (brochureBtn) {

@@ -8,27 +8,8 @@
   let allCourses = [];
   var _catMap = {};
 
-  // SVG paths keyed by icon identifier (stored in services[].icon)
-  var BENEFIT_ICONS = {
-    docentes: '<path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/>',
-    reloj:    '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
-    escudo:   '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
-    monitor:  '<rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/>',
-    archivo:  '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>',
-    chat:     '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
-    estrella: '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
-    personas: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
-    check:    '<polyline points="20 6 9 17 4 12"/>',
-    rayo:     '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>',
-  };
-
-  function benefitSvg(iconKey) {
-    var path = BENEFIT_ICONS[iconKey] || BENEFIT_ICONS[iconKey && iconKey.split('/').pop()] || BENEFIT_ICONS.estrella;
-    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">' + path + '</svg>';
-  }
-
   function statNumHtml(num) {
-    var s = String(num || '');
+    var s = escHtml(num || '');
     var m = s.match(/^(\d[\d,\.]*)([+%].*)$/);
     if (m) return m[1] + '<span class="stat-suffix">' + m[2] + '</span>';
     return s;
@@ -42,14 +23,6 @@
     } catch (_) { return {}; }
   }
 
-  function benefitIconHtml(iconKey) {
-    if (!iconKey) return benefitSvg('estrella');
-    if (iconKey.startsWith('http') || iconKey.startsWith('/')) {
-      return '<img src="' + escHtml(iconKey) + '" alt="" style="width:100%;height:100%;object-fit:contain;" />';
-    }
-    return benefitSvg(iconKey);
-  }
-
   async function loadPageContent() {
     var data = {};
     try {
@@ -57,124 +30,36 @@
       if (res.ok) data = await res.json();
     } catch (_) {}
 
-    var about = data.about || {};
-    var story = data.story || {};
-    var services = data.services || [];
-    var servicesMeta = data.services_meta || {};
+    var ac = parseAcJson((data.story || {}).html);
 
-    var ac = parseAcJson(story.html);
+    // ── Encabezado ──
+    var catalog = ac.catalog || {};
+    if (catalog.title) document.querySelector('.catalog-hero h1').textContent = catalog.title;
+    if (catalog.text != null) document.querySelector('.catalog-hero p').textContent = catalog.text;
 
-    // ── Hero ──
-    var kicEl = document.querySelector('.academia-hero-kicker');
-    if (kicEl && about.primary_label) kicEl.textContent = about.primary_label;
+    // ── Cifras ──
+    var stats = (ac.stats || []).filter(function (s) { return s.num || s.label; });
+    document.getElementById('academia-stats').innerHTML = stats.map(function (s, i) {
+      var div = '<div class="academia-stat"><span class="stat-num">' + statNumHtml(s.num) + '</span><span class="stat-label">' + escHtml(s.label) + '</span></div>';
+      return (i > 0 ? '<div class="academia-stat-div"></div>' : '') + div;
+    }).join('');
+    document.querySelector('.ac-stats-bar').hidden = !stats.length;
 
-    var h1El = document.querySelector('.academia-hero h1');
-    if (h1El && about.title) h1El.textContent = about.title;
-
-    var descEl = document.querySelector('.academia-hero-desc');
-    if (descEl && about.content) descEl.textContent = about.content;
-
-    if (about.image_url) {
-      var photoEl = document.querySelector('.academia-hero-photo');
-      if (photoEl) photoEl.src = about.image_url;
-    }
-
-    // Hero buttons
-    var btn1 = ac.hero_btn1 || {};
-    var btn2 = ac.hero_btn2 || {};
-    var heroBtn1 = document.querySelector('.ac-btn-primary[href="#cursos"]');
-    if (heroBtn1 && btn1.label) { heroBtn1.textContent = btn1.label; if (btn1.href) heroBtn1.href = btn1.href; }
-    var heroBtn2 = document.querySelector('.ac-btn-secondary-hero');
-    if (heroBtn2 && btn2.label) { heroBtn2.textContent = btn2.label; if (btn2.href) heroBtn2.href = btn2.href; }
-
-    // ── Stats ──
-    var statsContainer = document.getElementById('academia-stats');
-    if (statsContainer) {
-      var stats = ac.stats || [];
-      statsContainer.innerHTML = stats.filter(function (s) { return s.num || s.label; }).map(function (s, i) {
-        var div = '<div class="academia-stat"><span class="stat-num">' + statNumHtml(s.num) + '</span><span class="stat-label">' + escHtml(s.label) + '</span></div>';
-        return (i > 0 ? '<div class="academia-stat-div"></div>' : '') + div;
-      }).join('');
-    }
-
-    // ── Intro section ──
-    var intro = ac.intro || {};
-    if (intro.section_label) {
-      var introLabelEl = document.querySelector('.ac-intro-text .ac-section-label');
-      if (introLabelEl) introLabelEl.textContent = intro.section_label;
-    }
-    if (intro.title) {
-      var introH2El = document.querySelector('.ac-intro-text h2');
-      if (introH2El) introH2El.textContent = intro.title;
-    }
-    if (intro.text) {
-      var introParaEl = document.querySelector('.ac-intro-text > p');
-      if (introParaEl) introParaEl.textContent = intro.text;
-    }
-    if (intro.image_url) {
-      var introImgEl = document.querySelector('.ac-intro-image img');
-      if (introImgEl) introImgEl.src = intro.image_url;
-    }
-    if (intro.bullets && intro.bullets.length) {
-      var bulletsList = document.querySelector('.ac-intro-bullets');
-      if (bulletsList) {
-        bulletsList.innerHTML = intro.bullets.map(function (b) {
-          return '<li>' + escHtml(b) + '</li>';
-        }).join('');
-      }
-    }
-    if (intro.btn_label) {
-      var introBtnEl = document.querySelector('.ac-intro-text .ac-btn-primary');
-      if (introBtnEl) { introBtnEl.textContent = intro.btn_label; if (intro.btn_href) introBtnEl.href = intro.btn_href; }
-    }
-
-    // ── Benefits ──
-    var benefTitleEl = document.querySelector('.academia-benefits h2');
-    if (benefTitleEl && servicesMeta.title) benefTitleEl.textContent = servicesMeta.title;
-
-    var benefitsGrid = document.getElementById('benefits-grid');
-    if (benefitsGrid && services.length) {
-      benefitsGrid.innerHTML = services.map(function (s) {
-        return '<div class="benefit-card">' +
-          '<div class="ac-benefit-icon">' + benefitIconHtml(s.icon || s.icon_url) + '</div>' +
-          '<h3>' + escHtml(s.title) + '</h3>' +
-          '<p>' + escHtml(s.description) + '</p>' +
-          '</div>';
-      }).join('');
-    }
-
-    // ── Testimonials ──
-    var testimonials = ac.testimonials || [];
-    if (testimonials.length) {
-      var testimGrid = document.querySelector('.ac-testimonials-grid');
-      if (testimGrid) {
-        testimGrid.innerHTML = testimonials.map(function (t) {
-          var initials = escHtml(t.initials || (t.author || 'A').charAt(0).toUpperCase());
-          return '<div class="ac-testimonial-card">' +
-            '<p class="ac-testimonial-text">"' + escHtml(t.text) + '"</p>' +
-            '<div class="ac-testimonial-author">' +
-              '<div class="ac-testimonial-avatar">' + initials + '</div>' +
-              '<div>' +
-                '<strong>' + escHtml(t.author) + '</strong>' +
-                '<span>' + escHtml(t.role) + '</span>' +
-              '</div>' +
+    // ── Testimonios ──
+    if (Array.isArray(ac.testimonials)) {
+      document.querySelector('.ac-testimonials').hidden = !ac.testimonials.length;
+      document.querySelector('.ac-testimonials-grid').innerHTML = ac.testimonials.map(function (t) {
+        return '<div class="ac-testimonial-card">' +
+          '<p class="ac-testimonial-text">"' + escHtml(t.text) + '"</p>' +
+          '<div class="ac-testimonial-author">' +
+            '<div class="ac-testimonial-avatar">' + escHtml((t.author || 'A').charAt(0).toUpperCase()) + '</div>' +
+            '<div>' +
+              '<strong>' + escHtml(t.author) + '</strong>' +
+              '<span>' + escHtml(t.role) + '</span>' +
             '</div>' +
-          '</div>';
-        }).join('');
-      }
-    }
-
-    // ── CTA ──
-    var ctaTitleEl = document.querySelector('.academia-cta h2');
-    if (ctaTitleEl && story.title) ctaTitleEl.textContent = story.title;
-
-    var ctaDescEl = document.querySelector('.academia-cta p');
-    if (ctaDescEl && story.paragraphs) ctaDescEl.textContent = story.paragraphs;
-
-    var ctaBtn = ac.cta_btn || {};
-    if (ctaBtn.label) {
-      var ctaBtnEl = document.querySelector('.btn-cta-gold');
-      if (ctaBtnEl) { ctaBtnEl.textContent = ctaBtn.label; if (ctaBtn.href) ctaBtnEl.href = ctaBtn.href; }
+          '</div>' +
+        '</div>';
+      }).join('');
     }
   }
 
@@ -279,7 +164,12 @@
       if (!resp.ok) throw new Error('api error');
       allCourses = await resp.json();
       loading.classList.add('hidden');
-      renderCourses(allCourses);
+      // academia.html?cat=slug abre el catálogo ya filtrado
+      var initialCat = new URLSearchParams(window.location.search).get('cat') || '';
+      var initialBtn = filtersContainer && Array.from(filtersContainer.querySelectorAll('.filter-btn'))
+        .find(function (b) { return b.dataset.cat === initialCat; });
+      if (initialCat && initialBtn) initialBtn.click();
+      else renderCourses(allCourses);
     } catch (_) {
       loading.classList.add('hidden');
       empty.classList.remove('hidden');
