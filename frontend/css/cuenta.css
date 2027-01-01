@@ -116,7 +116,8 @@ p.ac-aviso.bien { background: #e7f5ec; color: #17693b; }
 .cu-libre a { color: #05186d; font-weight: 600; }
 .cu-fuera { margin: 0; padding: 40px 20px; text-align: center; }
 .en-moodle body { background: #fff; }
-.en-moodle #site-header, .en-moodle #site-footer, .en-moodle .cu-salir { display: none; }
+.en-moodle body { padding: 0; }
+.en-moodle body > :not(#marco-alto), .en-moodle .cu-salir { display: none !important; }
 .en-moodle .cu-main { min-height: 0; margin-top: 0; padding-bottom: 32px; }
 .en-moodle .cu-head { padding: 28px 0; }
 @media (max-width: 520px) { .cu-compra > .cu-estado { text-align: left; } }
