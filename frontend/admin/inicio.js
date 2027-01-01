@@ -1,26 +1,26 @@
 // Pendientes: una sola lista de lo que espera a una persona, venga de pagos, del Moodle o del banco.
-import { soles } from "./piezas.js?v=20270102";
-import { toast } from "./ui.js?v=20261231";
+import { soles } from "./piezas.js?v=20270108";
+import { toast } from "./ui.js?v=20270108";
 
 const q = (id) => document.getElementById(id);
 const VISIBLES = 5;
 const dia = (epoch) => new Date(epoch * 1000).toLocaleDateString("es-PE", { day: "numeric", month: "long" });
 
-// go: sección que muestra todo. item: "order" abre los pagos del pedido y "student" abre el perfil
+// go: sección que muestra todo. item: "order" abre la ficha de la venta y "student" abre el perfil
 const GRUPOS = {
   mensajes: { title: "Mensajes por responder", hint: "Escribieron desde la página de contacto.", item: "message", go: "contacto" },
   recordatorios: { title: "Recordatorios de pago por aprobar", hint: "Míralos antes de que salgan.", item: "reminder", go: "comunicaciones" },
   por_verificar: { title: "Pagos por verificar", hint: "Compruébalos en el banco. Al confirmar, el alumno recibe su acceso.", item: "order", go: "cobranzas" },
-  sin_matricula: { title: "Pagaron y no tienen acceso", hint: "La matrícula no se completó. Vuelve a intentarlo.", item: "enrol", go: "ordenes" },
-  fuera_del_moodle: { title: "No figuran en el Moodle", hint: "Aquí consta su matrícula, pero el Moodle no la tiene.", item: "student", go: "ordenes" },
-  sin_pago: { title: "Tienen acceso sin pago confirmado", hint: "Registra el pago o retira el acceso desde Órdenes.", item: "order", go: "cobranzas" },
+  sin_matricula: { title: "Pagaron y no tienen acceso", hint: "La matrícula no se completó. Vuelve a intentarlo.", item: "enrol", go: "cobranzas" },
+  fuera_del_moodle: { title: "No figuran en el Moodle", hint: "Aquí consta su matrícula, pero el Moodle no la tiene.", item: "student", go: "cobranzas" },
+  sin_pago: { title: "Tienen acceso sin pago confirmado", hint: "Registra el pago o retira el acceso desde su ficha.", item: "order", go: "cobranzas" },
   por_vencer: { title: "Su acceso termina esta semana", hint: "Puedes ampliar la fecha desde su perfil.", item: "student", go: "alumnos" },
   sin_entrar: { title: "Aún no han entrado a su curso", hint: "Llevan más de cinco días matriculados.", item: "student", go: "alumnos" },
   gastos_por_pagar: { title: "Gastos por pagar", hint: "Vencidos o que vencen esta semana.", item: "expense", go: "gastos" },
   gastos_sin_sustento: { title: "Gastos sin sustento", hint: "Al contador le faltará el número, el RUC o el archivo.", item: "expense", go: "gastos" },
-  sin_comprobante: { title: "Pagos sin comprobante", hint: "Falta su boleta o factura.", item: "order", go: "cobranzas" },
+  sin_comprobante: { title: "Pagos sin comprobante", hint: "Falta su boleta o factura.", item: "order", go: "comprobantes" },
 };
-const BOTON = { order: "Ver pagos", student: "Ver perfil", enrol: "Dar acceso", expense: "Ver gasto", message: "Responder", reminder: "Ver recordatorio" };
+const BOTON = { order: "Abrir venta", student: "Ver perfil", enrol: "Dar acceso", expense: "Ver gasto", message: "Responder", reminder: "Ver recordatorio" };
 
 export function createTodoSection({ apiFetch, escHtml, goTo, openStudent, openOrder, openExpense }) {
   const abiertos = new Set();

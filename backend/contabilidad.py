@@ -115,7 +115,7 @@ def seguimiento(mes):
     def falta(titulo, n, ir, ayuda):
         control.append({"titulo": titulo, "n": n, "ir": ir, "ayuda": ayuda})
 
-    falta("Cobros sin comprobante", len(_sin_comprobante(desde, hasta)), "cobranzas", "Factúralos desde Cobranzas o trae su XML del portal de SUNAT.")
+    falta("Cobros sin comprobante", len(_sin_comprobante(desde, hasta)), "comprobantes", "Emítelos desde «Por emitir» o trae su XML del portal de SUNAT.")
     dudosos = consultar("SELECT COUNT(*) n FROM comprobantes WHERE modo='real' AND estado IN ('enviando','por_verificar','rechazado') AND fecha_emision BETWEEN ? AND ?", (desde, hasta))
     falta("Comprobantes sin respuesta de SUNAT", dudosos[0]["n"], "comprobantes", "Usa «Verificar» en Comprobantes.")
     falta("Gastos con sustento incompleto", sum(1 for g in compras if g["observaciones"]), "gastos", "Falta el número, el RUC o el archivo.")

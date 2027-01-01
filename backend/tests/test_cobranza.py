@@ -341,3 +341,92 @@ def test_autocompletar(panel, web, alumna, monkeypatch):
     monkeypatch.setattr(cd.requests, "get", lambda *a, **k: respuesta)
     assert web.post("/api/cuenta/ruc", json={"ruc": "20131312955"}).json == {"razon_social": "SUNAT", "aviso": "SUNAT indica que está NO HABIDO."}
     assert web.post("/api/cuenta/ruc", json={"ruc": "12345678"}).json == {}
+
+
+# ── Corregir ventas, pagos y borradores ──────────────────────────────────────
+
+def _venta(panel, oid):
+    return next(p for p in panel.get("/api/admin/cobranzas").json["pedidos"] if p["id"] == oid)
+
+
+def test_corregir_un_pago(panel, monkeypatch):
+    accesos = []
+    monkeypatch.setattr(aplicacion, "_matricular", accesos.append)
+    oid = pedido()
+    pid = panel.post(f"/api/admin/cobranzas/{oid}/pagos", json={"monto": 29, "fecha": cob.hoy(), "medio": "yape"}).json["id"]
+    ruta = f"/api/admin/pagos/{pid}"
+    assert panel.put(ruta, json={"monto": 291}).json["campo"] == "monto" and accesos == []
+    assert panel.put(ruta, json={"monto": "290", "medio": "transferencia", "operacion": "778", "fecha": "2026-12-01"}).status_code == 200
+    p = _venta(panel, oid)
+    assert (p["estado"], p["pagos"][0]["monto"], p["pagos"][0]["operacion"], p["pagos"][0]["fecha"]) == ("pagado", 29000, "778", "2026-12-01")
+    assert accesos == [oid]
+    # Corregir un dato de un pedido ya pagado no vuelve a dar acceso
+    assert panel.put(ruta, json={"operacion": "779", "nota": ""}).status_code == 200 and accesos == [oid]
+    assert panel.put(ruta, json={"fecha": "2099-01-01"}).json["campo"] == "fecha"
+    assert panel.put(ruta, json={"medio": "trueque"}).status_code == 400
+    assert panel.delete(ruta).status_code == 200 and _venta(panel, oid)["estado"] == "debe"
+    acciones = [b["accion"] for b in sql("SELECT accion FROM bitacora ORDER BY id")]
+    assert acciones == ["Pago registrado", "Pago corregido", "Pago corregido", "Pago eliminado"]
+
+
+def test_lo_que_envio_el_alumno_no_se_borra(panel):
+    oid = pedido()
+    cob.pago_de_la_web(oid, 290, "yape", "1", None)
+    assert panel.delete(f"/api/admin/pagos/{_venta(panel, oid)['pagos'][0]['id']}").status_code == 400
+
+
+def test_editar_una_venta(panel, monkeypatch):
+    accesos = []
+    monkeypatch.setattr(aplicacion, "_matricular", accesos.append)
+    oid = pedido()
+    ruta = f"/api/admin/cobranzas/{oid}"
+    cob.registrar_pago(oid, {"monto": 200, "fecha": cob.hoy(), "medio": "yape"}, "ana")
+    assert panel.put(ruta, json={"monto": 150}).json["campo"] == "monto"
+    assert panel.put(ruta, json={"monto": 200, "notas": "Becada", "vence_at": ""}).status_code == 200
+    v = _venta(panel, oid)
+    assert (v["estado"], v["total"], v["notas"], accesos) == ("pagado", 20000, "Becada", [oid])
+    assert panel.put(ruta, json={"tipo": "factura", "taxpayer_id": "20613579437"}).json["campo"] == "taxpayer_id"
+    assert panel.put(ruta, json={"tipo": "factura", "taxpayer_id": RUC, "taxpayer_name": "Empresa SAC"}).status_code == 200
+    v = _venta(panel, oid)
+    assert (v["tipo"], v["ruc"], v["empresa"]) == ("factura", RUC, "Empresa SAC")
+    assert panel.put(ruta, json={"tipo": "boleta", "taxpayer_doc_type": "CE", "taxpayer_id": "001234567", "taxpayer_name": "Luz"}).status_code == 200
+    v = _venta(panel, oid)
+    assert (v["tipo"], v["empresa_id"], v["taxpayer_doc_type"]) == ("boleta", None, "CE")
+    # Con comprobante, lo que dice el papel no cambia por otro lado; las notas sí
+    borrador(panel, [oid])
+    assert panel.put(ruta, json={"monto": 250}).json["campo"] == "monto"
+    assert panel.put(ruta, json={"monto": 200, "notas": "Otra", "tipo": "factura", "taxpayer_id": RUC}).status_code == 200
+    v = _venta(panel, oid)
+    assert (v["notas"], v["tipo"]) == ("Otra", "boleta")
+
+
+def test_matricula_sin_costo_se_puede_cobrar(panel):
+    oid = pedido(monto=0)
+    sql("UPDATE orders SET status='paid', moodle_enrolled=1 WHERE id=?", oid)
+    assert _venta(panel, oid)["estado"] == "sin_costo" and cob.cobranzas() == []
+    assert panel.put(f"/api/admin/cobranzas/{oid}", json={"monto": 100}).status_code == 200
+    assert (_venta(panel, oid)["estado"], estado(oid)) == ("debe", "pending")
+    assert panel.put(f"/api/admin/cobranzas/{oid}", json={"course_id": 99}).json["campo"] == "course_id"
+
+
+def test_editar_un_borrador(panel):
+    oid = pedido()
+    cid = borrador(panel, [oid]).json["id"]
+    ruta = f"/api/admin/comprobantes/{cid}"
+    nuevo = {"tipo": "factura", "pedidos": [oid], "cliente_doc": RUC, "cliente_nombre": "Empresa SAC", "detalles": {str(oid): "Asesoría contable"}}
+    assert panel.put(ruta, json={**nuevo, "cliente_doc": "1"}).json["campo"] == "cliente_doc"
+    assert panel.put(ruta, json=nuevo).json["id"] == cid
+    c = panel.get(ruta).json
+    assert (c["tipo"], c["cliente_doc"], c["total"], [x["descripcion"] for x in c["lineas"]]) == ("factura", RUC, 29000, ["Asesoría contable"])
+    assert panel.post(f"{ruta}/emitir").json["numero"] == "F001-00000001"
+    assert panel.put(ruta, json=nuevo).status_code == 400
+
+
+def test_nueva_venta_valida_sus_datos(panel):
+    sql("INSERT INTO courses (id, slug, title, price, created_at, updated_at) VALUES (77,'x','Curso X',100,'','')")
+    base = {"course_id": 77, "student_email": "nora@x.pe", "student_name": "Nora Ruiz Paz", "nombres": "Nora", "apellidos": "Ruiz Paz", "amount": "1,180.50"}
+    assert panel.post("/api/admin/orders", json={**base, "comprobante_type": "factura", "taxpayer_id": "123"}).json["campo"] == "taxpayer_id"
+    assert panel.post("/api/admin/orders", json={**base, "amount": -1}).status_code == 400
+    oid = panel.post("/api/admin/orders", json={**base, "taxpayer_id": "12345678", "taxpayer_name": "Nora Ruiz Paz"}).json["id"]
+    v = _venta(panel, oid)
+    assert (v["total"], v["alumno"], v["taxpayer_id"], v["notas"]) == (118050, "Nora Ruiz Paz", "12345678", None)

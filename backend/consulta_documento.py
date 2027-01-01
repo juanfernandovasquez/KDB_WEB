@@ -98,7 +98,7 @@ def por_email(email):
     p = persona_por_email(email)
     if not p:
         return {}
-    return {"nombre": f"{p['nombres']} {p['apellidos']}".strip(), "tipo_doc": p["tipo_doc"], "num_doc": p["num_doc"] or "", **ultima_factura(p["id"])}
+    return {"nombre": f"{p['nombres']} {p['apellidos']}".strip(), "nombres": p["nombres"], "apellidos": p["apellidos"], "celular": p["celular"] or "", "tipo_doc": p["tipo_doc"], "num_doc": p["num_doc"] or "", **ultima_factura(p["id"])}
 
 
 def ruc_para_la_web(ruc):

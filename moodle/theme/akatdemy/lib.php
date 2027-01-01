@@ -37,7 +37,10 @@ function theme_akatdemy_page_init(moodle_page $page) {
     $perfil = '/auth/akatdemy/perfil.php';
     $page->theme->removedprimarynavitems = ['home', 'myhome', 'courses'];
     $CFG->custommenuitems = "Mis cursos|$perfil?ver=cursos\nPágina web|$sitio/index.html";
-    $CFG->customusermenuitems = "Mi perfil|$perfil?ver=datos\nMis pagos|$perfil?ver=pagos\nMis facturas|$perfil?ver=comprobantes"
+    $CFG->customusermenuitems = "Mi perfil|$perfil?ver=datos\nMis pagos|$perfil?ver=pagos\nMis facturas|$perfil?ver=comprobantes\nAyuda|$sitio/contacto.html"
         . (empty($SESSION->akatdemy_equipo) ? '' : "\nPanel de administración|$sitio/admin/");
+    // El nombre completo del curso en las migas, no su código interno, y un solo idioma.
+    $CFG->navshowfullcoursenames = 1;
+    $CFG->langmenu = 0;
     $page->add_body_class('akatdemy-alumno');
 }

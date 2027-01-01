@@ -1,6 +1,6 @@
 // Bancos: cada cuenta por mes, su estado de cuenta, si cuadra y a qué corresponde cada movimiento.
-import { confirmDialog, toast } from "./ui.js?v=20261231";
-import { createKit, dia, nombreMes, orden, q, soles } from "./piezas.js?v=20270102";
+import { confirmDialog, toast } from "./ui.js?v=20270108";
+import { createKit, dia, nombreMes, orden, q, soles } from "./piezas.js?v=20270108";
 
 const MES = { cuadra: ["Cuadra", "badge-active"], no_cuadra: ["No cuadra", "badge-danger"], por_confirmar: ["Falta el estado de cuenta", "badge-inactive"] };
 

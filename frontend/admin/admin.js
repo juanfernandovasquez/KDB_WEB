@@ -1,15 +1,16 @@
-import { confirmDialog, initUi, promptDialog, repTools, toast } from "./ui.js?v=20261231";
-import { createStudentsSection } from "./alumnos.js?v=20270105";
-import { createProfileSection } from "./perfil.js?v=20270101";
-import { createBillingSections } from "./cobranza.js?v=20270105";
-import { createExpensesSection } from "./gastos.js?v=20270103";
-import { createBanksSection } from "./bancos.js?v=20270102";
-import { createAccountingSection } from "./contabilidad.js?v=20270103";
-import { createHealthSection } from "./salud.js?v=20270102";
-import { createSearch } from "./buscador.js?v=20270102";
-import { createCommsSection } from "./comunicaciones.js?v=20270105";
-import { createTodoSection } from "./inicio.js?v=20270105";
-import { createCatalogEditor, createHomeEditor } from "./page-editors.js?v=20261231";
+import { confirmDialog, initUi, promptDialog, repTools, toast } from "./ui.js?v=20270108";
+import { createStudentsSection } from "./alumnos.js?v=20270108";
+import { createProfileSection } from "./perfil.js?v=20270108";
+import { createBillingSections } from "./cobranza.js?v=20270108";
+import { createSalesSection } from "./ventas.js?v=20270108";
+import { createExpensesSection } from "./gastos.js?v=20270108";
+import { createBanksSection } from "./bancos.js?v=20270108";
+import { createAccountingSection } from "./contabilidad.js?v=20270108";
+import { createHealthSection } from "./salud.js?v=20270108";
+import { createSearch } from "./buscador.js?v=20270108";
+import { createCommsSection } from "./comunicaciones.js?v=20270108";
+import { createTodoSection } from "./inicio.js?v=20270108";
+import { createCatalogEditor, createHomeEditor } from "./page-editors.js?v=20270108";
 
 (() => {
 
@@ -2320,454 +2321,6 @@ let currentAdminUserId = null;
 
   }
 
-  async function loadOrdersAdmin() {
-    const ordTbody = q('ac-orders-body');
-    const ordCount = q('ac-orders-count');
-    try {
-      const oRes = await apiFetch('/api/admin/orders');
-      const orders = await oRes.json().catch(() => []);
-      _ordersCache = Array.isArray(orders) ? orders : [];
-      ordCount.textContent = _ordersCache.length;
-      if (!_ordersCache.length) {
-        ordTbody.innerHTML = '<tr><td colspan="7" class="muted small">Sin órdenes aún.</td></tr>';
-      } else {
-        ordTbody.innerHTML = _ordersCache.map(o => {
-          const d = new Date(o.created_at + 'Z').toLocaleDateString('es-PE', { day:'2-digit', month:'short', year:'2-digit' });
-          const ordRef = `ORD-${String(o.id).padStart(4,'0')}`;
-          const compNumBadge = o.comprobante_number
-            ? `<span class="badge-active small">${escHtml(o.comprobante_number)}</span>`
-            : `<span class="badge-inactive small">Pendiente</span>`;
-          const paidBadge = o.status === 'paid'
-            ? `<span class="badge-active">Pagado</span>`
-            : `<span class="badge-inactive">Pago pendiente</span>`;
-          const moodleBadge = o.moodle_enrolled
-            ? `<span class="badge-active">Matriculado</span>`
-            : `<span class="badge-inactive">Sin matricular</span>`;
-          const voucherCell = o.voucher_url
-            ? `<a href="${escHtml(o.voucher_url)}" target="_blank" class="small voucher-link">📎 Ver</a>`
-            : `<span class="small muted">—</span>`;
-          const notesSnippet = o.notes
-            ? `<div class="order-notes-preview small muted" title="${escHtml(o.notes)}">📝 ${escHtml(o.notes.substring(0,30))}${o.notes.length>30?'…':''}</div>`
-            : '';
-          const state = o.status !== 'paid' ? 'pendiente' : (o.moodle_enrolled ? 'completa' : 'sin-matricula');
-          return `<tr data-order-id="${o.id}" data-state="${state}">
-            <td class="small nowrap"><strong>${escHtml(ordRef)}</strong><br><span class="muted">${d}</span></td>
-            <td>${escHtml(o.student_name)}<br><a href="mailto:${escHtml(o.student_email)}" class="small muted">${escHtml(o.student_email)}</a>${notesSnippet}</td>
-            <td class="small">${escHtml(o.course_title || o.course_slug || '—')}</td>
-            <td>${voucherCell}</td>
-            <td>${(o.comprobante_type === 'factura' ? 'Factura' : 'Boleta')}<br>${compNumBadge}</td>
-            <td><div class="stack-tight">${paidBadge}${moodleBadge}</div></td>
-            <td><div class="row-actions">
-              <button type="button" class="secondary small-btn ac-ord-manage" data-id="${o.id}">Gestionar</button>
-              <button type="button" class="danger small-btn ac-ord-delete" data-id="${o.id}" data-ref="${escHtml(ordRef)}" data-enrolled="${o.moodle_enrolled ? '1' : '0'}" aria-label="Eliminar orden">Eliminar</button>
-            </div></td>
-          </tr>`;
-        }).join('');
-
-        ordTbody.querySelectorAll('.ac-ord-manage').forEach(btn => {
-          btn.addEventListener('click', () => openManageModal(Number(btn.dataset.id)));
-        });
-
-        ordTbody.querySelectorAll('.ac-ord-delete').forEach(btn => {
-          btn.addEventListener('click', async () => {
-            const enrolled = btn.dataset.enrolled === '1';
-            const msg = enrolled
-              ? `¿Eliminar la orden ${btn.dataset.ref}?\n\n⚠️ Este alumno está matriculado en Moodle. Al confirmar también será dado de baja del curso.\n\nEsta acción no se puede deshacer.`
-              : `¿Eliminar la orden ${btn.dataset.ref}?\n\nEsta acción no se puede deshacer.`;
-            if (!(await confirmDialog(msg))) return;
-            const res = await apiFetch(`/api/admin/orders/${btn.dataset.id}`, { method: 'DELETE' });
-            const d = await res.json().catch(() => ({}));
-            if (res.ok) {
-              toast(d.warning || 'Orden eliminada', d.warning ? 'error' : 'ok');
-              await loadOrdersAdmin();
-            } else { toast(d.error || 'Error al eliminar.', "error"); }
-          });
-        });
-      }
-    } catch {
-      ordTbody.innerHTML = '<tr><td colspan="7" class="muted small">Error al cargar órdenes.</td></tr>';
-    }
-
-  }
-
-  // Lo hecho en una orden también cambia los totales del alumno
-  const reloadOrdersAndStudents = () => Promise.all([loadOrdersAdmin(), students.load()]);
-
-  async function showStudentDetail(email, name) {
-    const modal = q('ac-student-modal');
-    const title = q('ac-student-modal-name');
-    const emailLabel = q('ac-student-modal-email');
-    const tbody = q('ac-student-orders-body');
-    const etbody = q('ac-student-enrollments-body');
-    if (!modal) return;
-    title.textContent = name || email;
-    if (emailLabel) emailLabel.textContent = name ? email : '';
-    tbody.innerHTML = '<tr><td colspan="9" class="muted small">Cargando…</td></tr>';
-    if (etbody) etbody.innerHTML = '<tr><td colspan="4" class="muted small">Cargando…</td></tr>';
-    modal.classList.remove('hidden');
-    try {
-      const res = await apiFetch(`/api/admin/students/${encodeURIComponent(email)}/orders`);
-      const orders = await res.json().catch(() => []);
-      // Merge into cache so openManageModal can find them
-      orders.forEach(o => {
-        const idx = _ordersCache.findIndex(c => c.id === o.id);
-        if (idx >= 0) _ordersCache[idx] = o; else _ordersCache.push(o);
-      });
-
-      // ── Cursos inscritos (deduplicado por course_id, más reciente primero) ──
-      if (etbody) {
-        const seen = new Set();
-        const enrolled = orders.filter(o => {
-          if (!o.moodle_enrolled) return false;
-          const key = o.course_id || o.course_title;
-          if (seen.has(key)) return false;
-          seen.add(key);
-          return true;
-        });
-        if (!enrolled.length) {
-          etbody.innerHTML = '<tr><td colspan="5" class="muted small">Sin cursos inscritos en Moodle.</td></tr>';
-        } else {
-          etbody.innerHTML = enrolled.map(o => `<tr>
-            <td><strong>${escHtml(o.course_title || '—')}</strong></td>
-            <td><small>${escHtml((o.moodle_enrolled_at || o.created_at || '').slice(0, 10))}</small></td>
-            <td><span class="badge-active">Matriculado</span></td>
-            <td><small class="muted">ORD-${String(o.id).padStart(4, '0')}</small></td>
-            <td><button type="button" class="danger small-btn ac-unenroll-btn" data-order-id="${o.id}" data-course="${escHtml(o.course_title || '')}">Dar de baja</button></td>
-          </tr>`).join('');
-          etbody.querySelectorAll('.ac-unenroll-btn').forEach(btn => {
-            btn.addEventListener('click', async () => {
-              if (!(await confirmDialog(`¿Dar de baja a ${name || email} del curso "${btn.dataset.course}"?\n\nEsto lo desmatriculará de Moodle.`, { confirmLabel: 'Dar de baja' }))) return;
-              btn.disabled = true; btn.textContent = '…';
-              const r = await apiFetch(`/api/admin/orders/${btn.dataset.orderId}/unenroll`, { method: 'POST' });
-              if (r.ok) { await showStudentDetail(email, name); }
-              else { const d = await r.json().catch(() => ({})); toast(d.error || 'Error al dar de baja.', "error"); btn.disabled = false; btn.textContent = 'Dar de baja'; }
-            });
-          });
-        }
-      }
-
-      // ── Formulario inscribir en curso ──
-      const enrollToggle = q('ac-enroll-toggle');
-      const enrollForm = q('ac-enroll-form');
-      const enrollSelect = q('ac-enroll-course-select');
-      const enrollSubmit = q('ac-enroll-submit');
-      const enrollStatus = q('ac-enroll-status');
-      if (enrollToggle && enrollForm) {
-        enrollForm.style.display = 'none';
-        enrollToggle.onclick = () => {
-          const open = enrollForm.style.display !== 'none' && enrollForm.style.display !== '';
-          enrollForm.style.display = open ? 'none' : 'flex';
-        };
-        // Populate courses select
-        if (enrollSelect && enrollSelect.options.length <= 1) {
-          try {
-            const cr = await apiFetch('/api/admin/courses');
-            const courses = await cr.json().catch(() => []);
-            courses.filter(c => c.moodle_course_id).forEach(c => {
-              const opt = document.createElement('option');
-              opt.value = c.id;
-              opt.textContent = c.title;
-              enrollSelect.appendChild(opt);
-            });
-          } catch {}
-        }
-        if (enrollSubmit) {
-          enrollSubmit.onclick = async () => {
-            const courseId = enrollSelect?.value;
-            if (!courseId) { if (enrollStatus) enrollStatus.textContent = 'Selecciona un curso.'; return; }
-            enrollSubmit.disabled = true;
-            if (enrollStatus) enrollStatus.textContent = 'Creando orden…';
-            const r = await apiFetch('/api/admin/orders', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ course_id: parseInt(courseId), student_name: name, student_email: email }),
-            });
-            const order = await r.json().catch(() => ({}));
-            if (r.ok && order.id) {
-              enrollForm.style.display = 'none';
-              modal.classList.add('hidden');
-              const idx = _ordersCache.findIndex(c => c.id === order.id);
-              if (idx >= 0) _ordersCache[idx] = order; else _ordersCache.push(order);
-              await reloadOrdersAndStudents();
-              openManageModal(order.id);
-            } else {
-              if (enrollStatus) enrollStatus.textContent = order.error || 'Error al crear la orden.';
-              enrollSubmit.disabled = false;
-            }
-          };
-        }
-      }
-
-      if (!orders.length) {
-        tbody.innerHTML = '<tr><td colspan="9" class="muted small">Sin órdenes.</td></tr>';
-        return;
-      }
-      const compLabel = t => t === 'factura' ? 'Factura' : 'Boleta';
-      const statusBadge = s => s === 'paid'
-        ? '<span class="badge-active">Pagado</span>'
-        : s === 'pending'
-        ? '<span class="badge-inactive">Pendiente</span>'
-        : `<span class="badge-inactive">${escHtml(s)}</span>`;
-      tbody.innerHTML = orders.map(o => {
-        const opnum = o.operation_number ? `<br><small class="muted">#${escHtml(o.operation_number)}</small>` : '';
-        const voucherIcon = o.voucher_url ? ` <a href="${escHtml(o.voucher_url)}" target="_blank" title="Ver constancia">📎</a>` : '';
-        const compNum = o.comprobante_number ? `<br><small class="muted">${escHtml(o.comprobante_number)}</small>` : '';
-        return `<tr>
-          <td><strong>ORD-${String(o.id).padStart(4,'0')}</strong><br><small class="muted">${escHtml((o.created_at||'').slice(0,10))}</small></td>
-          <td>${escHtml(o.course_title||'—')}</td>
-          <td>S/ ${Number(o.amount||0).toFixed(2)}${opnum}</td>
-          <td>${compLabel(o.comprobante_type)}${compNum}<br><small class="muted">${escHtml(o.taxpayer_id||'')}</small></td>
-          <td>${statusBadge(o.status)}${voucherIcon}</td>
-          <td>${o.moodle_enrolled ? '<span class="badge-active">Matriculado</span>' : '<span class="badge-inactive">No</span>'}</td>
-          <td>${o.notes ? `<span class="small muted" title="${escHtml(o.notes)}">📝</span>` : ''}</td>
-          <td><button type="button" class="secondary small-btn ac-stud-ord-manage" data-id="${o.id}">⚙ Gestionar</button></td>
-          <td><button type="button" class="danger small-btn ac-stud-ord-delete" data-id="${o.id}" data-enrolled="${o.moodle_enrolled ? '1' : '0'}" title="Eliminar orden">✕</button></td>
-        </tr>`;
-      }).join('');
-      tbody.querySelectorAll('.ac-stud-ord-manage').forEach(btn => {
-        btn.addEventListener('click', () => {
-          modal.classList.add('hidden');
-          openManageModal(Number(btn.dataset.id));
-        });
-      });
-      tbody.querySelectorAll('.ac-stud-ord-delete').forEach(btn => {
-        btn.addEventListener('click', async () => {
-          const enrolled = btn.dataset.enrolled === '1';
-          const ordRef = `ORD-${String(btn.dataset.id).padStart(4, '0')}`;
-          const msg = enrolled
-            ? `¿Eliminar la orden ${ordRef}?\n\n⚠️ Este alumno está matriculado en Moodle. Al confirmar también será dado de baja del curso.\n\nEsta acción no se puede deshacer.`
-            : `¿Eliminar la orden ${ordRef}?\n\nEsta acción no se puede deshacer.`;
-          if (!(await confirmDialog(msg))) return;
-          const res = await apiFetch(`/api/admin/orders/${btn.dataset.id}`, { method: 'DELETE' });
-          const d = await res.json().catch(() => ({}));
-          if (res.ok) {
-            if (d.warning) toast(`⚠️ ${d.warning}`, "error");
-            await showStudentDetail(email, name); await reloadOrdersAndStudents();
-          } else { toast(d.error || 'Error al eliminar.', "error"); }
-        });
-      });
-    } catch {
-      tbody.innerHTML = '<tr><td colspan="9" class="muted small">Error al cargar.</td></tr>';
-    }
-  }
-
-  // ── Gestionar orden modal ────────────────────────────────────────────────────
-
-  let _ordersCache = [];
-  let _managedOrderId = null;
-  let _paymentConfigCache = null;
-
-  async function loadPaymentConfigForOrders() {
-    try {
-      const res = await apiFetch('/api/payment-config');
-      if (res.ok) _paymentConfigCache = await res.json();
-    } catch (_) {}
-  }
-
-  function renderMgmtBankInfo(order, el) {
-    if (!_paymentConfigCache) { el.style.display = 'none'; return; }
-    const method = (order.payment_method || '').toLowerCase();
-    let html = '';
-    if (method === 'yape' && _paymentConfigCache.yape_number) {
-      html = `<strong>Yape:</strong> ${escHtml(_paymentConfigCache.yape_number)}`;
-    } else if (method === 'plin' && _paymentConfigCache.plin_number) {
-      html = `<strong>Plin:</strong> ${escHtml(_paymentConfigCache.plin_number)}`;
-    } else if (method === 'transferencia' && Array.isArray(_paymentConfigCache.bank_accounts) && _paymentConfigCache.bank_accounts.length) {
-      html = _paymentConfigCache.bank_accounts.map(b => {
-        const name = escHtml(b.bank_name || b.name || '');
-        const acct = escHtml(b.account_number || b.account || '');
-        const cci  = b.cci ? ` · <span class="muted">CCI: ${escHtml(b.cci)}</span>` : '';
-        return `<div><strong>${name}</strong>${acct ? ' — ' + acct : ''}${cci}</div>`;
-      }).join('');
-    }
-    if (html) { el.innerHTML = html; el.style.display = ''; }
-    else el.style.display = 'none';
-  }
-
-  function openManageModal(orderId) {
-    const o = _ordersCache.find(x => x.id === orderId);
-    if (!o) return;
-    _managedOrderId = orderId;
-
-    const ordRef = `ORD-${String(o.id).padStart(4,'0')}`;
-    const d = new Date(o.created_at + 'Z').toLocaleDateString('es-PE', { day:'2-digit', month:'short', year:'numeric' });
-
-    // Summary
-    q('mgmt-ref').textContent = ordRef;
-    q('mgmt-student').textContent = o.student_name || '—';
-    const emailEl = q('mgmt-email'); emailEl.textContent = o.student_email || '—'; emailEl.href = `mailto:${o.student_email}`;
-    q('mgmt-course').textContent = o.course_title || o.course_slug || '—';
-    q('mgmt-amount').textContent = `S/ ${Number(o.amount || 0).toFixed(2)}`;
-    q('mgmt-method').textContent = o.payment_method || '—';
-    const opnumRow = q('mgmt-opnum-row');
-    if (o.operation_number) { q('mgmt-opnum').textContent = o.operation_number; opnumRow.style.display = ''; }
-    else { opnumRow.style.display = 'none'; }
-    q('mgmt-date').textContent = d;
-    q('mgmt-comp-type-info').textContent = `${o.comprobante_type === 'factura' ? 'Factura' : 'Boleta'}${o.taxpayer_id ? ' · ' + o.taxpayer_id : ''}`;
-
-    // Pago section
-    const isPaid = o.status === 'paid';
-    q('mgmt-pay-badge').innerHTML = isPaid
-      ? '<span class="badge-active">Pagado</span>'
-      : '<span class="badge-inactive">Pendiente</span>';
-    renderMgmtBankInfo(o, q('mgmt-bank-info'));
-    q('mgmt-pay-form').style.display = '';
-    q('mgmt-confirm-pay').style.display = isPaid ? 'none' : '';
-    q('mgmt-confirm-pay').textContent = '✓ Confirmar pago';
-    q('mgmt-confirm-pay').disabled = false;
-    const saveOpnumBtn = q('mgmt-save-opnum');
-    if (saveOpnumBtn) saveOpnumBtn.style.display = isPaid ? '' : 'none';
-    q('mgmt-pay-opnum').value = o.operation_number || '';
-    q('mgmt-pay-opnum').placeholder = isPaid ? 'N° operación (editar)' : 'Ej. 12345678';
-    q('mgmt-pay-status').textContent = '';
-
-    // Constancia section
-    const voucherCur = q('mgmt-voucher-current');
-    voucherCur.innerHTML = o.voucher_url
-      ? `<a href="${escHtml(o.voucher_url)}" target="_blank" class="voucher-link small">📎 Ver constancia adjunta</a>`
-      : '<span class="small muted">Sin constancia</span>';
-    q('mgmt-voucher-file').value = '';
-    q('mgmt-voucher-status').textContent = '';
-    q('mgmt-voucher-dropzone').classList.remove('dragover');
-    q('mgmt-req-voucher').textContent = '📩 Solicitar al alumno';
-    q('mgmt-req-voucher').disabled = false;
-    q('mgmt-req-voucher').style.display = '';
-
-    // XML SUNAT section
-    const xmlCur = q('mgmt-xml-current');
-    if (xmlCur) {
-      xmlCur.innerHTML = o.xml_url
-        ? `<div style="display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;"><a href="${escHtml(o.xml_url)}" target="_blank" class="voucher-link small">📄 Ver XML cargado</a><button type="button" class="link-btn danger small" id="mgmt-xml-delete">✕ Quitar</button></div>`
-        : '<span class="small muted">Sin XML cargado</span>';
-      const xmlDel = document.getElementById('mgmt-xml-delete');
-      if (xmlDel) xmlDel.addEventListener('click', async () => {
-        const res = await mgmtApiCall(`/api/admin/orders/${_managedOrderId}`, { xml_url: null });
-        if (res.ok) { q('mgmt-xml-status').textContent = '✓ XML eliminado.'; await mgmtRefresh(); }
-        else q('mgmt-xml-status').textContent = 'Error al eliminar.';
-      });
-    }
-    const sendXmlBtn = q('mgmt-send-xml-pdf');
-    if (sendXmlBtn) sendXmlBtn.style.display = o.xml_url ? '' : 'none';
-    if (q('mgmt-xml-file')) q('mgmt-xml-file').value = '';
-    if (q('mgmt-xml-status')) q('mgmt-xml-status').textContent = '';
-
-    // Comprobante section
-    q('mgmt-comp-type').textContent = o.comprobante_type === 'factura' ? 'Factura' : 'Boleta';
-    const taxpayerEl = q('mgmt-taxpayer-info');
-    taxpayerEl.textContent = [o.taxpayer_id, o.taxpayer_name].filter(Boolean).join(' · ') || '';
-    q('mgmt-comp-number').value = o.comprobante_number || '';
-    q('mgmt-comp-status').textContent = '';
-    const compDocCur = q('mgmt-comp-doc-current');
-    if (compDocCur) {
-      compDocCur.innerHTML = o.comprobante_url
-        ? `<div style="display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;"><a href="${escHtml(o.comprobante_url)}" target="_blank" class="voucher-link small">📄 Ver documento adjunto</a><button type="button" class="link-btn danger small" id="mgmt-comp-doc-delete">✕ Quitar</button></div>`
-        : '<span class="small muted">Sin documento adjunto</span>';
-      const delBtn = document.getElementById('mgmt-comp-doc-delete');
-      if (delBtn) delBtn.addEventListener('click', async () => {
-        const res = await mgmtApiCall(`/api/admin/orders/${_managedOrderId}`, { comprobante_url: null });
-        if (res.ok) { q('mgmt-comp-status').textContent = '✓ Documento eliminado.'; await mgmtRefresh(); }
-        else q('mgmt-comp-status').textContent = 'Error al eliminar.';
-      });
-    }
-    q('mgmt-comp-doc-file') && (q('mgmt-comp-doc-file').value = '');
-
-    // Moodle section
-    q('mgmt-moodle-badge').innerHTML = o.moodle_enrolled
-      ? '<span class="badge-active">Inscrito</span>'
-      : '<span class="badge-inactive">No inscrito</span>';
-    q('mgmt-provision-btn-wrap').style.display = (o.status === 'paid' && !o.moodle_enrolled) ? '' : 'none';
-    const provBtn = q('mgmt-provision'); provBtn.disabled = false; provBtn.textContent = 'Dar acceso al curso';
-    q('mgmt-unenroll-btn-wrap').style.display = o.moodle_enrolled ? '' : 'none';
-    const unenBtn = q('mgmt-unenroll'); unenBtn.disabled = false; unenBtn.textContent = '🚫 Desmatricular';
-    q('mgmt-moodle-status').textContent = '';
-
-    // Notas
-    q('mgmt-notes').value = o.notes || '';
-    q('mgmt-notes-status').textContent = '';
-
-    q('ac-manage-modal').classList.remove('hidden');
-  }
-
-  async function mgmtApiCall(path, body) {
-    return apiFetch(path, {
-      method: 'PUT', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    });
-  }
-
-  async function mgmtRefresh() {
-    const id = _managedOrderId;
-    await reloadOrdersAndStudents();
-    if (id) openManageModal(id);
-  }
-
-  async function uploadMgmtVoucher(file) {
-    const id = _managedOrderId;
-    const statusEl = q('mgmt-voucher-status');
-    if (file.size > 10 * 1024 * 1024) { statusEl.textContent = 'Archivo demasiado grande (máx 10 MB).'; return; }
-    statusEl.textContent = 'Subiendo archivo…';
-    try {
-      const fd = new FormData();
-      fd.append('file', file);
-      const res = await apiFetch(`/api/admin/orders/${id}/voucher-upload`, { method: 'POST', body: fd });
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        statusEl.textContent = `Error: ${err.error || res.status}`;
-        return;
-      }
-      const { voucher_url } = await res.json();
-      const o = _ordersCache.find(x => x.id === id);
-      if (o) o.voucher_url = voucher_url;
-      statusEl.textContent = '✓ Constancia guardada.';
-      setTimeout(() => mgmtRefresh(), 1000);
-    } catch (err) {
-      statusEl.textContent = `Error: ${err.message}`;
-    }
-  }
-
-  async function uploadMgmtComprobante(file) {
-    const id = _managedOrderId;
-    const statusEl = q('mgmt-comp-status');
-    if (file.size > 10 * 1024 * 1024) { statusEl.textContent = 'Archivo demasiado grande (máx 10 MB).'; return; }
-    statusEl.textContent = 'Subiendo archivo…';
-    try {
-      const fd = new FormData();
-      fd.append('file', file);
-      const res = await apiFetch(`/api/admin/orders/${id}/comprobante-upload`, { method: 'POST', body: fd });
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        statusEl.textContent = `Error: ${err.error || res.status}`;
-        return;
-      }
-      statusEl.textContent = '✓ Documento guardado.';
-      setTimeout(() => mgmtRefresh(), 1000);
-    } catch (err) {
-      statusEl.textContent = `Error: ${err.message}`;
-    }
-  }
-
-  async function uploadMgmtXml(file) {
-    const id = _managedOrderId;
-    const statusEl = q('mgmt-xml-status');
-    if (file.size > 5 * 1024 * 1024) { statusEl.textContent = 'Archivo demasiado grande (máx 5 MB).'; return; }
-    if (!file.name.toLowerCase().endsWith('.xml')) { statusEl.textContent = 'Solo se permiten archivos .xml'; return; }
-    statusEl.textContent = 'Subiendo XML…';
-    try {
-      const fd = new FormData();
-      fd.append('file', file);
-      const res = await apiFetch(`/api/admin/orders/${id}/xml-upload`, { method: 'POST', body: fd });
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        statusEl.textContent = `Error: ${err.error || res.status}`;
-        return;
-      }
-      statusEl.textContent = '✓ XML guardado.';
-      setTimeout(() => mgmtRefresh(), 1000);
-    } catch (err) {
-      statusEl.textContent = `Error: ${err.message}`;
-    }
-  }
-
   function bindAcademiaEvents() {
     if (acEventsBound) return;
     acEventsBound = true;
@@ -2810,188 +2363,6 @@ let currentAdminUserId = null;
     bindOnce('ac-add-instructor', () => {
       const container = q('ac-instructors-list');
       if (container) container.appendChild(acMakeInstructorRow({}));
-    });
-
-    // ── Gestionar orden modal ───────────────────────────────────────────────
-    bindOnce('ac-manage-close', () => q('ac-manage-modal').classList.add('hidden'));
-
-    // Confirm pay / save operation number
-    bindOnce('mgmt-confirm-pay', async () => {
-      const id = _managedOrderId;
-      const o = _ordersCache.find(x => x.id === id);
-      const isPaid = o?.status === 'paid';
-      const opnum = (q('mgmt-pay-opnum').value || '').trim();
-      const statusEl = q('mgmt-pay-status');
-      statusEl.textContent = 'Guardando…';
-      const body = isPaid ? {} : { status: 'paid', payment_method: 'manual' };
-      if (opnum) body.operation_number = opnum;
-      const res = await mgmtApiCall(`/api/admin/orders/${id}`, body);
-      if (res.ok) {
-        statusEl.textContent = isPaid ? '✓ N° de operación guardado.' : '✓ Pago confirmado.';
-        await mgmtRefresh();
-      } else statusEl.textContent = 'Error al guardar.';
-    });
-
-    // Save operation number (also used above - separate "Guardar N° op" button for paid orders)
-    bindOnce('mgmt-save-opnum', async () => {
-      const id = _managedOrderId;
-      const opnum = (q('mgmt-pay-opnum').value || '').trim();
-      const statusEl = q('mgmt-pay-status');
-      statusEl.textContent = 'Guardando…';
-      const res = await mgmtApiCall(`/api/admin/orders/${id}`, { operation_number: opnum });
-      if (res.ok) { statusEl.textContent = '✓ Guardado.'; await mgmtRefresh(); }
-      else statusEl.textContent = 'Error al guardar.';
-    });
-
-    // Voucher upload in modal
-    {
-      const dropzone = q('mgmt-voucher-dropzone');
-      const fileInput = q('mgmt-voucher-file');
-      const browse = q('mgmt-voucher-browse');
-      if (dropzone && fileInput) {
-        browse?.addEventListener('click', e => { e.stopPropagation(); fileInput.click(); });
-        dropzone.addEventListener('click', () => fileInput.click());
-        dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('dragover'); });
-        dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
-        dropzone.addEventListener('drop', e => {
-          e.preventDefault(); dropzone.classList.remove('dragover');
-          const f = e.dataTransfer.files[0]; if (f) uploadMgmtVoucher(f);
-        });
-        fileInput.addEventListener('change', () => { if (fileInput.files[0]) uploadMgmtVoucher(fileInput.files[0]); });
-      }
-    }
-
-    // Comprobante document upload
-    {
-      const dropzone = q('mgmt-comp-doc-dropzone');
-      const fileInput = q('mgmt-comp-doc-file');
-      const browse = q('mgmt-comp-doc-browse');
-      if (dropzone && fileInput) {
-        browse?.addEventListener('click', e => { e.stopPropagation(); fileInput.click(); });
-        dropzone.addEventListener('click', () => fileInput.click());
-        dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('dragover'); });
-        dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
-        dropzone.addEventListener('drop', e => {
-          e.preventDefault(); dropzone.classList.remove('dragover');
-          const f = e.dataTransfer.files[0]; if (f) uploadMgmtComprobante(f);
-        });
-        fileInput.addEventListener('change', () => { if (fileInput.files[0]) uploadMgmtComprobante(fileInput.files[0]); });
-      }
-    }
-
-    // XML SUNAT upload
-    {
-      const dropzone = q('mgmt-xml-dropzone');
-      const fileInput = q('mgmt-xml-file');
-      const browse = q('mgmt-xml-browse');
-      if (dropzone && fileInput) {
-        browse?.addEventListener('click', e => { e.stopPropagation(); fileInput.click(); });
-        dropzone.addEventListener('click', () => fileInput.click());
-        dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('dragover'); });
-        dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
-        dropzone.addEventListener('drop', e => {
-          e.preventDefault(); dropzone.classList.remove('dragover');
-          const f = e.dataTransfer.files[0]; if (f) uploadMgmtXml(f);
-        });
-        fileInput.addEventListener('change', () => { if (fileInput.files[0]) uploadMgmtXml(fileInput.files[0]); });
-      }
-    }
-
-    // Enviar XML + PDF al alumno
-    bindOnce('mgmt-send-xml-pdf', async () => {
-      const id = _managedOrderId;
-      const o = _ordersCache.find(x => x.id === id);
-      const statusEl = q('mgmt-xml-status');
-      const btn = q('mgmt-send-xml-pdf');
-      btn.disabled = true; btn.textContent = 'Enviando…';
-      statusEl.textContent = '';
-      try {
-        const res = await apiFetch(`/api/admin/orders/${id}/send-xml-pdf`, { method: 'POST' });
-        const data = await res.json().catch(() => ({}));
-        if (res.ok) {
-          statusEl.textContent = `✓ ${data.message || 'Enviado correctamente.'}`;
-          btn.textContent = '✓ Enviado';
-        } else {
-          statusEl.textContent = `Error: ${data.error || res.status}`;
-          btn.disabled = false; btn.textContent = '📧 Enviar XML + PDF al alumno';
-        }
-      } catch (err) {
-        statusEl.textContent = `Error: ${err.message}`;
-        btn.disabled = false; btn.textContent = '📧 Enviar XML + PDF al alumno';
-      }
-    });
-
-    // Request voucher email
-    bindOnce('mgmt-req-voucher', async () => {
-      const id = _managedOrderId;
-      const o = _ordersCache.find(x => x.id === id);
-      if (!(await confirmDialog(`¿Enviar correo a ${o?.student_email} solicitando la constancia de pago?`, { confirmLabel: 'Enviar correo', danger: false }))) return;
-      const btn = q('mgmt-req-voucher');
-      btn.disabled = true; btn.textContent = 'Enviando…';
-      const res = await apiFetch(`/api/admin/orders/${id}/request_voucher`, { method: 'POST' });
-      const data = await res.json().catch(() => ({}));
-      if (res.ok) { btn.textContent = '✓ Correo enviado'; }
-      else { toast(data.error || 'Error al enviar correo.', "error"); btn.disabled = false; btn.textContent = '📩 Solicitar al alumno'; }
-    });
-
-    // Save comprobante number
-    bindOnce('mgmt-save-comp', async () => {
-      const id = _managedOrderId;
-      const num = (q('mgmt-comp-number').value || '').trim();
-      const statusEl = q('mgmt-comp-status');
-      if (!num) { statusEl.textContent = 'Ingresa el N° de comprobante.'; return; }
-      statusEl.textContent = 'Guardando…';
-      const res = await mgmtApiCall(`/api/admin/orders/${id}`, { comprobante_number: num });
-      if (res.ok) { statusEl.textContent = '✓ Guardado.'; await mgmtRefresh(); }
-      else statusEl.textContent = 'Error al guardar.';
-    });
-
-    // Send Moodle credentials
-    bindOnce('mgmt-provision', async () => {
-      const id = _managedOrderId;
-      const o = _ordersCache.find(x => x.id === id);
-      if (!(await confirmDialog(`¿Enviar credenciales Moodle a ${o?.student_name} (${o?.student_email})?\n\nEsto enviará el correo de bienvenida.`, { confirmLabel: 'Enviar credenciales', danger: false }))) return;
-      const btn = q('mgmt-provision');
-      btn.disabled = true; btn.textContent = 'Enviando…';
-      const res = await apiFetch(`/api/admin/orders/${id}/provision`, { method: 'POST' });
-      const data = await res.json().catch(() => ({}));
-      if (res.ok) {
-        q('mgmt-moodle-status').textContent = '✓ Procesando matrícula…';
-        btn.textContent = '✓ Enviado';
-        setTimeout(() => mgmtRefresh(), 2000);
-      } else {
-        toast(data.error || 'Error al enviar credenciales.', "error");
-        btn.disabled = false; btn.textContent = '📧 Enviar credenciales';
-      }
-    });
-
-    // Unenroll from Moodle
-    bindOnce('mgmt-unenroll', async () => {
-      const id = _managedOrderId;
-      const o = _ordersCache.find(x => x.id === id);
-      if (!(await confirmDialog(`¿Desmatricular a ${o?.student_name} del curso en Moodle?\n\nEsto revocará su acceso al curso.`, { confirmLabel: 'Desmatricular' }))) return;
-      const btn = q('mgmt-unenroll');
-      btn.disabled = true; btn.textContent = 'Desmatriculando…';
-      const res = await apiFetch(`/api/admin/orders/${id}/unenroll`, { method: 'POST' });
-      const data = await res.json().catch(() => ({}));
-      if (res.ok) { q('mgmt-moodle-status').textContent = '✓ Desmatriculado.'; await mgmtRefresh(); }
-      else { toast(data.error || 'Error al desmatricular.', "error"); btn.disabled = false; btn.textContent = '🚫 Desmatricular'; }
-    });
-
-    // Save notes
-    bindOnce('mgmt-save-notes', async () => {
-      const id = _managedOrderId;
-      const notes = (q('mgmt-notes').value || '').trim();
-      const statusEl = q('mgmt-notes-status');
-      statusEl.textContent = 'Guardando…';
-      const res = await mgmtApiCall(`/api/admin/orders/${id}`, { notes });
-      if (res.ok) { statusEl.textContent = '✓ Guardado.'; await mgmtRefresh(); }
-      else statusEl.textContent = 'Error al guardar.';
-    });
-
-    // Close modal on overlay click
-    q('ac-manage-modal')?.addEventListener('click', e => {
-      if (e.target === q('ac-manage-modal')) q('ac-manage-modal').classList.add('hidden');
     });
     bindOnce('ac-add-module', () => {
       const list = q('ac-modules-list');
@@ -3520,12 +2891,14 @@ let currentAdminUserId = null;
   const homeEditor = createHomeEditor({ apiFetch, setImgPicker, pages: HERO_PAGES });
   const catalogEditor = createCatalogEditor({ apiFetch });
 
-  const students = createStudentsSection({ apiFetch, escHtml, openOrders: showStudentDetail });
+  const students = createStudentsSection({ apiFetch, escHtml, openOrder: (id) => openRecord({ tipo: "pedido", id }), newSale: async (email) => { await goTo("cobranzas"); if (currentSection === "cobranzas") await sales.nueva({ email }); } });
   students.init();
   const profile = createProfileSection({ apiFetch, escHtml, richDescription, setupRichEditor, editorHtml: serializeEditorContent });
   profile.init();
   const billing = createBillingSections({ apiFetch, escHtml });
   billing.init();
+  const sales = createSalesSection({ apiFetch, escHtml, docs: billing, openStudent: (id) => openRecord({ tipo: "alumno", id }) });
+  sales.init();
   const goTo = (key) => navigateToSection(key);
   const expenses = createExpensesSection({ apiFetch, escHtml });
   expenses.init();
@@ -3537,7 +2910,7 @@ let currentAdminUserId = null;
   // Abre cualquier registro desde el buscador o desde Salud: primero su sección y luego su ventana
   async function openRecord(r) {
     const [section, open] = {
-      alumno: ["alumnos", () => students.open(r.id)], pedido: ["cobranzas", () => billing.openOrder(r.id)], gasto: ["gastos", () => expenses.open(r.id)],
+      alumno: ["alumnos", () => students.open(r.id)], pedido: ["cobranzas", () => sales.open(r.id)], gasto: ["gastos", () => expenses.open(r.id)],
       banco: ["bancos", () => banks.open(r.cuenta_id, r.mes)], comprobante: ["comprobantes", () => billing.findDoc(r.titulo)],
     }[r.tipo];
     try {
@@ -3550,7 +2923,7 @@ let currentAdminUserId = null;
   createSearch({ apiFetch, escHtml, abrir: openRecord, puedeAbrir: () => q("admin-auth").getAttribute("aria-hidden") !== "false" }).init(q("finder-open"));
   const todo = createTodoSection({
     apiFetch, escHtml, goTo: (key) => navigateToSection(key),
-    openStudent: (id) => students.open(id), openOrder: (id) => billing.openOrder(id), openExpense: (id) => expenses.open(id),
+    openStudent: (id) => students.open(id), openOrder: (id) => sales.open(id), openExpense: (id) => expenses.open(id),
   });
   todo.init();
 
@@ -3567,11 +2940,10 @@ let currentAdminUserId = null;
     kdbweb: { el: "kdbweb-section", title: "KATWeb", desc: "Base legal: constitución, tratados, legislación, jurisprudencia y doctrina.", view: "kdbweb.html", load: loadKdbwebAdmin },
     legales: { el: "legales-section", title: "Textos legales", desc: "Términos, privacidad y cookies.", view: "terminos.html", load: () => loadLegalPage(currentLegalPage), save: saveLegalPage },
     cursos: { el: "cursos-section", title: "Cursos", desc: "Catálogo y categorías, sincronizados con Moodle.", view: "academia.html", load: loadCoursesSection },
-    ordenes: { el: "ordenes-section", title: "Órdenes", desc: "Compras de cursos: pago, comprobante y matrícula.", load: loadOrdersSection },
-    alumnos: { el: "alumnos-section", title: "Alumnos", desc: "Perfiles, acceso a la web y compras de cada persona.", load: loadOrdersSection },
+    alumnos: { el: "alumnos-section", title: "Alumnos", desc: "Perfiles, acceso a la web y compras de cada persona.", load: students.load },
     perfil: { el: "perfil-section", title: "Perfil del alumno", desc: "Lo que ve cada alumno en su perfil, en la web y en el Moodle.", view: "cuenta.html", load: profile.load, save: profile.save },
-    cobranzas: { el: "cobranzas-section", title: "Cobranzas", desc: "Qué pagó y qué debe cada pedido.", load: billing.loadCobranzas },
-    comprobantes: { el: "comprobantes-section", title: "Comprobantes", desc: "Boletas, facturas y notas de crédito.", load: billing.loadComprobantes },
+    cobranzas: { el: "cobranzas-section", title: "Ventas y cobros", desc: "Cada venta con su pago, su comprobante y su acceso al curso. Ábrela para corregir lo que haga falta.", load: sales.load },
+    comprobantes: { el: "comprobantes-section", title: "Comprobantes", desc: "Lo que falta emitir y todo lo emitido: boletas, facturas y notas de crédito.", load: billing.loadComprobantes },
     bancos: { el: "bancos-section", title: "Bancos", desc: "Estados de cuenta por mes y a qué corresponde cada movimiento.", load: banks.load },
     gastos: { el: "gastos-section", title: "Gastos", desc: "Qué se compró, con qué comprobante y si ya se pagó.", load: expenses.load },
     contabilidad: { el: "contabilidad-section", title: "Contabilidad", desc: "Cómo va el mes y qué falta para entregarlo al contador.", load: accounting.load },
@@ -3591,10 +2963,6 @@ let currentAdminUserId = null;
     await renderCoursesAdmin();
     // Moodle tarda varios segundos: se trabaja con lo guardado mientras responde
     syncCoursesWithMoodle();
-  }
-
-  async function loadOrdersSection() {
-    await Promise.all([loadPaymentConfigForOrders(), reloadOrdersAndStudents()]);
   }
 
   async function loadUsersSection() {
@@ -4625,109 +3993,6 @@ let currentAdminUserId = null;
       const m = { _uid: `member-${Date.now()}` };
       cont.insertAdjacentHTML("beforeend", teamCard(m, cont.children.length));
       initTeamDescriptionEditors(cont);
-    });
-    bind("ac-student-modal-close", () => q("ac-student-modal")?.classList.add("hidden"));
-    q("ac-student-modal")?.addEventListener("click", e => { if (e.target === q("ac-student-modal")) q("ac-student-modal").classList.add("hidden"); });
-
-    // ── Nuevo alumno modal ────────────────────────────────────────────
-    bind("ac-new-student-btn", async () => {
-      const modal = q("ac-new-student-modal");
-      if (!modal) return;
-      // Populate course select if empty
-      const sel = q("ns-course");
-      if (sel && sel.options.length <= 1) {
-        try {
-          const cr = await apiFetch('/api/admin/courses');
-          const courses = await cr.json().catch(() => []);
-          courses.filter(c => c.moodle_course_id).forEach(c => {
-            const opt = document.createElement('option');
-            opt.value = c.id;
-            opt.textContent = c.title;
-            opt.dataset.price = c.price || '';
-            sel.appendChild(opt);
-          });
-        } catch {}
-      }
-      apiFetch('/api/admin/personas').then((r) => (r.ok ? r.json() : [])).then((people) => {
-        q("ns-people").innerHTML = people.map((p) => `<option value="${escHtml(p.email)}">${escHtml(`${p.nombres} ${p.apellidos}`.trim())}</option>`).join('');
-      }).catch(() => {});
-      // Reset form
-      q("ac-new-student-form")?.reset();
-      nsPerson = {};
-      Object.keys(nsAuto).forEach((k) => delete nsAuto[k]);
-      if (q("ns-status")) q("ns-status").textContent = '';
-      if (q("ns-submit")) q("ns-submit").disabled = false;
-      modal.classList.remove("hidden");
-    });
-    // Lo que ya tenemos se completa solo; nunca pisa lo escrito a mano
-    const nsAuto = {};
-    const nsFill = (id, value) => {
-      const el = q(id);
-      if (el.value && el.value !== nsAuto[id]) return;
-      if (value || nsAuto[id]) el.value = nsAuto[id] = value || '';
-    };
-    const nsAsk = (body) => apiFetch('/api/admin/autocompletar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
-      .then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
-    let nsPerson = {};
-    const nsTaxpayer = () => {
-      const factura = q("ns-comp-type").value === 'factura';
-      nsFill("ns-taxpayer-id", factura ? nsPerson.ruc : nsPerson.num_doc);
-      nsFill("ns-taxpayer-name", factura ? nsPerson.razon_social : nsPerson.nombre);
-    };
-    q("ns-email").addEventListener("change", async () => {
-      const email = q("ns-email").value.trim();
-      const found = email ? await nsAsk({ email }) : {};
-      if (email !== q("ns-email").value.trim()) return;
-      nsPerson = found;
-      nsFill("ns-name", nsPerson.nombre);
-      if (nsPerson.ruc && nsPerson.tipo === 'factura') q("ns-comp-type").value = 'factura';
-      nsTaxpayer();
-    });
-    q("ns-comp-type").addEventListener("change", nsTaxpayer);
-    q("ns-course").addEventListener("change", () => nsFill("ns-amount", q("ns-course").selectedOptions[0]?.dataset.price));
-    q("ns-taxpayer-id").addEventListener("change", async () => {
-      const documento = q("ns-taxpayer-id").value.trim();
-      if (/^(\d{8}|\d{11})$/.test(documento)) nsFill("ns-taxpayer-name", (await nsAsk({ documento })).nombre);
-    });
-    bind("ac-new-student-close", () => q("ac-new-student-modal")?.classList.add("hidden"));
-    q("ac-new-student-modal")?.addEventListener("click", e => { if (e.target === q("ac-new-student-modal")) q("ac-new-student-modal").classList.add("hidden"); });
-    q("ac-new-student-form")?.addEventListener("submit", async (ev) => {
-      ev.preventDefault();
-      const name = (document.getElementById("ns-name")?.value || "").trim();
-      const email = (document.getElementById("ns-email")?.value || "").trim();
-      const courseId = document.getElementById("ns-course")?.value;
-      if (!name || !email || !courseId) { if (q("ns-status")) q("ns-status").textContent = "Completa los campos obligatorios."; return; }
-      const btn = q("ns-submit");
-      const status = q("ns-status");
-      btn.disabled = true;
-      status.textContent = "Creando orden…";
-      const r = await apiFetch("/api/admin/orders", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          course_id: parseInt(courseId),
-          student_name: name,
-          student_email: email,
-          amount: parseFloat(document.getElementById("ns-amount")?.value || "0") || 0,
-          payment_method: document.getElementById("ns-payment-method")?.value || "transferencia",
-          comprobante_type: document.getElementById("ns-comp-type")?.value || "boleta",
-          taxpayer_id: (document.getElementById("ns-taxpayer-id")?.value || "").trim() || null,
-          taxpayer_name: (document.getElementById("ns-taxpayer-name")?.value || "").trim() || null,
-          notes: (document.getElementById("ns-notes")?.value || "").trim() || null,
-        }),
-      });
-      const order = await r.json().catch(() => ({}));
-      if (r.ok && order.id) {
-        q("ac-new-student-modal")?.classList.add("hidden");
-        // Merge into cache and open manage modal
-        const idx = _ordersCache.findIndex(c => c.id === order.id);
-        if (idx >= 0) _ordersCache[idx] = order; else _ordersCache.push(order);
-        await reloadOrdersAndStudents();
-        openManageModal(order.id);
-      } else {
-        status.textContent = order.error || "Error al crear la orden.";
-        btn.disabled = false;
-      }
     });
     bind("media-modal-close", closeMediaModal);
     bind("media-modal-backdrop", closeMediaModal);

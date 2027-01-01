@@ -1,5 +1,5 @@
 // Editores de la portada y de la página de cursos.
-import { repItem } from "./ui.js?v=20261231";
+import { repItem } from "./ui.js?v=20270108";
 
 const q = (id) => document.getElementById(id);
 const SITE_ROOT = new URL("../", document.baseURI).href;

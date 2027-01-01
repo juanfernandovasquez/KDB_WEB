@@ -921,9 +921,6 @@ details.more > summary p { margin-top: 3px; color: var(--muted); font-size: 13px
 #kdbweb-form-meta-json  { padding: 0.5rem; border: 1px solid var(--border); border-radius: var(--r-sm); width: 100%; }
 
 /* ── Orders table extras ─────────────────────────────────────────── */
-.voucher-link { color: var(--brand-blue); text-decoration: none; font-weight: 600; }
-.voucher-link:hover { text-decoration: underline; }
-.order-notes-preview { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: default; }
 .admin-dropzone { transition: background .15s, border-color .15s; }
 .admin-dropzone:hover, .admin-dropzone.dragover { background: #f0f3ff; border-color: var(--brand-blue); }
 
@@ -1117,80 +1114,6 @@ details.more > summary p { margin-top: 3px; color: var(--muted); font-size: 13px
   box-shadow: 0 8px 32px rgba(0,0,0,.2);
 }
 
-/* ── Gestionar orden modal ───────────────────────────────────────────────── */
-.manage-order-modal {
-  max-width: 780px;
-  max-height: 92vh;
-  overflow-y: auto;
-  padding: 0;
-  border-radius: 10px;
-}
-.mgmt-header {
-  display: flex; align-items: center; justify-content: space-between;
-  padding: 1.1rem 1.4rem;
-  border-bottom: 1px solid #e8e8e8;
-  position: sticky; top: 0; background: #fff; z-index: 1;
-}
-.mgmt-header h3 { margin: 0; font-size: 1.05rem; }
-.modal-close-x {
-  background: none; border: none; cursor: pointer;
-  font-size: 1.3rem; color: #666; padding: .2rem .5rem; line-height: 1;
-}
-.modal-close-x:hover { color: #111; }
-.mgmt-summary {
-  display: grid; grid-template-columns: 1fr 1fr;
-  gap: .25rem .5rem;
-  padding: .9rem 1.4rem;
-  background: #f9f9f9;
-  border-bottom: 1px solid #e8e8e8;
-  font-size: .85rem;
-}
-.mgmt-sum-row { display: flex; gap: .4rem; align-items: baseline; }
-.mgmt-sum-lbl { color: #777; flex-shrink: 0; min-width: 7rem; }
-.mgmt-sections {
-  display: grid; grid-template-columns: 1fr 1fr;
-  gap: 1px;
-  background: #e8e8e8;
-}
-.mgmt-section {
-  background: #fff;
-  padding: 1rem 1.25rem;
-}
-.mgmt-section-full {
-  grid-column: 1 / -1;
-  background: #fff;
-  padding: 1rem 1.25rem;
-  border-top: 1px solid #e8e8e8;
-}
-.mgmt-section-title {
-  font-size: .78rem; font-weight: 700; text-transform: uppercase;
-  letter-spacing: .05em; color: #666; margin: 0 0 .7rem;
-}
-.mgmt-label { display: block; font-size: .82rem; color: #555; margin-bottom: .3rem; }
-.mgmt-input {
-  width: 100%; padding: .45rem .6rem; font-size: .88rem;
-  border: 1px solid #ddd; border-radius: 5px; box-sizing: border-box;
-}
-.mgmt-input:focus { outline: none; border-color: var(--navy); }
-.mgmt-textarea {
-  width: 100%; padding: .45rem .6rem; font-size: .88rem;
-  border: 1px solid #ddd; border-radius: 5px; box-sizing: border-box;
-  resize: vertical; min-height: 80px;
-}
-.mgmt-textarea:focus { outline: none; border-color: var(--navy); }
-.mgmt-btn-full {
-  width: 100%; margin-top: .6rem; text-align: center;
-}
-.mgmt-status { margin: .35rem 0 0; min-height: 1.2em; color: #555; }
-.mgmt-dropzone {
-  border: 2px dashed #ccc; border-radius: 6px; padding: .8rem;
-  text-align: center; cursor: pointer; margin-top: .5rem;
-  transition: border-color .15s, background .15s;
-}
-.mgmt-dropzone:hover, .mgmt-dropzone.dragover {
-  border-color: var(--navy); background: #f1f4fc;
-}
-.mgmt-row { display: flex; align-items: center; gap: .6rem; margin-bottom: .4rem; }
 .link-btn {
   background: none; border: none; padding: 0; cursor: pointer;
   color: var(--navy); text-decoration: underline; font-size: inherit;
@@ -1218,8 +1141,7 @@ details.more > summary p { margin-top: 3px; color: var(--muted); font-size: 13px
 .modal-content, .modal-box { border: 0; border-radius: var(--r-lg); }
 .modal-overlay { background: rgba(3, 23, 66, 0.6); }
 .modal-box input, .modal-box select { min-height: 40px; }
-.link-btn, .voucher-link { color: var(--navy); }
-.mgmt-dropzone:hover, .mgmt-dropzone.dragover { border-color: var(--navy); background: #f1f4fc; }
+.link-btn { color: var(--navy); }
 .media-explorer { z-index: 1; }
 
 @media (max-width: 1280px) {
@@ -1372,3 +1294,16 @@ details.more > summary p { margin-top: 3px; color: var(--muted); font-size: 13px
 .mail-cut { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; max-width: 46ch; }
 .ui-dialog textarea { width: 100%; }
 .student-mails { max-height: 220px; overflow-y: auto; }
+
+/* Ventas y cobros */
+.wide-dialog { width: min(860px, calc(100vw - 32px)); }
+.wide-dialog .bill-path { margin-bottom: 4px; }
+.bill-list .row-actions { align-items: center; }
+.bill-list a.small-btn { border-color: transparent; }
+.sale-delete { margin-top: 26px; }
+.ui-dialog .bill-grid input { min-width: 150px; margin: 0; }
+.bill-data { margin: 16px 0; }
+.bill-data div { grid-template-columns: 130px 1fr; }
+.bill-acts { margin-top: 18px; }
+#bill-todo-body input[type="checkbox"] { width: 18px; height: 18px; margin: 0; }
+[data-cobro][hidden] { display: none; }

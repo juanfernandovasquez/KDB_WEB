@@ -1,6 +1,6 @@
 // Salud: la página, los datos y las comunicaciones. Solo muestra; cada aviso dice dónde se arregla.
-import { toast } from "./ui.js?v=20261231";
-import { createKit, q } from "./piezas.js?v=20270102";
+import { toast } from "./ui.js?v=20270108";
+import { createKit, q } from "./piezas.js?v=20270108";
 
 const ESTADO = { ok: ["Bien", "badge-active"], aviso: ["Revisar", "badge-inactive"], error: ["Falla", "badge-danger"], sin_datos: ["Sin datos", "badge-inactive"] };
 const hora = (iso) => new Date(`${iso}Z`).toLocaleString("es-PE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "America/Lima" });

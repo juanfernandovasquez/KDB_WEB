@@ -1,6 +1,6 @@
 // Contabilidad: cómo va el mes, qué falta para entregarlo y la descarga para el contador.
-import { toast } from "./ui.js?v=20261231";
-import { createKit, dia, nombreMes, orden, q, soles } from "./piezas.js?v=20270102";
+import { toast } from "./ui.js?v=20270108";
+import { createKit, dia, nombreMes, orden, q, soles } from "./piezas.js?v=20270108";
 
 export function createAccountingSection({ apiFetch, escHtml, goTo }) {
   const { vacio, entrada, send, descargar, intentar, ventana } = createKit({ apiFetch, escHtml });

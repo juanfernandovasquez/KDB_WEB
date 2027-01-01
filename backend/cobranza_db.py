@@ -11,7 +11,7 @@ from contextlib import contextmanager
 from datetime import date, datetime, timedelta, timezone
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
-from cuentas_db import DatoInvalido, ahora, ruc_valido, texto
+from cuentas_db import DatoInvalido, ahora, ruc_valido, texto, validar_documento, vincular_pedido
 
 MEDIOS = {"transferencia": "Transferencia", "deposito": "Depósito", "yape": "Yape", "plin": "Plin", "tarjeta": "Tarjeta", "efectivo": "Efectivo"}
 CATEGORIAS = {"comision": "Comisión del banco", "itf": "ITF", "propia": "Entre cuentas propias", "otro_ingreso": "Otro ingreso", "devolucion": "Devolución", "interes": "Intereses"}
@@ -202,11 +202,13 @@ def _pedido(conn, order_id):
 
 
 def _sincronizar(conn, order_id):
+    """El estado sale de los pagos. Devuelve True si con este cambio el pedido quedó pagado."""
     pedido = _pedido(conn, order_id)
     if pedido["amount"] <= 0:
-        return  # matrícula sin costo: no depende de pagos
+        return False  # matrícula sin costo: no depende de pagos
     pagado = _confirmado(conn, order_id) >= centimos(pedido["amount"])
     conn.execute("UPDATE orders SET status=?, updated_at=? WHERE id=?", ("paid" if pagado else "pending", ahora(), order_id))
+    return pagado and pedido["status"] != "paid"
 
 
 def pago_de_la_web(order_id, monto, medio, operacion, constancia):
@@ -230,8 +232,7 @@ def registrar_pago(order_id, datos, quien):
             raise DatoInvalido("monto", f"El pedido solo debe S/ {saldo / 100:.2f}.")
         pago = _insertar_pago(conn, order_id, fecha, monto, datos["medio"], datos.get("operacion"), None, "confirmado", "panel", quien, datos.get("nota"))
         anotar(conn, quien, "Pago registrado", f"ORD-{order_id:04d}: S/ {monto / 100:.2f}")
-        _sincronizar(conn, order_id)
-        return pago
+        return pago, _sincronizar(conn, order_id)
 
 
 def _pago(conn, pago_id):
@@ -242,26 +243,129 @@ def _pago(conn, pago_id):
 
 
 def resolver_pago(pago_id, estado, datos, quien):
-    if estado not in ("confirmado", "rechazado", "por_verificar"):
+    """Confirma, rechaza o corrige un pago. Devuelve (pedido, si quedó pagado con esto)."""
+    if estado is not None and estado not in ("confirmado", "rechazado", "por_verificar"):
         raise DatoInvalido("", "Estado no válido.")
     with transaccion() as conn:
         pago = _pago(conn, pago_id)
-        if estado != "confirmado" and conn.execute("SELECT 1 FROM conciliaciones WHERE pago_id=?", (pago_id,)).fetchone():
-            raise DatoInvalido("", "Está unido a un movimiento del banco. Sepáralo primero en Bancos.")
+        estado = estado or pago["estado"]
+        monto = centimos(datos["monto"]) if "monto" in datos else pago["monto"]
+        medio = datos.get("medio") or pago["medio"]
+        if monto <= 0:
+            raise DatoInvalido("monto", "El monto debe ser mayor que cero.")
+        if medio not in MEDIOS:
+            raise DatoInvalido("medio", "Elige un medio de pago.")
         fecha = fecha_valida(datos["fecha"]) if datos.get("fecha") else pago["fecha"]
+        if fecha and fecha > hoy():
+            raise DatoInvalido("fecha", "La fecha todavía no llega.")
+        if (estado != "confirmado" or monto != pago["monto"]) and _en_banco(conn, pago_id):
+            raise DatoInvalido("monto" if estado == "confirmado" else "", "Está unido a un movimiento del banco. Sepáralo primero en Bancos.")
         operacion = texto(datos["operacion"], 40) or None if "operacion" in datos else pago["operacion"]
-        if estado == "confirmado" and pago["estado"] != "confirmado":
-            saldo = centimos(_pedido(conn, pago["order_id"])["amount"]) - _confirmado(conn, pago["order_id"])
-            if pago["monto"] > saldo:
-                raise DatoInvalido("", "El pedido ya no debe ese monto. Revisa si el pago está repetido.")
+        if estado == "confirmado" and (pago["estado"] != "confirmado" or monto != pago["monto"]):
+            propio = pago["monto"] if pago["estado"] == "confirmado" else 0
+            saldo = centimos(_pedido(conn, pago["order_id"])["amount"]) - _confirmado(conn, pago["order_id"]) + propio
+            if monto > saldo:
+                raise DatoInvalido("monto" if "monto" in datos else "", f"El pedido solo debe S/ {saldo / 100:.2f}. Revisa si el pago está repetido.")
+        nota = texto(datos["nota"], 300) or None if "nota" in datos else pago["nota"]
         conn.execute(
-            "UPDATE pagos SET estado=?, fecha=?, operacion=?, nota=COALESCE(?, nota), registrado_por=?, updated_at=? WHERE id=?",
-            (estado, fecha, operacion, texto(datos.get("nota"), 300) or None, quien, ahora(), pago_id),
+            "UPDATE pagos SET estado=?, fecha=?, monto=?, medio=?, operacion=?, nota=?, registrado_por=?, updated_at=? WHERE id=?",
+            (estado, fecha, monto, medio, operacion, nota, quien, ahora(), pago_id),
         )
+        ref = f"ORD-{pago['order_id']:04d}: S/ {monto / 100:.2f}"
         if estado != pago["estado"]:
-            anotar(conn, quien, f"Pago {estado.replace('_', ' ')}", f"ORD-{pago['order_id']:04d}: S/ {pago['monto'] / 100:.2f}")
+            anotar(conn, quien, f"Pago {estado.replace('_', ' ')}", ref)
+        elif (fecha, monto, medio, operacion, nota) != tuple(pago[c] for c in ("fecha", "monto", "medio", "operacion", "nota")):
+            antes = f"S/ {pago['monto'] / 100:.2f}, {pago['fecha'] or 'sin fecha'}, {pago['operacion'] or 'sin operación'}"
+            anotar(conn, quien, "Pago corregido", f"{ref}, {fecha or 'sin fecha'}, {operacion or 'sin operación'} (antes {antes})")
+        return pago["order_id"], _sincronizar(conn, pago["order_id"])
+
+
+def _en_banco(conn, pago_id):
+    return conn.execute("SELECT 1 FROM conciliaciones WHERE pago_id=?", (pago_id,)).fetchone()
+
+
+def eliminar_pago(pago_id, quien):
+    """Solo lo que alguien registró por error en el panel. Lo que envió el alumno se rechaza, no se borra."""
+    with transaccion() as conn:
+        pago = _pago(conn, pago_id)
+        if _en_banco(conn, pago_id):
+            raise DatoInvalido("", "Está unido a un movimiento del banco. Sepáralo primero en Bancos.")
+        if pago["origen"] == "web":
+            raise DatoInvalido("", "Lo envió el alumno: recházalo en lugar de borrarlo.")
+        conn.execute("DELETE FROM pagos WHERE id=?", (pago_id,))
+        anotar(conn, quien, "Pago eliminado", f"ORD-{pago['order_id']:04d}: S/ {pago['monto'] / 100:.2f}, {pago['fecha'] or 'sin fecha'}")
         _sincronizar(conn, pago["order_id"])
-        return pago["order_id"]
+
+
+def poner_constancia(pago_id, url, quien):
+    with transaccion() as conn:
+        pago = _pago(conn, pago_id)
+        conn.execute("UPDATE pagos SET constancia_url=?, updated_at=? WHERE id=?", (url, ahora(), pago_id))
+        anotar(conn, quien, "Constancia adjuntada", f"ORD-{pago['order_id']:04d}")
+
+
+def editar_venta(order_id, datos, quien):
+    """Curso, monto, a quién se le emite, vencimiento y notas. Devuelve si con esto el pedido quedó pagado.
+
+    Con comprobante, el curso, el monto y el cliente ya no cambian aquí: dirían algo distinto de lo emitido.
+    """
+    with transaccion() as conn:
+        o = dict(_pedido(conn, order_id))
+        fijo = o["comprobante_number"] or conn.execute(f"SELECT 1 FROM ({_VIGENTES}) WHERE order_id=?", (order_id,)).fetchone()
+        cambios, hecho = {}, []
+        if "monto" in datos:
+            monto = centimos(datos["monto"])
+            if monto != centimos(o["amount"]):
+                if fijo:
+                    raise DatoInvalido("monto", "Ya tiene un comprobante por ese monto. Descártalo o corrígelo primero.")
+                pagado = _confirmado(conn, order_id)
+                if monto < 0 or monto < pagado:
+                    raise DatoInvalido("monto", f"Ya pagó S/ {pagado / 100:.2f}. Corrige primero el pago." if pagado else "El monto no puede ser negativo.")
+                cambios["amount"] = monto / 100
+                hecho.append(f"monto de {o['amount']:.2f} a {monto / 100:.2f}")
+        if datos.get("course_id") and int(datos["course_id"]) != o["course_id"]:
+            curso = conn.execute("SELECT id, title FROM courses WHERE id=?", (int(datos["course_id"]),)).fetchone()
+            if not curso:
+                raise DatoInvalido("course_id", "Ese curso no existe.")
+            if fijo or o["moodle_enrolled"]:
+                raise DatoInvalido("course_id", "Ya tiene un comprobante por ese curso." if fijo else "Ya tiene acceso a ese curso. Retíralo antes de cambiarlo.")
+            cambios.update(course_id=curso["id"], course_title=curso["title"])
+            hecho.append(f"curso de {o['course_title']} a {curso['title']}")
+        if "vence_at" in datos:
+            cambios["vence_at"] = fecha_valida(datos["vence_at"], "vence_at") if datos["vence_at"] else None
+        if "notas" in datos:
+            cambios["notes"] = texto(datos["notas"], 1000) or None
+        if "tipo" in datos and not fijo:
+            cliente = cliente_de(datos)
+            if any(o[k] != v for k, v in cliente.items()):
+                hecho.append("datos del comprobante")
+            cambios.update(cliente)
+        if cambios:
+            conn.execute(f"UPDATE orders SET {', '.join(f'{k}=?' for k in cambios)}, updated_at=? WHERE id=?", (*cambios.values(), ahora(), order_id))
+        if "tipo" in datos and not fijo:
+            vincular_pedido(conn, order_id, {**o, **cambios}, persona_id=o["persona_id"])
+            if cambios["taxpayer_name"] and cambios["comprobante_type"] == "factura":
+                conn.execute("UPDATE empresas SET razon_social=?, updated_at=? WHERE ruc=? AND razon_social LIKE 'RUC %'", (cambios["taxpayer_name"], ahora(), cambios["taxpayer_id"]))
+        if hecho:
+            anotar(conn, quien, "Venta editada", f"ORD-{order_id:04d}: {', '.join(hecho)}")
+        return _sincronizar(conn, order_id)
+
+
+def cliente_de(datos):
+    """A quién va el comprobante. Puede quedar vacío: se completa antes de emitir."""
+    tipo, doc = datos["tipo"], str(datos.get("taxpayer_id") or "").strip()
+    if tipo not in ("boleta", "factura"):
+        raise DatoInvalido("tipo", "Elige boleta o factura.")
+    tipo_doc = None
+    if tipo == "factura":
+        if doc and not ruc_valido(doc):
+            raise DatoInvalido("taxpayer_id", "El RUC no es válido.")
+    else:
+        try:
+            tipo_doc, doc = validar_documento(datos.get("taxpayer_doc_type"), doc)
+        except DatoInvalido as exc:
+            raise DatoInvalido("taxpayer_id", str(exc)) from exc
+    return {"comprobante_type": tipo, "taxpayer_id": doc or None, "taxpayer_doc_type": tipo_doc, "taxpayer_name": texto(datos.get("taxpayer_name"), 200) or None}
 
 
 def sin_fecha():
@@ -318,16 +422,16 @@ def fijar_vencimiento(order_id, vence):
         conn.execute("UPDATE orders SET vence_at=?, updated_at=? WHERE id=?", (vence, ahora(), order_id))
 
 
-def cobranzas():
-    """Pedidos con costo, lo pagado, lo que deben y su comprobante vigente."""
+def cobranzas(todas=False):
+    """Pedidos con costo, lo pagado, lo que deben y su comprobante vigente. Con `todas`, también las matrículas sin costo."""
     pedidos = consultar(
-        """
+        f"""
         SELECT o.id, o.course_title AS curso, o.amount, o.created_at, o.vence_at, o.comprobante_type AS tipo, o.taxpayer_id, o.taxpayer_name,
-               o.comprobante_number AS comprobante_anterior, o.moodle_enrolled AS matriculado, o.matricula_estado, o.comprobante_url, o.xml_url, cu.image_url AS imagen, o.persona_id, o.empresa_id,
+               o.comprobante_number AS comprobante_anterior, o.moodle_enrolled AS matriculado, o.matricula_estado, o.matricula_error, o.status, o.course_id, o.notes AS notas, o.comprobante_url, o.xml_url, cu.image_url AS imagen, o.persona_id, o.empresa_id,
                o.payment_method AS medio, o.operation_number AS operacion, o.taxpayer_doc_type, p.tipo_doc, p.num_doc,
                p.nombres || ' ' || p.apellidos AS alumno, p.email, e.razon_social AS empresa, e.ruc, e.direccion AS empresa_direccion, e.email_facturacion AS empresa_email
         FROM orders o JOIN personas p ON p.id=o.persona_id LEFT JOIN empresas e ON e.id=o.empresa_id
-        LEFT JOIN courses cu ON cu.id=o.course_id WHERE o.amount > 0 ORDER BY o.created_at DESC
+        LEFT JOIN courses cu ON cu.id=o.course_id {'' if todas else 'WHERE o.amount > 0'} ORDER BY o.created_at DESC
         """
     )
     pagos, comprobantes = {}, {}
@@ -341,7 +445,9 @@ def cobranzas():
         o["pagado"] = sum(p["monto"] for p in o["pagos"] if p["estado"] == "confirmado")
         o["saldo"] = max(o["total"] - o["pagado"], 0)
         o["comprobante"] = comprobantes.get(o["id"])
-        if not o["saldo"]:
+        if not o["total"]:
+            o["estado"] = "sin_costo"
+        elif not o["saldo"]:
             o["estado"] = "pagado"
         elif any(p["estado"] == "por_verificar" for p in o["pagos"]):
             o["estado"] = "por_verificar"

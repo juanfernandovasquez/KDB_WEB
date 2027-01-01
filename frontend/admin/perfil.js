@@ -1,5 +1,5 @@
 // Perfil del alumno: qué secciones ve, en qué orden y con qué contenido. Se muestra igual en la web y en el Moodle.
-import { repItem } from "./ui.js?v=20261231";
+import { repItem } from "./ui.js?v=20270108";
 
 const q = (id) => document.getElementById(id);
 const FIJAS = {

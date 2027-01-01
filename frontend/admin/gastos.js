@@ -1,6 +1,6 @@
 // Gastos: qué se compró, con qué sustento, y si ya se pagó y salió del banco.
-import { confirmDialog, toast } from "./ui.js?v=20261231";
-import { createKit, dia, q, soles } from "./piezas.js?v=20270102";
+import { confirmDialog, toast } from "./ui.js?v=20270108";
+import { createKit, dia, q, soles } from "./piezas.js?v=20270108";
 
 const ESTADO = { por_pagar: ["Por pagar", "badge-inactive"], vencido: ["Vencido", "badge-danger"], pagado: ["Pagado", "badge-active"] };
 const ref = (id) => `G-${String(id).padStart(4, "0")}`;

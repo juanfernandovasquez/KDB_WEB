@@ -2550,8 +2550,13 @@ def api_admin_create_order():
         return jsonify(error="course_id, student_email y student_name son requeridos"), 400
     try:
         student_email = cuentas_db.validar_email(student_email)
+        celular = cuentas_db.validar_celular(data.get("celular"))
+        amount = cobranza_db.centimos(data.get("amount") or 0) / 100
+        if amount < 0:
+            raise cuentas_db.DatoInvalido("amount", "El monto no puede ser negativo.")
+        cliente = cobranza_db.cliente_de({**data, "tipo": data.get("comprobante_type", "boleta")})
     except cuentas_db.DatoInvalido as exc:
-        return jsonify(error=str(exc)), 400
+        return jsonify(error=str(exc), campo={"monto": "amount"}.get(exc.campo, exc.campo)), 400
 
     course = fetch_course_by_id(int(course_id))
     if not course:
@@ -2562,12 +2567,13 @@ def api_admin_create_order():
         "course_title": course.get("title", ""),
         "student_name": student_name,
         "student_email": student_email,
-        "amount": data.get("amount", 0),
-        "comprobante_type": data.get("comprobante_type", "boleta"),
-        "taxpayer_id": data.get("taxpayer_id") or None,
-        "taxpayer_name": data.get("taxpayer_name") or None,
+        "nombres": data.get("nombres"),
+        "apellidos": data.get("apellidos"),
+        "celular": celular,
+        "amount": amount,
+        **cliente,
         "payment_method": data.get("payment_method", "transferencia"),
-        "notes": data.get("notes") or "Orden creada manualmente desde panel admin",
+        "notes": data.get("notes") or None,
     })
     order = fetch_order_by_id(order_id)
     return jsonify(order), 201

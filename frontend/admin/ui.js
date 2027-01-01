@@ -83,7 +83,7 @@ function filterTable(tbodyId) {
   const term = (document.querySelector(`[data-filter-table="${tbodyId}"]`)?.value || "").toLowerCase().trim();
   const state = document.querySelector(`[data-filter-state="${tbodyId}"]`)?.value || "";
   q(tbodyId).querySelectorAll("tr").forEach((row) => {
-    const matches = row.textContent.toLowerCase().includes(term) && (!state || row.dataset.state === state);
+    const matches = row.textContent.toLowerCase().includes(term) && (!state || (row.dataset.state || "").split(" ").includes(state));
     row.hidden = !matches;
   });
 }

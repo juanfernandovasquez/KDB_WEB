@@ -1,5 +1,5 @@
-// Piezas que comparten Cobranzas, Comprobantes, Gastos, Bancos y Contabilidad. Los montos llegan en céntimos.
-import { toast } from "./ui.js?v=20261231";
+// Piezas que comparten Ventas, Comprobantes, Gastos, Bancos y Contabilidad. Los montos llegan en céntimos.
+import { toast } from "./ui.js?v=20270108";
 
 export const q = (id) => document.getElementById(id);
 export const numero = (c) => (Math.abs(c) / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -47,13 +47,16 @@ export function createKit({ apiFetch, escHtml }) {
   };
 
   // Ventana con formulario. onSubmit recibe los campos; si falla, el error queda a la vista
-  function ventana({ titulo, cuerpo, guardar, onSubmit, alAbrir }) {
+  function ventana({ titulo, cuerpo, guardar, onSubmit, alAbrir, clase = "" }) {
     const el = document.createElement("dialog");
-    el.className = "ui-dialog student-dialog";
+    el.className = `ui-dialog student-dialog ${clase}`;
     el.innerHTML = `<form novalidate data-no-dirty><h2>${escHtml(titulo)}</h2><p class="small bill-error" role="alert"></p>${cuerpo}
       <div class="ui-dialog-actions"><button type="button" class="ghost" data-close>${guardar ? "Cancelar" : "Cerrar"}</button>
       ${guardar ? `<button type="submit" class="cta">${guardar}</button>` : ""}</div></form>`;
     const form = el.querySelector("form");
+    // Una ventana sobre otra repetiría los mismos id y sus etiquetas apuntarían a la de abajo
+    const capas = document.querySelectorAll("dialog[open]").length;
+    if (capas) ["id", "for"].forEach((a) => form.querySelectorAll(`[${a}^="bill-"]`).forEach((x) => x.setAttribute(a, `${x.getAttribute(a)}-${capas}`)));
     el.querySelector("[data-close]").addEventListener("click", () => el.close());
     el.addEventListener("close", () => el.remove());
     form.addEventListener("submit", async (ev) => {

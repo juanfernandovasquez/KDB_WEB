@@ -1,11 +1,11 @@
 // Alumnos: perfiles, alta manual, invitación a crear contraseña y bloqueo.
-import { confirmDialog, toast } from "./ui.js?v=20261231";
+import { confirmDialog, toast } from "./ui.js?v=20270108";
 
 const q = (id) => document.getElementById(id);
 const CAMPOS = ["nombres", "apellidos", "email", "celular", "tipo_doc", "num_doc", "ciudad", "profesion", "notas"];
 const ORIGENES = { web: "Se registró en la web", compra: "Llegó por una compra", panel: "Creado en el panel", migracion: "Compró antes de tener cuentas", moodle: "Ya era alumno en el Moodle" };
 
-export function createStudentsSection({ apiFetch, escHtml, openOrders }) {
+export function createStudentsSection({ apiFetch, escHtml, openOrder, newSale }) {
   let editing = null; // perfil abierto; null = alta
 
   const send = async (path, method, body) => {
@@ -44,7 +44,7 @@ export function createStudentsSection({ apiFetch, escHtml, openOrders }) {
         <td class="nowrap">S/ ${Number(p.total_pagado).toFixed(2)}</td>
         <td><div class="row-actions">
           <button type="button" class="secondary small-btn" data-student-edit="${p.id}">Ver perfil</button>
-          <button type="button" class="ghost small-btn" data-student-orders="${escHtml(p.email)}" data-name="${escHtml(name)}">Compras</button>
+          <button type="button" class="ghost small-btn" data-student-sale="${escHtml(p.email)}">Nueva venta</button>
         </div></td>
       </tr>`;
     }).join("");
@@ -80,7 +80,7 @@ export function createStudentsSection({ apiFetch, escHtml, openOrders }) {
     </li>`).join("") || '<li class="muted small">No está matriculado en ningún curso.</li>';
     q("student-purchases").innerHTML = pedidos.map((p) => `<li>
       <div><strong>${escHtml(p.curso)}</strong><br><span class="small muted">ORD-${String(p.id).padStart(4, "0")}, ${p.created_at.slice(0, 10).split("-").reverse().join("/")}, ${PAGO[p.estado]}${p.saldo && p.pagado ? `, debe ${soles(p.saldo)}` : ""}</span></div>
-      <strong>${soles(p.total)}</strong></li>`).join("") || '<li class="muted small">No tiene compras.</li>';
+      <div class="row-actions"><strong>${soles(p.total)}</strong><button type="button" class="ghost small-btn" data-open-sale="${p.id}">Abrir</button></div></li>`).join("") || '<li class="muted small">No tiene compras.</li>';
   }
 
   async function open(id) {
@@ -154,9 +154,15 @@ export function createStudentsSection({ apiFetch, escHtml, openOrders }) {
   function init() {
     q("ac-students-body").addEventListener("click", (ev) => {
       const edit = ev.target.closest("[data-student-edit]");
-      const orders = ev.target.closest("[data-student-orders]");
+      const sale = ev.target.closest("[data-student-sale]");
       if (edit) open(edit.dataset.studentEdit).catch((err) => toast(err.message, "error"));
-      if (orders) openOrders(orders.dataset.studentOrders, orders.dataset.name);
+      if (sale) newSale(sale.dataset.studentSale).catch((err) => toast(err.message, "error"));
+    });
+    q("student-purchases").addEventListener("click", (ev) => {
+      const venta = ev.target.closest("[data-open-sale]");
+      if (!venta) return;
+      q("student-dialog").close();
+      openOrder(Number(venta.dataset.openSale));
     });
     q("student-courses").addEventListener("click", async (ev) => {
       const curso = ev.target.closest("[data-extend]")?.dataset.extend;

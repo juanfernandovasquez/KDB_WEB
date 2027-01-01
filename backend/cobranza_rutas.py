@@ -1,4 +1,7 @@
 """Rutas del panel para cobranzas, comprobantes, gastos, bancos, contabilidad y salud."""
+import io
+from types import SimpleNamespace
+
 from flask import Blueprint, Response, g, jsonify, request, send_file
 
 import archivos
@@ -13,10 +16,12 @@ import gastos
 import salud
 import ubl
 from cuentas_db import DatoInvalido
+from s3_service import upload_file_object
 
 bp = Blueprint("cobranza", __name__, url_prefix="/api/admin")
 MAX_ARCHIVO = 5 * 1024 * 1024
 MAX_SUSTENTO = 10 * 1024 * 1024
+_SIN_ARCHIVO = SimpleNamespace(content_type=None)
 
 
 @bp.errorhandler(DatoInvalido)
@@ -73,12 +78,20 @@ def registrar(app, require_admin, matricular):
 
     @ruta("/cobranzas")
     def cobranzas():
-        return jsonify(pedidos=cob.cobranzas(), sin_fecha=len(cob.sin_fecha()), medios=cob.MEDIOS, modo=comp.modo(), hoy=cob.hoy())
+        return jsonify(pedidos=cob.cobranzas(todas=True), medios=cob.MEDIOS, modo=comp.modo(), hoy=cob.hoy(),
+                       cursos=cob.consultar("SELECT id, title AS titulo, price AS precio FROM courses ORDER BY title"))
+
+    @ruta("/cobranzas/<int:order_id>", "PUT")
+    def editar_venta(order_id):
+        if cob.editar_venta(order_id, _datos(), quien()):
+            matricular(order_id)
+        return jsonify(ok=True)
 
     @ruta("/cobranzas/<int:order_id>/pagos", "POST")
     def nuevo_pago(order_id):
-        pago_id = cob.registrar_pago(order_id, _datos(), quien())
-        matricular(order_id)
+        pago_id, completo = cob.registrar_pago(order_id, _datos(), quien())
+        if completo:
+            matricular(order_id)
         return jsonify(id=pago_id), 201
 
     @ruta("/cobranzas/<int:order_id>/vencimiento", "PUT")
@@ -89,8 +102,25 @@ def registrar(app, require_admin, matricular):
     @ruta("/pagos/<int:pago_id>", "PUT")
     def resolver(pago_id):
         datos = _datos()
-        matricular(cob.resolver_pago(pago_id, datos.get("estado"), datos, quien()))
+        order_id, completo = cob.resolver_pago(pago_id, datos.get("estado"), datos, quien())
+        if completo:  # corregir una fecha no devuelve el acceso a quien se le retiró
+            matricular(order_id)
         return jsonify(ok=True)
+
+    @ruta("/pagos/<int:pago_id>", "DELETE")
+    def eliminar_pago(pago_id):
+        cob.eliminar_pago(pago_id, quien())
+        return jsonify(ok=True)
+
+    @ruta("/pagos/<int:pago_id>/constancia", "POST")
+    def constancia(pago_id):
+        tipo = (request.files.get("archivo") or _SIN_ARCHIVO).content_type
+        nombre, crudo = _subido()
+        if tipo not in ("image/jpeg", "image/png", "image/webp", "image/heic", "application/pdf"):
+            raise DatoInvalido("archivo", "Elige una foto o un PDF.")
+        url = upload_file_object(io.BytesIO(crudo), nombre, content_type=tipo, prefix_override="vouchers/")["url"]
+        cob.poner_constancia(pago_id, url, quien())
+        return jsonify(url=url)
 
     @ruta("/comprobantes")
     def lista():
@@ -100,6 +130,14 @@ def registrar(app, require_admin, matricular):
     @ruta("/comprobantes", "POST")
     def nuevo():
         return jsonify(id=comp.crear_borrador(_datos(), quien())), 201
+
+    @ruta("/comprobantes/<int:cid>")
+    def ver(cid):
+        return jsonify(comp.respuesta_json(comp.ver(cid)))
+
+    @ruta("/comprobantes/<int:cid>", "PUT")
+    def editar(cid):
+        return jsonify(id=comp.crear_borrador(_datos(), quien(), editar=cid))
 
     # Por POST: un documento o un correo no van en la dirección
     @ruta("/autocompletar", "POST")

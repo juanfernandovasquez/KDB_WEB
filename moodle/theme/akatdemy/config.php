@@ -18,5 +18,7 @@ $THEME->addblockposition = BLOCK_ADDBLOCK_POSITION_FLATNAV;
 $THEME->iconsystem = \core\output\icon_system::FONTAWESOME;
 $THEME->haseditswitch = true;
 $THEME->usescourseindex = true;
+// La cabecera ya dice el nombre de la actividad: no se repite debajo (como en Boost; esto no se hereda).
+$THEME->activityheaderconfig = ['notitle' => true];
 // Solo el estilo base de Boost: el CSS adicional que tenía configurado no se hereda.
 $THEME->scss = fn($theme) => theme_akatdemy_scss();

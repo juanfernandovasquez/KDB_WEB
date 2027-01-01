@@ -1,6 +1,6 @@
 // Público, campañas, avisos automáticos y mensajes de contacto.
-import { confirmDialog, toast } from "./ui.js?v=20261231";
-import { createKit, dia, q } from "./piezas.js?v=20270102";
+import { confirmDialog, toast } from "./ui.js?v=20270108";
+import { createKit, dia, q } from "./piezas.js?v=20270108";
 
 const ESTADO = { borrador: ["Borrador", "badge-inactive"], enviando: ["Enviando", "badge-active"], enviada: ["Enviada", "badge-active"], pausada: ["En pausa", "badge-danger"], interrumpida: ["Interrumpida", "badge-danger"] };
 const ENVIO = { enviado: "Enviado", error: "No salió", omitido: "No se envió", pendiente: "Espera", enviando: "Saliendo" };

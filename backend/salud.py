@@ -180,9 +180,9 @@ def _revisiones():
     revisar("Pedidos pagados cuyos pagos no suman el total", "El estado y el dinero registrado no coinciden.", "cobranzas", q(
         f"SELECT {nombre} texto, o.course_title detalle, o.id pedido FROM orders o JOIN personas p ON p.id=o.persona_id WHERE o.status='paid' AND o.amount>0 "
         "AND ABS((SELECT COALESCE(SUM(monto),0) FROM pagos WHERE order_id=o.id AND estado='confirmado') - ROUND(o.amount*100)) > 0"))
-    revisar("Pedidos sin perfil de alumno", "No aparecen en Alumnos ni en su cuenta.", "ordenes", q(
+    revisar("Pedidos sin perfil de alumno", "No aparecen en Alumnos ni en su cuenta.", "cobranzas", q(
         "SELECT student_name texto, course_title detalle FROM orders WHERE persona_id IS NULL OR persona_id NOT IN (SELECT id FROM personas)"))
-    revisar("Facturas pedidas con un RUC que no es válido", "SUNAT las rechazaría.", "ordenes", [
+    revisar("Facturas pedidas con un RUC que no es válido", "SUNAT las rechazaría.", "cobranzas", [
         {"texto": f["student_name"], "detalle": f"RUC {f['taxpayer_id'] or 'vacío'}", "pedido": f["id"]} for f in q(
             "SELECT id, student_name, taxpayer_id FROM orders WHERE comprobante_type='factura' AND amount>0") if not cdb.ruc_valido(f["taxpayer_id"])])
     revisar("Alumnos sin usuario del Moodle", "No pueden abrir un curso. Se crea solo cuando confirman su correo.", "alumnos", q(

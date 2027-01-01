@@ -1,13 +1,8 @@
-// Cobranzas y comprobantes. Los montos llegan en céntimos.
-import { confirmDialog, toast } from "./ui.js?v=20261231";
+// Comprobantes: lo que falta emitir, los borradores y lo emitido. Los montos llegan en céntimos.
+import { confirmDialog, toast } from "./ui.js?v=20270108";
 
-import { createKit, dia, orden, q, soles } from "./piezas.js?v=20270102";
+import { createKit, dia, orden, q, soles } from "./piezas.js?v=20270108";
 
-const COBRO = {
-  por_verificar: ["Por verificar", "badge-inactive"], vencido: ["Vencido", "badge-danger"], debe: ["Por cobrar", "badge-inactive"],
-  parcial: ["Pago parcial", "badge-inactive"], pagado: ["Pagado", "badge-active"],
-};
-const PAGO = { por_verificar: "Por verificar", confirmado: "Confirmado", rechazado: "Rechazado" };
 const TIPO = { factura: "Factura", boleta: "Boleta", nota_credito: "Nota de crédito" };
 const COMPROBANTE = {
   borrador: ["Borrador", "badge-inactive"], enviando: ["Sin respuesta", "badge-danger"], emitido: ["Emitido", "badge-active"],
@@ -16,83 +11,7 @@ const COMPROBANTE = {
 
 export function createBillingSections({ apiFetch, escHtml, goTo }) {
   const { pill, vacio, entrada, lista, send, descargar, intentar, ventana, archivos, subir } = createKit({ apiFetch, escHtml });
-  let pedidos = [], medios = {}, hoy = "", comprobantes = [], motivos = [], emisor = {}, cobros = {};
-
-  // ── Cobranzas ──────────────────────────────────────────────────────────────
-
-  async function loadCobranzas() {
-    ({ pedidos, medios, hoy } = await send("cobranzas"));
-    const suma = (estados) => pedidos.filter((p) => estados.includes(p.estado)).reduce((t, p) => t + p.saldo, 0);
-    q("bill-due").textContent = soles(suma(["debe", "parcial", "vencido", "por_verificar"]));
-    q("bill-overdue").textContent = soles(suma(["vencido"]));
-    q("bill-check").textContent = pedidos.filter((p) => p.estado === "por_verificar").length;
-    q("bill-orders-body").innerHTML = pedidos.map((p) => `<tr data-state="${p.estado}">
-      <td class="nowrap">${orden(p.id)}<br><span class="small muted">${dia(p.created_at)}</span></td>
-      <td><strong>${escHtml(p.alumno)}</strong><br><span class="small muted">${escHtml(p.empresa || p.email)}</span></td>
-      <td>${escHtml(p.curso)}</td>
-      <td class="nowrap">${soles(p.total)}${p.saldo && p.pagado ? `<br><span class="small muted">Debe ${soles(p.saldo)}</span>` : ""}</td>
-      <td>${pill(COBRO[p.estado])}${p.saldo && p.vence_at ? `<br><span class="small muted">Vence ${dia(p.vence_at)}</span>` : ""}</td>
-      <td>${p.comprobante ? `${TIPO[p.comprobante.tipo]} ${p.comprobante.correlativo ? `${p.comprobante.serie}-${p.comprobante.correlativo}` : "en borrador"}${p.comprobante.modo === "simulado" ? '<br><span class="small muted">Prueba</span>' : ""}`
-        : p.comprobante_anterior ? `${escHtml(p.comprobante_anterior)}<br><span class="small muted">Hecho por fuera</span>` : '<span class="muted">Falta</span>'}</td>
-      <td><div class="row-actions"><button type="button" class="secondary small-btn" data-order="${p.id}">Pagos</button>
-        ${!sinComprobante(p) ? "" : `<button type="button" class="ghost small-btn" data-invoice="${p.id}">Emitir comprobante</button>`}</div></td>
-    </tr>`).join("") || vacio(7, "Todavía no hay pedidos con costo.");
-  }
-
-  // De la compra al curso: qué paso falta
-  function recorrido(p) {
-    const ok = p.pagos.filter((x) => x.estado === "confirmado");
-    const pasos = [["Pago", !p.saldo], ["Comprobante", !!p.comprobante_anterior || (p.comprobante?.estado === "emitido" && p.comprobante.modo === "real")],
-      ["Banco", !p.saldo && ok.length > 0 && ok.every((x) => x.movimiento_id || x.medio === "efectivo")], ["Acceso al curso", !!p.matriculado]];
-    return `<ol class="bill-path">${pasos.map(([t, hecho]) => `<li class="${hecho ? "done" : ""}">${t}<span class="small">${hecho ? "Listo" : "Pendiente"}</span></li>`).join("")}</ol>`;
-  }
-
-  function verPagos(id) {
-    const p = pedidos.find((x) => x.id === id);
-    if (!p) return toast("Ese pedido no tiene costo: no hay pagos que ver.");
-    const filas = p.pagos.map((x) => `<li>
-      <div><strong>${soles(x.monto)}</strong> · ${medios[x.medio]} · ${dia(x.fecha)}<br>
-        <span class="small muted">${PAGO[x.estado]}${x.operacion ? ` · Operación ${escHtml(x.operacion)}` : ""}${x.movimiento_id ? " · Está en el banco" : ""}</span></div>
-      <div class="row-actions">
-        ${x.constancia_url ? `<a class="btn ghost small-btn" href="${escHtml(x.constancia_url)}" target="_blank" rel="noopener">Constancia</a>` : ""}
-        ${x.estado === "por_verificar" ? `<button type="button" class="secondary small-btn" data-pay="${x.id}" data-to="confirmado">Confirmar y dar acceso</button><button type="button" class="ghost small-btn" data-pay="${x.id}" data-to="rechazado">Rechazar</button>` : ""}
-        ${x.estado === "confirmado" && !x.movimiento_id ? `<button type="button" class="ghost small-btn" data-pay="${x.id}" data-to="por_verificar">Deshacer</button>` : ""}
-      </div></li>`).join("");
-    const el = ventana({
-      titulo: `${p.alumno}, ${orden(p.id)}`,
-      cuerpo: `<p class="small">${escHtml(p.curso)}. Total ${soles(p.total)}, ${p.saldo ? `debe ${soles(p.saldo)}` : "pagado"}.</p>
-        ${recorrido(p)}<ul class="bill-list">${filas || '<li class="muted small">Aún no hay pagos.</li>'}</ul>
-        ${p.saldo ? `<h3>Registrar un pago</h3><div class="form-grid">
-          ${entrada("monto", "Monto (S/)", (p.saldo / 100).toFixed(2), 'type="text" inputmode="decimal"')}
-          ${entrada("fecha", "Fecha del pago", hoy, `type="date" max="${hoy}"`)}
-          ${lista("medio", "Medio", medios, medios[p.medio] ? p.medio : "transferencia")}
-          ${entrada("operacion", "N.º de operación", p.pagos.length ? "" : p.operacion, 'type="text" maxlength="40"')}
-          ${entrada("nota", "Nota", "", 'type="text" maxlength="300"', "full")}</div>
-          <div class="bill-due">${entrada("vence_at", "Fecha límite de pago", p.vence_at, 'type="date"')}<button type="button" class="secondary" data-due>Guardar fecha</button></div>` : ""}`,
-      guardar: p.saldo ? "Registrar pago" : "",
-      onSubmit: async (d) => {
-        await send(`cobranzas/${id}/pagos`, "POST", d);
-        toast("Pago registrado. Si quedó completo, el alumno recibe su acceso.");
-        await loadCobranzas();
-      },
-    });
-    el.addEventListener("click", intentar(async (ev) => {
-      const boton = ev.target.closest("[data-pay], [data-due]");
-      if (!boton) return;
-      if (boton.dataset.pay) {
-        const a = boton.dataset.to;
-        if (a !== "confirmado" && !(await confirmDialog(a === "rechazado"
-          ? "Rechazar este pago\nEl pedido seguirá pendiente." : "Quitar la confirmación\nEl pago vuelve a quedar por verificar.", { confirmLabel: a === "rechazado" ? "Rechazar" : "Quitar" }))) return;
-        await send(`pagos/${boton.dataset.pay}`, "PUT", { estado: a });
-      } else {
-        await send(`cobranzas/${id}/vencimiento`, "PUT", { vence_at: el.querySelector('[name="vence_at"]').value });
-      }
-      toast("Guardado");
-      await loadCobranzas();
-      el.close();
-      verPagos(id);
-    }));
-  }
+  let pedidos = [], comprobantes = [], motivos = [], emisor = {}, cobros = {}, modo = "";
 
   // Con el documento completo, trae nombre, dirección y correo. No pisa lo que alguien escribió
   function completarDoc(form) {
@@ -122,16 +41,39 @@ export function createBillingSections({ apiFetch, escHtml, goTo }) {
     return buscar;
   }
 
-  const sinComprobante = (p) => !p.comprobante && !p.comprobante_anterior;
+  const sinComprobante = (p) => p.total > 0 && !p.comprobante && !p.comprobante_anterior;
+  const traerPedidos = async () => { ({ pedidos } = await send("cobranzas")); };
 
-  // Comprobante de un pedido, o de una venta que no pasó por la web (id vacío). Al guardar se pasa a emitir
-  function facturar(id = "") {
+  // A quién se le emite, con lo que ya sabemos del pedido
+  function clienteDe(p, tipo = p.tipo === "factura" ? "factura" : "boleta") {
+    const suyo = String(p.taxpayer_id || "");
+    const factura = tipo === "factura";
+    return {
+      tipo,
+      cliente_tipo_doc: (suyo.length !== 11 && p.taxpayer_doc_type) || p.tipo_doc || "DNI",
+      cliente_doc: factura ? p.ruc || (suyo.length === 11 ? suyo : "") : suyo.length === 11 ? p.num_doc || "" : suyo || p.num_doc || "",
+      cliente_nombre: factura ? p.empresa || (suyo.length === 11 && p.taxpayer_name) || "" : (suyo.length !== 11 && p.taxpayer_name) || p.alumno,
+      cliente_direccion: (factura && p.empresa_direccion) || "",
+      cliente_email: (factura && p.empresa_email) || p.email || "",
+    };
+  }
+
+  function faltaPara(p) {
+    const c = clienteDe(p);
+    if (c.tipo === "factura") return !/^\d{11}$/.test(c.cliente_doc) ? "Falta un RUC válido" : !c.cliente_nombre ? "Falta la razón social" : "";
+    return !c.cliente_doc ? `Falta su ${c.cliente_tipo_doc === "DNI" ? "DNI" : "documento"}` : c.cliente_tipo_doc === "DNI" && !/^\d{8}$/.test(c.cliente_doc) ? "Su DNI no tiene 8 dígitos" : "";
+  }
+
+  // Comprobante de un pedido, o de una venta que no pasó por la web (id vacío). Con `borrador` se edita ese. Al guardar se pasa a emitir
+  async function facturar(id = "", { borrador = null, alTerminar } = {}) {
+    await traerPedidos();
     const libres = pedidos.filter(sinComprobante);
+    const suyos = borrador ? borrador.lineas.map((l) => l.order_id).filter(Boolean) : [];
     ventana({
-      titulo: "Nuevo comprobante",
+      titulo: borrador ? "Editar borrador" : "Nuevo comprobante",
       cuerpo: `<div class="form-grid">
-        <div class="field full"><label for="bill-pedido">Qué se cobra</label><select id="bill-pedido" name="pedido" class="form-select">
-          <option value="">Otra venta, sin pedido en la web</option>${libres.map((p) => `<option value="${p.id}"${p.id === id ? " selected" : ""}>${orden(p.id)}, ${escHtml(p.alumno)}, ${escHtml(p.curso)}, ${soles(p.total)}</option>`).join("")}</select></div>
+        ${borrador ? "" : `<div class="field full"><label for="bill-pedido">Qué se cobra</label><select id="bill-pedido" name="pedido" class="form-select">
+          <option value="">Otra venta, sin pedido en la web</option>${libres.map((p) => `<option value="${p.id}"${p.id === id ? " selected" : ""}>${orden(p.id)}, ${escHtml(p.alumno)}, ${escHtml(p.curso)}, ${soles(p.total)}</option>`).join("")}</select></div>`}
         ${entrada("concepto", "Descripción", "", 'type="text" maxlength="250" placeholder="Curso, asesoría…"')}
         ${entrada("monto", "Total con IGV (S/)", "", 'type="text" inputmode="decimal"')}
         ${lista("tipo", "Tipo", { boleta: "Boleta", factura: "Factura" }, "boleta")}
@@ -143,35 +85,40 @@ export function createBillingSections({ apiFetch, escHtml, goTo }) {
         ${lista("forma_pago", "Forma de pago", { contado: "Contado", credito: "Crédito" }, "contado")}
         ${entrada("vence_at", "Vence", "", 'type="date"')}
         ${entrada("orden_compra", "Orden de compra", "", 'type="text" maxlength="20"')}</div>
-        <div data-joins></div>
+        <div data-joins></div><div data-lines></div>
         <label class="student-invite"><input type="checkbox" name="solo_borrador"> Guardar solo como borrador, sin emitir todavía</label>`,
       guardar: "Continuar",
       alAbrir: (form) => {
         const f = form.elements;
         const campo = (nombre) => f[nombre].closest(".field");
+        const elegido = () => libres.find((x) => x.id === Number(f.pedido?.value));
+        const conPedido = () => (borrador ? suyos.length > 0 : !!f.pedido.value);
+        // Qué dirá cada línea. Vacío usa el texto de siempre, que se ve como ejemplo
+        const lineas = () => {
+          const caja = form.querySelector("[data-lines]");
+          const previo = Object.fromEntries([...caja.querySelectorAll("[data-line]")].map((x) => [x.dataset.line, x.value]));
+          const filas = borrador ? borrador.lineas.filter((l) => l.order_id).map((l) => ({ id: l.order_id, texto: l.descripcion, total: l.total }))
+            : [elegido(), ...[...form.querySelectorAll("[data-join]:checked")].map((x) => libres.find((p) => p.id === Number(x.value)))].filter(Boolean)
+              .map((p) => ({ id: p.id, texto: "", ejemplo: `Curso: ${p.curso}${f.tipo.value === "factura" ? ` - ${p.alumno}` : ""}`, total: p.total }));
+          caja.innerHTML = filas.length ? `<h3>Descripción en el comprobante</h3>${filas.map((l) => `<div class="field"><label for="bill-line-${l.id}">${orden(l.id)}, ${soles(l.total)}</label><input type="text" id="bill-line-${l.id}" data-line="${l.id}" maxlength="250" value="${escHtml(previo[l.id] ?? l.texto)}" placeholder="${escHtml(l.ejemplo || "")}"></div>`).join("")}` : "";
+        };
         const ajustar = () => {
           const factura = f.tipo.value === "factura";
-          campo("concepto").hidden = campo("monto").hidden = !!f.pedido.value;
+          campo("concepto").hidden = campo("monto").hidden = conPedido();
           campo("cliente_tipo_doc").hidden = factura;
           campo("forma_pago").hidden = campo("orden_compra").hidden = !factura;
           campo("vence_at").hidden = !factura || f.forma_pago.value !== "credito";
           form.querySelector('label[for="bill-cliente_doc"]').textContent = factura ? "RUC" : "Número de documento";
+          lineas();
         };
         const buscarDoc = completarDoc(form);
-        // Lo que ya sabemos de quien paga; lo demás se busca por su documento
         const cliente = () => {
-          const p = libres.find((x) => x.id === Number(f.pedido.value));
-          const factura = f.tipo.value === "factura";
-          const suyo = String(p?.taxpayer_id || "");
-          f.cliente_tipo_doc.value = (!suyo && (p?.taxpayer_doc_type || p?.tipo_doc)) || "DNI";
-          f.cliente_doc.value = factura ? p?.ruc || (suyo.length === 11 ? suyo : "") : suyo.length === 11 ? p.num_doc || "" : suyo || p?.num_doc || "";
-          f.cliente_nombre.value = !p ? "" : factura ? p.empresa || (suyo.length === 11 && p.taxpayer_name) || "" : (suyo.length !== 11 && p.taxpayer_name) || p.alumno;
-          f.cliente_direccion.value = (factura && p?.empresa_direccion) || "";
-          f.cliente_email.value = (factura && p?.empresa_email) || p?.email || "";
+          const p = elegido();
+          Object.entries(p ? clienteDe(p, f.tipo.value) : { cliente_doc: "", cliente_nombre: "", cliente_direccion: "", cliente_email: "" }).forEach(([k, v]) => { f[k].value = v; });
           buscarDoc();
         };
         const elegir = () => {
-          const p = libres.find((x) => x.id === Number(f.pedido.value));
+          const p = elegido();
           f.tipo.value = p?.tipo === "factura" ? "factura" : "boleta";
           cliente();
           f.vence_at.value = p?.vence_at || "";
@@ -179,58 +126,146 @@ export function createBillingSections({ apiFetch, escHtml, goTo }) {
           const juntos = p ? libres.filter((x) => x.id !== p.id && (x.persona_id === p.persona_id || (p.empresa_id && x.empresa_id === p.empresa_id))) : [];
           form.querySelector("[data-joins]").innerHTML = juntos.length ? `<fieldset class="bill-join"><legend>Incluir también</legend>${juntos.map((x) => `<label><input type="checkbox" data-join value="${x.id}"> ${orden(x.id)}, ${escHtml(x.alumno)}, ${escHtml(x.curso)}, ${soles(x.total)}</label>`).join("")}</fieldset>` : "";
         };
-        form.addEventListener("change", (ev) => { if (ev.target === f.pedido) elegir(); if (ev.target === f.tipo) cliente(); ajustar(); });
-        elegir();
+        form.addEventListener("change", (ev) => { if (ev.target.matches("[data-line]")) return; if (ev.target === f.pedido) elegir(); if (ev.target === f.tipo && !borrador) cliente(); ajustar(); });
+        if (borrador) {
+          ["tipo", "cliente_doc", "cliente_nombre", "cliente_direccion", "cliente_email", "forma_pago", "vence_at", "orden_compra"].forEach((k) => { f[k].value = borrador[k] || ""; });
+          if (borrador.cliente_tipo_doc !== "RUC") f.cliente_tipo_doc.value = borrador.cliente_tipo_doc;
+          if (!suyos.length) { f.concepto.value = borrador.lineas[0].descripcion; f.monto.value = (borrador.total / 100).toFixed(2); }
+        } else elegir();
         ajustar();
       },
       onSubmit: async ({ pedido, solo_borrador: soloBorrador, ...d }, form) => {
         const extra = [...form.querySelectorAll("[data-join]:checked")].map((x) => Number(x.value));
-        const { id: nuevo } = await send("comprobantes", "POST", { ...d, pedidos: pedido ? [Number(pedido), ...extra] : [] });
+        const detalles = Object.fromEntries([...form.querySelectorAll("[data-line]")].filter((x) => x.value.trim()).map((x) => [x.dataset.line, x.value.trim()]));
+        const cuerpo = { ...d, detalles, pedidos: borrador ? suyos : pedido ? [Number(pedido), ...extra] : [] };
+        const { id: nuevo } = borrador ? await send(`comprobantes/${borrador.id}`, "PUT", cuerpo) : await send("comprobantes", "POST", cuerpo);
         // Cuando esta ventana ya se cerró, sigue la confirmación de emitir
         setTimeout(intentar(async () => {
           await loadComprobantes();
           if (soloBorrador || !(await acciones.emitir(comprobantes.find((c) => c.id === nuevo)))) toast("Quedó como borrador en Comprobantes");
-          await loadCobranzas();
+          await alTerminar?.();
         }));
       },
     });
   }
 
+  // Varios a la vez: cada pedido con su propio comprobante
+  async function emitirVarios() {
+    const elegidos = [...q("bill-todo-body").querySelectorAll("input:checked")].map((x) => pedidos.find((p) => p.id === Number(x.value))).filter(Boolean);
+    if (!elegidos.length) return;
+    const real = modo === "real";
+    const total = soles(elegidos.reduce((t, p) => t + p.total, 0));
+    if (!(await confirmDialog(`${real ? "Emitir a SUNAT" : "Emitir de prueba"} ${elegidos.length} ${elegidos.length === 1 ? "comprobante" : "comprobantes"}\nUno por venta, por ${total} en total. ${real ? "Una vez aceptados solo se corrigen con notas de crédito." : "No llegan a SUNAT y puedes borrarlos."}`, { confirmLabel: real ? "Emitir" : "Emitir de prueba", danger: false }))) return;
+    const boton = q("bill-todo-emit");
+    boton.disabled = true;
+    const malos = [];
+    for (const [i, p] of elegidos.entries()) {
+      boton.textContent = `Emitiendo ${i + 1} de ${elegidos.length}`;
+      try {
+        const { id } = await send("comprobantes", "POST", { ...clienteDe(p), pedidos: [p.id] });
+        const r = await send(`comprobantes/${id}/emitir`, "POST");
+        if (r.estado !== "emitido") malos.push(`${p.alumno}: ${r.respuesta}`);
+      } catch (err) { malos.push(`${p.alumno}: ${err.message}`); }
+    }
+    boton.disabled = false;
+    await loadComprobantes();
+    toast(malos.length ? `${elegidos.length - malos.length} emitidos. Revisa ${malos.join(" ")}` : `${elegidos.length} ${elegidos.length === 1 ? "emitido" : "emitidos"}`, malos.length ? "error" : "ok");
+  }
+
+  function contarElegidos() {
+    const n = q("bill-todo-body").querySelectorAll("input:checked").length;
+    q("bill-todo-emit").hidden = !n;
+    q("bill-todo-emit").textContent = `Emitir ${n} ${n === 1 ? "elegido" : "elegidos"}`;
+  }
+
+  function pintarPorEmitir() {
+    const libres = pedidos.filter(sinComprobante);
+    const listos = libres.filter((p) => p.estado === "pagado");
+    q("bill-todo-tab").textContent = `Por emitir (${listos.length})`;
+    q("bill-todo-body").innerHTML = libres.map((p) => {
+      const c = clienteDe(p);
+      const falta = faltaPara(p);
+      return `<tr data-state="${p.estado === "pagado" ? "pagado" : "debe"}">
+        <td>${falta ? "" : `<input type="checkbox" value="${p.id}" aria-label="Elegir ${escHtml(p.alumno)}">`}</td>
+        <td><strong>${escHtml(p.alumno)}</strong><br><span class="small muted">${orden(p.id)}, ${escHtml(p.curso)}</span></td>
+        <td>${TIPO[c.tipo]}<br><span class="small muted">${escHtml([c.cliente_doc, c.cliente_nombre].filter(Boolean).join(", "))}</span></td>
+        <td class="nowrap">${soles(p.total)}</td>
+        <td>${p.estado === "pagado" ? pill(["Pagado", "badge-active"]) : pill(["Aún no paga", "badge-inactive"])}${falta ? `<br><span class="small bill-warn">${falta}</span>` : ""}</td>
+        <td><button type="button" class="secondary small-btn" data-invoice="${p.id}">${falta ? "Completar" : "Emitir"}</button></td></tr>`;
+    }).join("") || vacio(6, "Todas las ventas tienen su comprobante.");
+    contarElegidos();
+  }
+
   // ── Comprobantes ───────────────────────────────────────────────────────────
 
   async function loadComprobantes() {
-    let modo;
-    ({ comprobantes, motivos, emisor, modo, cobros } = await send("comprobantes"));
+    const [datos] = await Promise.all([send("comprobantes"), traerPedidos()]);
+    ({ comprobantes, motivos, emisor, modo, cobros } = datos);
+    pintarPorEmitir();
     q("bill-mode").hidden = modo === "real";
     q("bill-docs-body").innerHTML = comprobantes.map((c) => {
-      const real = c.modo === "real";
-      const emitido = c.estado === "emitido";
-      const boton = (accion, texto, clase = "ghost") => `<button type="button" class="${clase} small-btn" data-doc="${c.id}" data-do="${accion}">${texto}</button>`;
+      const [accion, texto] = ["borrador", "rechazado"].includes(c.estado) ? ["emitir", "Emitir"] : ["por_verificar", "enviando"].includes(c.estado) ? ["verificar", "Verificar"]
+        : c.modo === "real" && !c.enviado_at ? ["enviar", "Enviar"] : ["pdf", "PDF"];
       return `<tr data-state="${c.estado === "enviando" ? "por_verificar" : c.estado}">
         <td class="nowrap"><strong>${c.numero || "Sin número"}</strong><br><span class="small muted">${TIPO[c.tipo]}${c.ref_numero ? ` de ${c.ref_numero}` : ""}${c.origen === "sol" ? ", con Clave SOL" : ""}</span></td>
         <td class="nowrap">${c.fecha_emision ? dia(c.fecha_emision) : ""}</td>
         <td>${escHtml(c.cliente_nombre)}<br><span class="small muted">${c.cliente_tipo_doc} ${escHtml(c.cliente_doc)}</span></td>
         <td>${escHtml(c.detalle || "")}</td>
-        <td class="nowrap">${c.tipo === "nota_credito" ? "−" : ""}${soles(c.total)}<br><span class="small muted">IGV ${soles(c.igv)}</span></td>
+        <td class="nowrap">${c.tipo === "nota_credito" ? "−" : ""}${soles(c.total)}</td>
         <td class="small">${c.cobro ? escHtml(cobros[c.cobro]) : ""}</td>
-        <td>${pill(COMPROBANTE[c.estado])}${c.modo === "simulado" ? '<br><span class="small muted">Prueba</span>' : ""}
-          ${c.acreditado ? `<br><span class="small muted">${c.acreditado >= c.total ? "Anulado con nota" : `Con nota por ${soles(c.acreditado)}`}</span>` : ""}
-          ${c.enviado_at ? `<br><span class="small muted">Enviado ${dia(c.enviado_at)}</span>` : ""}
-          ${!emitido && c.respuesta ? `<br><span class="small muted">${escHtml(c.respuesta)}</span>` : ""}</td>
-        <td><div class="row-actions">
-          ${["borrador", "rechazado"].includes(c.estado) ? boton("emitir", "Emitir", "secondary") : ""}
-          ${c.estado === "borrador" && !c.numero ? boton("sol", "Emitir con Clave SOL") : ""}
-          ${["por_verificar", "enviando"].includes(c.estado) ? boton("verificar", "Verificar", "secondary") : ""}
-          ${c.origen === "sol" && !c.tiene_xml ? archivos(c.archivos) : boton("pdf", "PDF") + (emitido ? boton("xml", "XML") : "")}
-          ${emitido && real ? boton("enviar", "Enviar") : ""}
-          ${emitido && c.tipo !== "nota_credito" && c.acreditado < c.total ? boton("nota", "Corregir") : ""}
-          ${c.estado === "borrador" && !c.numero ? boton("descartar", "Descartar") : c.modo === "simulado" && c.origen !== "sol" ? boton("descartar", "Borrar prueba") : ""}
-          ${c.origen === "sol" && !c.acreditado ? boton("quitar", "Quitar registro") : ""}
-        </div></td></tr>`;
-    }).join("") || vacio(8, "Todavía no hay comprobantes. Crea el primero con «Nuevo comprobante», o importa el XML de uno que ya emitiste en SUNAT.");
+        <td>${estadoDe(c)}</td>
+        <td><div class="row-actions">${c.origen === "sol" && !c.tiene_xml && accion === "pdf" ? "" : `<button type="button" class="secondary small-btn" data-doc="${c.id}" data-do="${accion}">${texto}</button>`}
+          <button type="button" class="ghost small-btn" data-doc="${c.id}" data-do="abrir">Abrir</button></div></td></tr>`;
+    }).join("") || vacio(8, "Todavía no hay comprobantes. Emite uno desde «Por emitir» o importa el XML de uno que ya emitiste en SUNAT.");
+  }
+
+  const estadoDe = (c) => `${pill(COMPROBANTE[c.estado])}${c.modo === "simulado" ? '<br><span class="small muted">Prueba</span>' : ""}
+    ${c.acreditado ? `<br><span class="small muted">${c.acreditado >= c.total ? "Anulado con nota" : `Con nota por ${soles(c.acreditado)}`}</span>` : ""}
+    ${c.enviado_at ? `<br><span class="small muted">Enviado ${dia(c.enviado_at)}</span>` : ""}
+    ${c.estado !== "emitido" && c.respuesta ? `<br><span class="small muted">${escHtml(c.respuesta)}</span>` : ""}`;
+
+  // Todo lo que se puede hacer con un comprobante, explicado, en un solo lugar
+  function verDoc(c, alTerminar) {
+    const real = c.modo === "real", emitido = c.estado === "emitido", libre = c.estado === "borrador" && !c.numero;
+    const sinPdf = c.origen === "sol" && !c.tiene_xml;
+    const actos = [
+      ["borrador", "rechazado"].includes(c.estado) && ["emitir", real || modo === "real" ? "Emitir a SUNAT" : "Emitir de prueba", "secondary"],
+      libre && c.tipo !== "nota_credito" && ["editar", "Editar"],
+      libre && ["sol", "Emitir con Clave SOL"],
+      ["por_verificar", "enviando"].includes(c.estado) && ["verificar", "Verificar en SUNAT", "secondary"],
+      !sinPdf && ["pdf", "Descargar PDF"],
+      emitido && !sinPdf && ["xml", "Descargar XML"],
+      emitido && real && ["enviar", c.enviado_at ? "Enviar otra vez" : "Enviar por correo", "secondary"],
+      emitido && c.tipo !== "nota_credito" && c.acreditado < c.total && ["nota", "Anular o corregir con nota"],
+      libre ? ["descartar", "Descartar borrador", "danger"] : c.modo === "simulado" && c.origen !== "sol" && ["descartar", "Borrar prueba", "danger"],
+      c.origen === "sol" && !c.acreditado && ["quitar", "Quitar registro", "danger"],
+    ].filter(Boolean);
+    const datos = [["Cliente", c.cliente_nombre], [c.cliente_tipo_doc, c.cliente_doc], ["Correo", c.cliente_email], ["Detalle", c.detalle], ["Emisión", c.fecha_emision && dia(c.fecha_emision)], ["Vence", c.vence_at && dia(c.vence_at)],
+      ["Corrige", c.ref_numero], ["Motivo", c.motivo], ["Valor de venta", soles(c.base)], ["IGV", soles(c.igv)], ["Total", soles(c.total)], ["Cobro", c.cobro && cobros[c.cobro]]].filter(([, v]) => v);
+    const el = ventana({
+      titulo: `${TIPO[c.tipo]} ${c.numero || "en borrador"}`,
+      cuerpo: `<p>${estadoDe(c)}</p><dl class="bill-copy bill-data">${datos.map(([k, v]) => `<div><dt>${escHtml(k)}</dt><dd>${escHtml(v)}</dd></div>`).join("")}</dl>
+        ${c.archivos.length ? `<div class="row">${archivos(c.archivos)}</div>` : ""}
+        <div class="row bill-acts">${actos.map(([a, t, clase = "ghost"]) => `<button type="button" class="${clase} small-btn" data-act="${a}">${t}</button>`).join("")}</div>
+        ${emitido ? '<p class="small">Lo emitido no se edita. Si algo está mal, se anula o corrige con una nota de crédito y se emite otro.</p>' : ""}`,
+    });
+    el.addEventListener("click", intentar(async (ev) => {
+      const b = ev.target.closest("[data-act], [data-file]");
+      if (!b) return;
+      if (b.dataset.file) return descargar(`archivos/${b.dataset.file}`, b.dataset.name);
+      b.disabled = true;
+      try {
+        const queda = ["pdf", "xml"].includes(b.dataset.act);
+        if (!queda) el.close();
+        await acciones[b.dataset.act](c, alTerminar);
+        if (!queda) await alTerminar?.();
+      } finally { b.disabled = false; }
+    }));
   }
 
   const acciones = {
+    abrir: (c, alTerminar) => verDoc(c, alTerminar),
+    editar: async (c, alTerminar) => facturar("", { borrador: await send(`comprobantes/${c.id}`), alTerminar }),
     pdf: (c) => descargar(`comprobantes/${c.id}/pdf`, `${c.numero || "borrador"}.pdf`),
     xml: (c) => descargar(`comprobantes/${c.id}/xml`, `${c.numero}.xml`),
     async emitir(c) {
@@ -318,18 +353,19 @@ export function createBillingSections({ apiFetch, escHtml, goTo }) {
     }),
   };
 
-  async function importar() {
-    const { pedidos: todos } = await send("cobranzas");
-    const libres = todos.filter((p) => !p.comprobante && !p.comprobante_anterior);
+  async function importar(id, alTerminar) {
+    await traerPedidos();
+    const libres = pedidos.filter(sinComprobante);
     ventana({
       titulo: "Importar XML de SUNAT",
       cuerpo: `<p class="small">Para comprobantes que ya emitiste en el portal con tu Clave SOL.</p>${entrada("archivo", "Archivo XML", "", 'type="file" accept=".xml"')}
-        ${libres.length ? `<fieldset class="bill-join"><legend>¿A qué pedidos corresponde?</legend>${libres.map((p) => `<label><input type="checkbox" name="pedidos" value="${p.id}"> ${orden(p.id)}, ${escHtml(p.alumno)}, ${soles(p.total)}</label>`).join("")}</fieldset><p class="small muted">Déjalo sin marcar si es una nota de crédito o una venta que no está en la web.</p>` : ""}`,
+        ${libres.length ? `<fieldset class="bill-join"><legend>¿A qué pedidos corresponde?</legend>${libres.map((p) => `<label><input type="checkbox" name="pedidos" value="${p.id}"${p.id === id ? " checked" : ""}> ${orden(p.id)}, ${escHtml(p.alumno)}, ${soles(p.total)}</label>`).join("")}</fieldset><p class="small muted">Déjalo sin marcar si es una nota de crédito o una venta que no está en la web.</p>` : ""}`,
       guardar: "Importar",
       onSubmit: async (_, form) => {
         await send("comprobantes/importar", "POST", new FormData(form));
         toast("Comprobante registrado");
         await loadComprobantes();
+        await alTerminar?.();
       },
     });
   }
@@ -350,15 +386,15 @@ export function createBillingSections({ apiFetch, escHtml, goTo }) {
   });
 
   function init() {
-    q("bill-orders-body").addEventListener("click", (ev) => {
-      const b = ev.target.closest("[data-order], [data-invoice]");
-      if (b?.dataset.order) verPagos(Number(b.dataset.order));
-      if (b?.dataset.invoice) facturar(Number(b.dataset.invoice));
-    });
+    q("bill-todo-body").addEventListener("click", intentar(async (ev) => {
+      const b = ev.target.closest("[data-invoice]");
+      if (b) await facturar(Number(b.dataset.invoice));
+    }));
+    q("bill-todo-body").addEventListener("change", contarElegidos);
+    q("bill-todo-emit").addEventListener("click", intentar(emitirVarios));
     q("bill-docs-body").addEventListener("click", intentar(async (ev) => {
-      const b = ev.target.closest("[data-doc], [data-file]");
+      const b = ev.target.closest("[data-doc]");
       if (!b) return;
-      if (b.dataset.file) return descargar(`archivos/${b.dataset.file}`, b.dataset.name);
       b.disabled = true; // un doble clic no emite dos veces
       try {
         await acciones[b.dataset.do](comprobantes.find((c) => c.id === Number(b.dataset.doc)));
@@ -366,18 +402,9 @@ export function createBillingSections({ apiFetch, escHtml, goTo }) {
         b.disabled = false;
       }
     }));
-    q("bill-new").addEventListener("click", intentar(async () => {
-      await loadCobranzas(); // trae los pedidos que aún no tienen comprobante
-      facturar();
-    }));
+    q("bill-new").addEventListener("click", intentar(() => facturar()));
     q("bill-issuer").addEventListener("click", editarEmisor);
-    q("bill-import").addEventListener("click", intentar(importar));
-  }
-
-  // Desde Pendientes: abre los pagos de un pedido sin pasar por la lista
-  async function openOrder(id) {
-    await loadCobranzas();
-    verPagos(id);
+    q("bill-import").addEventListener("click", intentar(() => importar()));
   }
 
   // Desde el buscador: deja la tabla filtrada en ese comprobante
@@ -385,9 +412,17 @@ export function createBillingSections({ apiFetch, escHtml, goTo }) {
     const campo = document.querySelector('[data-filter-table="bill-docs-body"]');
     campo.value = titulo.replace(/^Borrador, /, "").replace(/^(\w+)-(\d+), .*/, (_, serie, n) => `${serie}-${n.padStart(8, "0")}`);
     document.querySelector('[data-filter-state="bill-docs-body"]').value = "";
+    document.querySelector('[data-tab="bill-tab-docs"]').click();
     await loadComprobantes();
     campo.dispatchEvent(new Event("input", { bubbles: true }));
   }
 
-  return { init, openOrder, findDoc, loadCobranzas, loadComprobantes };
+  // Desde una venta: su comprobante, sin pasar por la lista
+  async function abrir(id, alTerminar) {
+    await loadComprobantes();
+    const c = comprobantes.find((x) => x.id === id);
+    if (c) verDoc(c, alTerminar);
+  }
+
+  return { init, findDoc, loadComprobantes, facturar, importar, abrir };
 }

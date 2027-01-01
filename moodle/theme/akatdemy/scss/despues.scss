@@ -90,3 +90,15 @@
 /* Calificaciones y competencias no se muestran a los alumnos */
 .akatdemy-alumno .secondary-navigation [data-key='grades'],
 .secondary-navigation [data-key='competencies'] { display: none; }
+
+/* El alumno solo ve lo que le sirve: sin la barra de una sola pestaña, sin temas vacíos y sin los enlaces técnicos del pie */
+.akatdemy-alumno {
+    .secondary-navigation:not(:has([data-key]:not([data-key='coursehome']):not([data-key='modulepage']):not([data-key='grades']):not([data-key='competencies']))) { display: none; }
+    .course-section:not(:has(.activity, .summarytext, .availabilityinfo)),
+    .courseindex-section:not(:has([data-for='cm'])) { display: none; }
+    #page-footer { display: none; }
+    #page-header .activityiconcontainer { width: 44px; height: 44px; }
+    .tertiary-navigation:empty { display: none; }
+}
+#page-header h1 { overflow-wrap: anywhere; }
+.breadcrumb { margin-bottom: 10px; font-size: 14px; }

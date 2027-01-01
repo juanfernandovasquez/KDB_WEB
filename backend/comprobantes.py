@@ -142,8 +142,11 @@ def _cliente(tipo, datos):
     return tipo_doc, doc, nombre
 
 
-def crear_borrador(datos, quien):
-    """Uno o varios pedidos en un solo comprobante (una empresa puede pagar a varios alumnos), o una venta sin pedido."""
+def crear_borrador(datos, quien, editar=None):
+    """Uno o varios pedidos en un solo comprobante (una empresa puede pagar a varios alumnos), o una venta sin pedido.
+
+    Con `editar` cambia ese borrador en lugar de crear otro. `detalles` ({pedido: texto}) cambia lo que dice cada línea.
+    """
     tipo = datos.get("tipo")
     if tipo not in SERIES:
         raise DatoInvalido("tipo", "Elige boleta o factura.")
@@ -163,13 +166,18 @@ def crear_borrador(datos, quien):
         raise DatoInvalido("vence_at", "El vencimiento va después de hoy.")
     tasa = emisor()["tasa_igv"]
     marcas = ",".join("?" * len(ids))
+    detalles = datos.get("detalles") if isinstance(datos.get("detalles"), dict) else {}
     with transaccion() as conn:
+        if editar:
+            previo = conn.execute("SELECT estado, tipo, correlativo FROM comprobantes WHERE id=?", (editar,)).fetchone()
+            if not previo or previo["estado"] != "borrador" or previo["correlativo"] or previo["tipo"] == "nota_credito":
+                raise DatoInvalido("", "Solo se edita un borrador. Lo emitido se corrige con una nota de crédito.")
         pedidos = conn.execute(
             f"SELECT o.*, p.nombres || ' ' || p.apellidos AS alumno FROM orders o JOIN personas p ON p.id=o.persona_id WHERE o.id IN ({marcas}) ORDER BY o.id", ids
         ).fetchall()
         if len(pedidos) != len(ids) or any(o["amount"] <= 0 for o in pedidos):
             raise DatoInvalido("", "Uno de los pedidos no existe o no tiene costo.")
-        ocupado = conn.execute(f"SELECT order_id FROM ({_VIGENTES}) WHERE order_id IN ({marcas})", ids).fetchone()
+        ocupado = conn.execute(f"SELECT order_id FROM ({_VIGENTES}) WHERE order_id IN ({marcas}) AND id IS NOT ?", (*ids, editar)).fetchone()
         if ocupado:
             raise DatoInvalido("", f"El pedido ORD-{ocupado['order_id']:04d} ya tiene un comprobante o un borrador.")
         for o in pedidos:
@@ -191,6 +199,7 @@ def crear_borrador(datos, quien):
         for o in pedidos:
             total = centimos(o["amount"])
             detalle = f"Curso: {o['course_title']}" + (f" - {o['alumno'].strip()}" if tipo == "factura" else "")
+            detalle = texto(detalles.get(str(o["id"])), 250) or detalle
             lineas.append((o["id"], detalle[:250], total, *desglosar(total, tasa)))
         personas = {o["persona_id"] for o in pedidos}
         if tipo == "boleta" and len(personas) == 1 and _sin_tildes(pedidos[0]["alumno"]) == _sin_tildes(nombre):
@@ -201,14 +210,20 @@ def crear_borrador(datos, quien):
             "empresa_id": empresa_id, "persona_id": personas.pop() if len(personas) == 1 else None, "tasa_igv": tasa,
             "forma_pago": "credito" if credito else "contado", "vence_at": vence,
             "orden_compra": texto(datos.get("orden_compra"), 20) or None if tipo == "factura" else None, "creado_por": quien,
-        }, lineas)
+        }, lineas, editar)
 
 
-def _guardar(conn, campos, lineas):
-    campos.update(total=sum(x[2] for x in lineas), base=sum(x[3] for x in lineas), igv=sum(x[4] for x in lineas), created_at=ahora(), updated_at=ahora())
-    nuevo = conn.execute(
-        f"INSERT INTO comprobantes ({', '.join(campos)}) VALUES ({', '.join('?' * len(campos))})", tuple(campos.values())
-    ).lastrowid
+def _guardar(conn, campos, lineas, editar=None):
+    campos.update(total=sum(x[2] for x in lineas), base=sum(x[3] for x in lineas), igv=sum(x[4] for x in lineas), updated_at=ahora())
+    if editar:
+        conn.execute(f"UPDATE comprobantes SET {', '.join(f'{k}=?' for k in campos)} WHERE id=?", (*campos.values(), editar))
+        conn.execute("DELETE FROM comprobante_lineas WHERE comprobante_id=?", (editar,))
+        nuevo = editar
+    else:
+        campos["created_at"] = ahora()
+        nuevo = conn.execute(
+            f"INSERT INTO comprobantes ({', '.join(campos)}) VALUES ({', '.join('?' * len(campos))})", tuple(campos.values())
+        ).lastrowid
     conn.executemany(
         "INSERT INTO comprobante_lineas (comprobante_id, order_id, descripcion, total, base, igv) VALUES (?,?,?,?,?,?)", [(nuevo, *x) for x in lineas]
     )
