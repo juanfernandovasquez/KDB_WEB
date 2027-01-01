@@ -1300,3 +1300,51 @@ details.more > summary p { margin-top: 3px; color: var(--muted); font-size: 13px
 .todo > button { margin-top: 12px; }
 .student-dialog .bill-list { margin-top: 0; }
 .ui-dialog .bill-list input[type="date"] { width: auto; margin: 0; }
+
+/* Gastos, bancos, contabilidad y salud */
+.bill-warn { color: #76511a; }
+.bill-totals dd.small { font-size: 13px; font-weight: 400; color: var(--muted); }
+#todo-money { margin-bottom: 0; }
+.bill-due-note { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.bill-path { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 16px 0; padding: 0; list-style: none; }
+.bill-path li { padding: 9px 12px; border-top: 3px solid var(--border); font-weight: 600; }
+.bill-path li.done { border-top-color: var(--success); }
+.bill-path span { display: block; color: var(--muted); font-weight: 400; }
+.bill-path .done span { color: var(--success); }
+.bill-steps { margin: 0; padding-left: 20px; }
+.bill-steps > li { margin-bottom: 18px; }
+.bill-copy { margin: 12px 0; }
+.bill-copy div { display: grid; grid-template-columns: 110px 1fr auto; gap: 12px; padding: 7px 0; border-top: 1px solid var(--border-light); }
+.bill-copy dt { color: var(--muted); }
+.bill-copy dd { margin: 0; overflow-wrap: anywhere; }
+.bill-rules > div { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.ui-dialog .bill-rules input[type="text"] { flex: 1; margin: 0; }
+.ui-dialog .bill-rules select { flex: 1; width: auto; margin: 0; }
+.bill-rules label { display: flex; align-items: center; gap: 7px; white-space: nowrap; }
+.ui-dialog .bill-rules input[type="checkbox"], #exp-body input[type="checkbox"] { width: 18px; height: 18px; margin: 0; }
+.bank-state { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 18px; }
+.bank-outside { margin-bottom: 18px; }
+.health-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.health-head p { margin: 4px 0 0; }
+.health-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 24px 36px; margin-top: 16px; }
+.health-grid article { padding-top: 14px; border-top: 1px solid var(--border); }
+.health-grid header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.health-grid h3 { margin: 0; font-size: 16px; }
+.health-grid p { margin: 6px 0; }
+.health-grid dl { margin: 10px 0; }
+.health-grid dl div { display: flex; justify-content: space-between; gap: 14px; padding: 3px 0; font-size: 14px; }
+.health-grid dt { color: var(--muted); }
+.health-grid dd { margin: 0; text-align: right; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+#health-records details { padding: 12px 0; border-top: 1px solid var(--border-light); }
+#health-records summary { cursor: pointer; font-weight: 600; }
+.finder { width: min(620px, calc(100vw - 32px)); margin-top: 12vh; }
+.finder-results { max-height: 56vh; overflow-y: auto; }
+.finder-results p { margin: 14px 0 4px; }
+.finder-results button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; padding: 9px 10px; border: 0; border-radius: var(--r-xs); background: none; color: var(--text); text-align: left; }
+.finder-results button:hover, .finder-results button:focus-visible { background: #e4eaf8; }
+@media (max-width: 640px) {
+  .bill-path { grid-template-columns: repeat(2, 1fr); }
+  .bill-copy div { grid-template-columns: 90px 1fr auto; }
+  #finder-open span { display: none; }
+}
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

@@ -227,6 +227,10 @@ Tablas principales:
 | `pagos` | Pagos de cada pedido; de ellos sale `orders.status` |
 | `comprobantes`, `comprobante_lineas` | Boletas, facturas y notas de crédito |
 | `cuentas_banco`, `movimientos_banco`, `conciliaciones` | Cuentas, movimientos y su cruce con los pagos |
+| `estados_cuenta`, `reglas_banco` | Saldos oficiales de cada mes y reglas para identificar cargos |
+| `gastos`, `pagos_gasto`, `conciliaciones_gasto`, `proveedores`, `categorias_gasto` | Compras, su pago y su cruce con el banco |
+| `archivos` | Sustentos de gastos, comprobantes y estados de cuenta (el archivo va en `backend/data/documentos/`) |
+| `entregas_contables`, `bitacora`, `correos` | Meses entregados al contador, quién hizo qué y cada correo enviado |
 | `emisor` | Datos fiscales del emisor (fila única) |
 | `db_migrations` | Registro de migraciones de una sola ejecución |
 
@@ -259,14 +263,28 @@ Las migraciones son inline en `db.py:init_db()`. Se ejecutan al iniciar la app c
 
 ---
 
-## Cobranzas y facturación (`cobranza_db.py`, `comprobantes.py`, `bancos.py`, `contabilidad.py`, `cobranza_rutas.py`)
+## Finanzas (`cobranza_db.py`, `comprobantes.py`, `ubl.py`, `gastos.py`, `archivos.py`, `bancos.py`, `contabilidad.py`, `cobranza_rutas.py`)
 
 - Montos en **céntimos enteros** (`orders.amount` sigue en soles). Todo precio es final, con IGV; `comprobantes.desglosar()` es el único lugar donde se calcula.
 - `orders.status` sale de los pagos confirmados. No escribirlo a mano: usar `registrar_pago`, `resolver_pago` o `marcar_pagado`.
 - **Emisión simulada por defecto.** Solo es real con `SUNAT_MODO=real` y `APISPERU_TOKEN`. Lo simulado lleva numeración aparte, no se envía por correo ni lo ve el alumno. **No emitir en real sin autorización expresa del usuario.**
 - El número se toma antes de enviar. Sin respuesta clara queda `por_verificar`: se consulta a SUNAT, nunca se reenvía a ciegas. Lo emitido se corrige con nota de crédito.
 - El banco propone cruces solo por N.º de operación y monto exactos, sin ambigüedad. Los confirma una persona.
-- Panel: `frontend/admin/cobranza.js`.
+- **Dos caminos para emitir:** la plataforma (APISPERU) y el portal de SUNAT con Clave SOL (`comprobantes.origen='sol'`). Del portal se trae el XML, que se guarda byte a byte, o solo el número. La Clave SOL nunca se pide ni se guarda aquí.
+- **Gastos:** `gastos.crear_pago` es la única forma de pagarlos; un pago puede cubrir varios del mismo beneficiario. Lo pagado no cambia de monto sin deshacer el pago.
+- **Bancos:** cada cuenta se ve por mes; `bancos.meses` dice si cuadra con el estado de cuenta. Las cuentas salen de Medios de pago (`cuentas_publicadas`). Las reglas solo identifican cargos.
+- **Contabilidad:** `seguimiento(mes)` da las cifras y lo que falta; `paquete(mes)` arma el ZIP para el contador. Lo simulado nunca cuenta. Un pago sin fecha no entra a ningún mes.
+- `transaccion()` no se anida: `archivos.guardar` y `correo.enviar` abren la suya.
+- Panel: `piezas.js` (piezas comunes), `cobranza.js`, `gastos.js`, `bancos.js`, `contabilidad.js`.
+
+---
+
+## Salud y buscador (`salud.py`, `busqueda.py`)
+
+- Salud solo mira: no envía correos, no emite ni corrige. Servicios en paralelo con 5 minutos de memoria; los registros se leen al momento. Panel: `salud.js`.
+- Todo correo sale por `correo.enviar()`, que lo anota en `correos` sin guardar su contenido.
+- Copia diaria a las 03:00 en `/var/backups/kdbweb` (base y documentos, 7 días). Está en el mismo servidor.
+- Buscador del panel: Ctrl+K (`buscador.js`).
 
 ---
 

@@ -4,6 +4,7 @@ from datetime import datetime, timedelta
 
 from flask import current_app
 
+from cobranza_db import cuentas_publicadas
 from cuentas_db import vincular_pedido
 from db import get_conn
 
@@ -1615,6 +1616,7 @@ def save_payment_config(payload):
                 card_enabled, payload.get("card_link", ""),
             ),
         )
+        cuentas_publicadas(conn)  # la misma cuenta se concilia en Bancos
     conn.close()
 
 

@@ -28,7 +28,7 @@ def limpio(monkeypatch):
     db.ensure_db()
     conn = db.get_conn()
     with conn:
-        for tabla in ("persona_documentos", "moodle_matriculas", "moodle_lecturas", "conciliaciones", "movimientos_banco", "cuentas_banco", "comprobante_lineas", "comprobantes", "pagos", "persona_tokens", "persona_sesiones", "orders", "personas", "empresas", "courses", "admin_users", "admin_sessions"):
+        for tabla in ("bitacora", "entregas_contables", "correos", "archivos", "estados_cuenta", "conciliaciones_gasto", "gastos", "pagos_gasto", "proveedores", "persona_documentos", "moodle_matriculas", "moodle_lecturas", "conciliaciones", "movimientos_banco", "cuentas_banco", "comprobante_lineas", "comprobantes", "pagos", "persona_tokens", "persona_sesiones", "orders", "personas", "empresas", "courses", "admin_users", "admin_sessions"):
             conn.execute(f"DELETE FROM {tabla}")
         conn.execute(
             "INSERT INTO courses (id, slug, title, price, is_published, moodle_course_id, created_at, updated_at) "

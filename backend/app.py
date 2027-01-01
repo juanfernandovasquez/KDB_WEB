@@ -1,8 +1,6 @@
 import os
 import re
 import mimetypes
-import smtplib
-import ssl
 from functools import wraps
 from email.message import EmailMessage
 
@@ -154,6 +152,7 @@ import cuentas  # noqa: E402
 import cuentas_db  # noqa: E402
 import cobranza_db  # noqa: E402
 import cobranza_rutas  # noqa: E402
+import comprobantes  # noqa: E402
 import ecosistema  # noqa: E402
 
 APP_ENV = (os.environ.get("APP_ENV") or os.environ.get("FLASK_ENV") or "development").lower()
@@ -343,18 +342,7 @@ def _send_contact_email(payload):
     )
 
     try:
-        if cfg["use_ssl"]:
-            with smtplib.SMTP_SSL(cfg["host"], cfg["port"], context=ssl.create_default_context(), timeout=15) as server:
-                if cfg["user"] and cfg["password"]:
-                    server.login(cfg["user"], cfg["password"])
-                server.send_message(msg)
-        else:
-            with smtplib.SMTP(cfg["host"], cfg["port"], timeout=15) as server:
-                if cfg["use_tls"]:
-                    server.starttls(context=ssl.create_default_context())
-                if cfg["user"] and cfg["password"]:
-                    server.login(cfg["user"], cfg["password"])
-                server.send_message(msg)
+        correo.enviar(msg)
     except Exception as exc:  # pylint: disable=broad-except
         return False, str(exc)
     return True, "sent"
@@ -2374,18 +2362,7 @@ def _send_moodle_credentials(student_email, student_name, course_title,
         "https://katarzyna.pe",
     ]))
     try:
-        if cfg["use_ssl"]:
-            with smtplib.SMTP_SSL(cfg["host"], cfg["port"], context=ssl.create_default_context(), timeout=15) as server:
-                if cfg["user"] and cfg["password"]:
-                    server.login(cfg["user"], cfg["password"])
-                server.send_message(msg)
-        else:
-            with smtplib.SMTP(cfg["host"], cfg["port"], timeout=15) as server:
-                if cfg["use_tls"]:
-                    server.starttls(context=ssl.create_default_context())
-                if cfg["user"] and cfg["password"]:
-                    server.login(cfg["user"], cfg["password"])
-                server.send_message(msg)
+        correo.enviar(msg)
     except Exception as exc:
         app.logger.error("moodle credentials email error: %s", exc)
 
@@ -2504,18 +2481,7 @@ def _send_moodle_enrollment_notification(student_email, student_name, course_tit
         "https://katarzyna.pe",
     ]))
     try:
-        if cfg["use_ssl"]:
-            with smtplib.SMTP_SSL(cfg["host"], cfg["port"], context=ssl.create_default_context(), timeout=15) as server:
-                if cfg["user"] and cfg["password"]:
-                    server.login(cfg["user"], cfg["password"])
-                server.send_message(msg)
-        else:
-            with smtplib.SMTP(cfg["host"], cfg["port"], timeout=15) as server:
-                if cfg["use_tls"]:
-                    server.starttls(context=ssl.create_default_context())
-                if cfg["user"] and cfg["password"]:
-                    server.login(cfg["user"], cfg["password"])
-                server.send_message(msg)
+        correo.enviar(msg)
     except Exception as exc:
         app.logger.error("enrollment notification email error: %s", exc)
 
@@ -2589,20 +2555,8 @@ def _send_checkout_emails(order_id, student_name, student_email, course_title, a
     ]))
 
     try:
-        if cfg["use_ssl"]:
-            with smtplib.SMTP_SSL(cfg["host"], cfg["port"], context=ssl.create_default_context(), timeout=15) as server:
-                if cfg["user"] and cfg["password"]:
-                    server.login(cfg["user"], cfg["password"])
-                server.send_message(admin_msg)
-                server.send_message(student_msg)
-        else:
-            with smtplib.SMTP(cfg["host"], cfg["port"], timeout=15) as server:
-                if cfg["use_tls"]:
-                    server.starttls(context=ssl.create_default_context())
-                if cfg["user"] and cfg["password"]:
-                    server.login(cfg["user"], cfg["password"])
-                server.send_message(admin_msg)
-                server.send_message(student_msg)
+        correo.enviar(admin_msg)
+        correo.enviar(student_msg)
     except Exception as exc:
         app.logger.error("checkout email error: %s", exc)
 
@@ -2864,18 +2818,7 @@ def api_admin_request_voucher(order_id):
         "https://katarzyna.pe",
     ]))
     try:
-        if cfg["use_ssl"]:
-            with smtplib.SMTP_SSL(cfg["host"], cfg["port"], context=ssl.create_default_context(), timeout=15) as server:
-                if cfg["user"] and cfg["password"]:
-                    server.login(cfg["user"], cfg["password"])
-                server.send_message(msg)
-        else:
-            with smtplib.SMTP(cfg["host"], cfg["port"], timeout=15) as server:
-                if cfg["use_tls"]:
-                    server.starttls(context=ssl.create_default_context())
-                if cfg["user"] and cfg["password"]:
-                    server.login(cfg["user"], cfg["password"])
-                server.send_message(msg)
+        correo.enviar(msg)
         app.logger.info("request_voucher: correo enviado a %s para orden %s", student_email, order_id)
         return jsonify(message=f"Correo enviado a {student_email}"), 200
     except Exception as exc:
@@ -2948,6 +2891,8 @@ def api_admin_xml_upload(order_id):
     f.stream.seek(0)
     if size > 5 * 1024 * 1024:
         return jsonify(error="Archivo demasiado grande (máx 5 MB)"), 400
+    crudo = f.stream.read()  # S3 cierra el archivo al subirlo
+    f.stream.seek(0)
     try:
         result = upload_file_object(
             f.stream, f.filename or "comprobante.xml",
@@ -2955,7 +2900,12 @@ def api_admin_xml_upload(order_id):
             prefix_override="comprobantes-xml/",
         )
         admin_update_order(order_id, {"xml_url": result["url"]})
-        return jsonify(xml_url=result["url"])
+        aviso = None
+        try:
+            comprobantes.importar_xml(crudo, [order_id], g.admin["username"])
+        except cuentas_db.DatoInvalido as exc:
+            aviso = f"Se guardó en la orden, pero no en Comprobantes: {exc}"
+        return jsonify(xml_url=result["url"], aviso=aviso)
     except Exception as exc:
         app.logger.exception("Error uploading XML comprobante order %s", order_id)
         return jsonify(error=str(exc)), 500
@@ -3154,18 +3104,7 @@ def api_admin_send_xml_pdf(order_id):
     msg.add_attachment(pdf_bytes, maintype="application", subtype="pdf", filename=pdf_filename)
 
     try:
-        if cfg["use_ssl"]:
-            with smtplib.SMTP_SSL(cfg["host"], cfg["port"], context=ssl.create_default_context(), timeout=15) as server:
-                if cfg["user"] and cfg["password"]:
-                    server.login(cfg["user"], cfg["password"])
-                server.send_message(msg)
-        else:
-            with smtplib.SMTP(cfg["host"], cfg["port"], timeout=15) as server:
-                if cfg["use_tls"]:
-                    server.starttls(context=ssl.create_default_context())
-                if cfg["user"] and cfg["password"]:
-                    server.login(cfg["user"], cfg["password"])
-                server.send_message(msg)
+        correo.enviar(msg)
         app.logger.info("send-xml-pdf: enviado a %s orden %s", student_email, order_id)
         return jsonify(message=f"Comprobante enviado a {student_email}"), 200
     except Exception as exc:

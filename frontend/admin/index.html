@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
   <title>Panel | Akatdemy</title>
-  <link rel="stylesheet" href="./admin.css?v=20261231d">
+  <link rel="stylesheet" href="./admin.css?v=20270102">
 </head>
 <body>
   <div class="layout">
@@ -31,9 +31,14 @@
           <li><button type="button" data-page="ordenes"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2zM9 8h6M9 12h6"/></svg><span>Órdenes</span></button></li>
           <li><button type="button" data-page="alumnos"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.500"/><path d="M2.500 20a6.500 6.500 0 0 1 13 0M16 4.800a3.500 3.500 0 0 1 0 6.400M18 14.200a6.500 6.500 0 0 1 3.500 5.800"/></svg><span>Alumnos</span></button></li>
           <li><button type="button" data-page="perfil"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M6 16a3 3 0 0 1 6 0M15 9h3M15 13h3"/></svg><span>Perfil del alumno</span></button></li>
+        </ul>
+        <p class="nav-label">Finanzas</p>
+        <ul>
           <li><button type="button" data-page="cobranzas"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="3"/></svg><span>Cobranzas</span></button></li>
           <li><button type="button" data-page="comprobantes"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></svg><span>Comprobantes</span></button></li>
+          <li><button type="button" data-page="gastos"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v13H4zM8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M8 13h8M8 16h5"/></svg><span>Gastos</span></button></li>
           <li><button type="button" data-page="bancos"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h15l-4-4M20 16H5l4 4"/></svg><span>Bancos</span></button></li>
+          <li><button type="button" data-page="contabilidad"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M8 6h8v3H8zM8 13h2M14 13h2M8 17h2M14 17h2"/></svg><span>Contabilidad</span></button></li>
           <li><button type="button" data-page="pagos"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10l9-6 9 6zM5 10v8M10 10v8M14 10v8M19 10v8M3 21h18"/></svg><span>Medios de pago</span></button></li>
         </ul>
         <p class="nav-label">Mensajes</p>
@@ -45,6 +50,7 @@
         <ul>
           <li><button type="button" data-page="company"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16M16 9h2a2 2 0 0 1 2 2v10M2 21h20M8 7h4M8 11h4M8 15h4"/></svg><span>Empresa y redes</span></button></li>
           <li><button type="button" data-page="paginas"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.500-7 10-7 10 7 10 7-3.500 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span>Páginas visibles</span></button></li>
+          <li><button type="button" data-page="salud"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h5l3-8 4 16 3-8h5"/></svg><span>Salud</span></button></li>
           <li><button type="button" data-page="usuarios"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="5"/><path d="M11.500 11.500L21 2M16 7l3 3"/></svg><span>Usuarios</span></button></li>
         </ul>
       </nav>
@@ -57,6 +63,7 @@
         <button type="button" class="sidebar-toggle" id="sidebar-toggle" aria-label="Abrir menú"><span></span><span></span><span></span></button>
         <div class="topbar-title"><h1 id="section-title">Panel</h1><p id="section-desc"></p></div>
         <div class="topbar-actions">
+          <button type="button" class="ghost" id="finder-open" title="Ctrl+K"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500L21 21"/></svg><span>Buscar</span></button>
           <span class="dirty-flag" id="dirty-flag" hidden>Cambios sin guardar</span>
           <a class="ghost button-link" id="section-view" target="_blank" rel="noopener" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg><span>Ver en el sitio</span></a>
           <button type="button" class="ghost" id="section-discard" hidden>Descartar</button>
@@ -1132,6 +1139,7 @@
 
       <section id="inicio-section" class="hidden">
         <p class="bill-note" id="todo-moodle" hidden></p>
+        <div class="card"><dl class="bill-totals" id="todo-money"></dl></div>
         <div id="todo-list"></div>
       </section>
 
@@ -1145,18 +1153,49 @@
 
       <section id="comprobantes-section" class="hidden">
         <div class="card">
-          <p class="bill-note" id="bill-mode" hidden><strong>Modo de prueba.</strong> Los comprobantes no se envían a SUNAT ni a los alumnos. Llevan su propia numeración.</p>
-          <div class="toolbar" data-no-dirty><input type="search" class="table-search" data-filter-table="bill-docs-body" placeholder="Buscar por número, cliente o documento" aria-label="Buscar por número, cliente o documento"><select class="form-select" data-filter-state="bill-docs-body" aria-label="Estado"><option value="">Todos</option><option value="borrador">Borradores</option><option value="emitido">Emitidos</option><option value="rechazado">Rechazados</option><option value="por_verificar">Sin respuesta</option></select><button type="button" class="ghost" id="bill-issuer">Datos del emisor</button><input type="month" id="bill-month" aria-label="Mes para contabilidad"><button type="button" class="secondary" id="bill-excel">Excel contable</button></div>
-          <div class="table-responsive"><table class="subs-table scroll-table"><thead><tr><th>Número</th><th>Emisión</th><th>Cliente</th><th>Detalle</th><th>Total</th><th>Estado</th><th>Acciones</th></tr></thead><tbody id="bill-docs-body"></tbody></table></div>
+          <p class="bill-note" id="bill-mode" hidden><strong>La plataforma emite de prueba.</strong> «Emitir» no envía nada a SUNAT ni a los alumnos. Para un comprobante válido, usa «Emitir con Clave SOL».</p>
+          <div class="toolbar" data-no-dirty><input type="search" class="table-search" data-filter-table="bill-docs-body" placeholder="Buscar por número, cliente o documento" aria-label="Buscar por número, cliente o documento"><select class="form-select" data-filter-state="bill-docs-body" aria-label="Estado"><option value="">Todos</option><option value="borrador">Borradores</option><option value="emitido">Emitidos</option><option value="rechazado">Rechazados</option><option value="por_verificar">Sin respuesta</option></select><button type="button" class="ghost" id="bill-issuer">Datos del emisor</button><button type="button" class="secondary" id="bill-import">Importar XML de SUNAT</button></div>
+          <div class="table-responsive"><table class="subs-table scroll-table"><thead><tr><th>Número</th><th>Emisión</th><th>Cliente</th><th>Detalle</th><th>Total</th><th>Cobro</th><th>Estado</th><th>Acciones</th></tr></thead><tbody id="bill-docs-body"></tbody></table></div>
+        </div>
+      </section>
+
+      <section id="gastos-section" class="hidden">
+        <div class="card">
+          <dl class="bill-totals"><div><dt>Gastado este mes</dt><dd id="exp-month"></dd></div><div><dt>Por pagar</dt><dd id="exp-due"></dd></div><div><dt>Vencido</dt><dd id="exp-overdue"></dd></div><div><dt>Sustento incompleto</dt><dd id="exp-missing"></dd></div></dl>
+          <div class="toolbar" data-no-dirty><button type="button" class="cta" id="exp-new">Nuevo gasto</button><button type="button" class="ghost" id="exp-xml">Leer XML del proveedor</button><input type="file" id="exp-file" accept=".xml" hidden><button type="button" class="ghost" id="exp-providers">Proveedores</button><button type="button" class="ghost" id="exp-categories">Categorías</button></div>
+          <div class="toolbar" data-no-dirty><input type="search" class="table-search" data-filter-table="exp-body" placeholder="Buscar por concepto, proveedor o número" aria-label="Buscar por concepto, proveedor o número"><select class="form-select" data-filter-state="exp-body" aria-label="Estado"><option value="">Todos</option><option value="por_pagar">Por pagar</option><option value="vencido">Vencidos</option><option value="pagado">Pagados</option></select><button type="button" class="secondary" id="exp-pay" hidden></button></div>
+          <div class="table-responsive"><table class="subs-table scroll-table" data-no-dirty><thead><tr><th><span class="sr-only">Elegir</span></th><th>Fecha</th><th>Gasto</th><th>Proveedor</th><th>Sustento</th><th>Monto</th><th>Pago</th><th>Acciones</th></tr></thead><tbody id="exp-body"></tbody></table></div>
         </div>
       </section>
 
       <section id="bancos-section" class="hidden">
         <div class="card">
-          <div class="toolbar" data-no-dirty><select class="form-select" id="bill-account" aria-label="Cuenta bancaria"></select><button type="button" class="ghost" id="bill-new-account">Nueva cuenta</button><input type="file" id="bill-file" accept=".xlsx,.csv,.txt" hidden><button type="button" class="cta" id="bill-upload">Subir movimientos</button></div>
-          <div class="toolbar" data-no-dirty><input type="search" class="table-search" data-filter-table="bill-moves-body" placeholder="Buscar por descripción, operación o alumno" aria-label="Buscar por descripción, operación o alumno"><select class="form-select" data-filter-state="bill-moves-body" aria-label="Estado"><option value="">Todos</option><option value="propuesta">Con cruce propuesto</option><option value="pendiente">Pendientes</option><option value="conciliado">Cruzados</option><option value="clasificado">Clasificados</option></select><span class="count"><span id="bill-pending">0</span> pendientes</span></div>
-          <div class="table-responsive"><table class="subs-table scroll-table"><thead><tr><th>Fecha</th><th>Movimiento</th><th>Monto</th><th>Corresponde a</th><th>Acciones</th></tr></thead><tbody id="bill-moves-body"></tbody></table></div>
+          <div class="toolbar" data-no-dirty><select class="form-select" id="bank-account" aria-label="Cuenta bancaria"></select><select class="form-select" id="bank-month" aria-label="Mes"></select><button type="button" class="cta" id="bank-upload">Subir movimientos</button><input type="file" id="bank-file" accept=".xlsx,.csv,.txt" hidden><button type="button" class="ghost" id="bank-statement">Estado de cuenta</button><button type="button" class="ghost" id="bank-rules">Reglas</button><button type="button" class="ghost" id="bank-new">Nueva cuenta</button></div>
+          <div id="bank-summary" hidden><dl class="bill-totals" id="bank-totals"></dl><div class="bank-state" id="bank-state"></div><details class="bank-outside" id="bank-outside" hidden></details></div>
+          <div class="toolbar" data-no-dirty><input type="search" class="table-search" data-filter-table="bank-body" placeholder="Buscar por descripción, operación, alumno o proveedor" aria-label="Buscar en los movimientos"><select class="form-select" data-filter-state="bank-body" aria-label="Estado"><option value="">Todos</option><option value="propuesta">Con cruce propuesto</option><option value="pendiente">Sin identificar</option><option value="conciliado">Cruzados</option><option value="clasificado">Clasificados</option></select><span class="count"><span id="bank-pending">0</span> sin identificar</span></div>
+          <div class="table-responsive"><table class="subs-table scroll-table"><thead><tr><th>Fecha</th><th>Movimiento</th><th>Monto</th><th>Corresponde a</th><th>Acciones</th></tr></thead><tbody id="bank-body"></tbody></table></div>
         </div>
+      </section>
+
+      <section id="contabilidad-section" class="hidden">
+        <div class="bill-note bill-due-note" id="acc-dates" hidden><span id="acc-dates-text"></span><button type="button" class="secondary small-btn" id="acc-dates-btn">Poner fechas</button></div>
+        <div class="card">
+          <div class="toolbar" data-no-dirty><input type="month" id="acc-month" aria-label="Mes"><button type="button" class="cta" id="acc-zip">Descargar para el contador</button><button type="button" class="ghost" id="acc-excel">Solo Excel</button><button type="button" class="ghost" id="acc-deliver">Marcar como entregado</button></div>
+          <dl class="bill-totals" id="acc-totals"></dl>
+          <p class="muted" id="acc-delivery"></p>
+          <h2>Por completar</h2><ul class="bill-list" id="acc-control"></ul>
+        </div>
+        <div class="card"><h2>El año, mes a mes</h2><div class="table-responsive"><table class="subs-table scroll-table"><thead><tr><th>Mes</th><th>Ventas</th><th>Compras</th><th>IGV estimado</th><th>Cobrado menos pagado</th><th>Estado</th><th>Entrega</th></tr></thead><tbody id="acc-year"></tbody></table></div></div>
+        <div class="card"><h2>Resultado por curso</h2><p class="muted">Desde el inicio. Cuenta los gastos que asignaste a cada curso.</p><div class="table-responsive"><table class="subs-table scroll-table"><thead><tr><th>Curso</th><th>Pagados</th><th>Cobrado</th><th>Gastado</th><th>Queda</th></tr></thead><tbody id="acc-courses"></tbody></table></div></div>
+      </section>
+
+      <section id="salud-section" class="hidden">
+        <div class="card health-head"><div><h2 id="health-title">Salud de la plataforma</h2><p class="muted" id="health-time"></p></div><button type="button" class="secondary" id="health-again">Revisar de nuevo</button></div>
+        <div id="health-cards"></div>
+        <div class="card"><h2>Registros por completar</h2><div id="health-records"></div></div>
+        <div class="card"><h2>Correos enviados</h2><div class="toolbar" data-no-dirty><input type="search" class="table-search" data-filter-table="health-mails" placeholder="Buscar por correo o asunto" aria-label="Buscar correos"><select class="form-select" data-filter-state="health-mails" aria-label="Resultado"><option value="">Todos</option><option value="error">Con error</option><option value="ok">Enviados</option></select></div>
+          <div class="table-responsive"><table class="subs-table scroll-table"><thead><tr><th>Fecha</th><th>Para</th><th>Asunto</th><th>Resultado</th></tr></thead><tbody id="health-mails"></tbody></table></div></div>
+        <div class="card"><h2>Quién hizo qué</h2><div class="table-responsive"><table class="subs-table scroll-table"><thead><tr><th>Fecha</th><th>Persona</th><th>Acción</th></tr></thead><tbody id="health-log"></tbody></table></div></div>
       </section>
 
       <section id="pagos-section" class="hidden">
@@ -1613,7 +1652,7 @@
 
   <script src="../js/config.js"></script>
   <script src="../js/home.js?v=20261231"></script>
-  <script type="module" src="./admin.js?v=20270101"></script>
+  <script type="module" src="./admin.js?v=20270102"></script>
   <script src="./katweb-admin.js?v=20261231b"></script>
 </body>
 </html>

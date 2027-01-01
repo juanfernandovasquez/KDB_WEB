@@ -1,8 +1,13 @@
 import { confirmDialog, initUi, promptDialog, repTools, toast } from "./ui.js?v=20261231";
 import { createStudentsSection } from "./alumnos.js?v=20270101";
 import { createProfileSection } from "./perfil.js?v=20270101";
-import { createBillingSections } from "./cobranza.js?v=20261231d";
-import { createTodoSection } from "./inicio.js?v=20261231d";
+import { createBillingSections } from "./cobranza.js?v=20270102";
+import { createExpensesSection } from "./gastos.js?v=20270102";
+import { createBanksSection } from "./bancos.js?v=20270102";
+import { createAccountingSection } from "./contabilidad.js?v=20270102";
+import { createHealthSection } from "./salud.js?v=20270102";
+import { createSearch } from "./buscador.js?v=20270102";
+import { createTodoSection } from "./inicio.js?v=20270102";
 import { createCatalogEditor, createHomeEditor } from "./page-editors.js?v=20261231";
 
 (() => {
@@ -3816,14 +3821,36 @@ let currentAdminUserId = null;
   profile.init();
   const billing = createBillingSections({ apiFetch, escHtml });
   billing.init();
+  const goTo = (key) => navigateToSection(key);
+  const expenses = createExpensesSection({ apiFetch, escHtml });
+  expenses.init();
+  const banks = createBanksSection({ apiFetch, escHtml });
+  banks.init();
+  const accounting = createAccountingSection({ apiFetch, escHtml, goTo });
+  accounting.init();
+
+  // Abre cualquier registro desde el buscador o desde Salud: primero su sección y luego su ventana
+  async function openRecord(r) {
+    const [section, open] = {
+      alumno: ["alumnos", () => students.open(r.id)], pedido: ["cobranzas", () => billing.openOrder(r.id)], gasto: ["gastos", () => expenses.open(r.id)],
+      banco: ["bancos", () => banks.open(r.cuenta_id, r.mes)], comprobante: ["comprobantes", () => billing.findDoc(r.titulo)],
+    }[r.tipo];
+    try {
+      await goTo(section);
+      if (currentSection === section) await open();
+    } catch (err) { toast(err.message, "error"); }
+  }
+  const health = createHealthSection({ apiFetch, escHtml, goTo, abrir: openRecord });
+  health.init();
+  createSearch({ apiFetch, escHtml, abrir: openRecord, puedeAbrir: () => q("admin-auth").getAttribute("aria-hidden") !== "false" }).init(q("finder-open"));
   const todo = createTodoSection({
     apiFetch, escHtml, goTo: (key) => navigateToSection(key),
-    openStudent: (id) => students.open(id), openOrder: (id) => billing.openOrder(id),
+    openStudent: (id) => students.open(id), openOrder: (id) => billing.openOrder(id), openExpense: (id) => expenses.open(id),
   });
   todo.init();
 
   const SECTIONS = {
-    inicio: { el: "inicio-section", title: "Pendientes", desc: "Lo que espera tu atención en pagos, cursos y comprobantes.", load: todo.load },
+    inicio: { el: "inicio-section", title: "Pendientes", desc: "El dinero de hoy y lo que espera tu atención.", load: todo.load },
     home: { el: "home-section", title: "Portada", desc: "Textos y fotos de la página de inicio.", view: "index.html", load: homeEditor.load, save: homeEditor.save },
     catalogo: { el: "catalogo-section", title: "Página de cursos", desc: "Encabezado, cifras y testimonios del catálogo.", view: "academia.html", load: catalogEditor.load, save: catalogEditor.save },
     nosotros: { el: "page-section", page: "nosotros", title: "Nosotros", desc: "Historia y equipo.", view: "nosotros.html", load: () => loadPage("nosotros"), save: savePage },
@@ -3837,7 +3864,10 @@ let currentAdminUserId = null;
     perfil: { el: "perfil-section", title: "Perfil del alumno", desc: "Lo que ve cada alumno en su perfil, en la web y en el Moodle.", view: "cuenta.html", load: profile.load, save: profile.save },
     cobranzas: { el: "cobranzas-section", title: "Cobranzas", desc: "Qué pagó y qué debe cada pedido.", load: billing.loadCobranzas },
     comprobantes: { el: "comprobantes-section", title: "Comprobantes", desc: "Boletas, facturas y notas de crédito.", load: billing.loadComprobantes },
-    bancos: { el: "bancos-section", title: "Bancos", desc: "Movimientos de la cuenta y su cruce con los pagos.", load: billing.loadBancos },
+    bancos: { el: "bancos-section", title: "Bancos", desc: "Estados de cuenta por mes y a qué corresponde cada movimiento.", load: banks.load },
+    gastos: { el: "gastos-section", title: "Gastos", desc: "Qué se compró, con qué comprobante y si ya se pagó.", load: expenses.load },
+    contabilidad: { el: "contabilidad-section", title: "Contabilidad", desc: "Cómo va el mes y qué falta para entregarlo al contador.", load: accounting.load },
+    salud: { el: "salud-section", title: "Salud", desc: "Estado de la página, los datos y las comunicaciones.", load: health.load },
     pagos: { el: "pagos-section", title: "Medios de pago", desc: "Cómo pagan los alumnos.", load: loadPagosAdmin, save: savePagosAdmin },
     contacto: { el: "contact-section", title: "Contacto", desc: "Mensajes enviados desde el formulario del sitio.", load: loadContactMessages },
     subs: { el: "subs-section", title: "Suscriptores", desc: "Correos registrados en el boletín.", load: loadSubscriptions },

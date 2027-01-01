@@ -1,10 +1,12 @@
 """Correos de cuenta con el diseño de Akatdemy (texto y HTML)."""
+import logging
 import os
 import smtplib
 import ssl
 from email.message import EmailMessage
 from html import escape
 
+log = logging.getLogger(__name__)
 SITIO = (os.environ.get("SITE_URL") or "https://katarzyna.pe").rstrip("/")
 
 
@@ -52,10 +54,45 @@ def activo():
     return (os.environ.get("MAIL_ENABLED") or "").strip().lower() in ("1", "true", "yes", "on")
 
 
+def crear_tablas():
+    from cobranza_db import transaccion
+
+    with transaccion() as conn:
+        conn.execute(
+            "CREATE TABLE IF NOT EXISTS correos (id INTEGER PRIMARY KEY AUTOINCREMENT, para TEXT NOT NULL, asunto TEXT NOT NULL, "
+            "enviado INTEGER NOT NULL, error TEXT, created_at TEXT NOT NULL)")
+        conn.execute("DELETE FROM correos WHERE created_at < date('now', '-180 days')")
+
+
+def _anotar(msg, error=None):
+    """Queda el destinatario y el asunto, nunca el contenido: puede llevar enlaces de acceso."""
+    from cobranza_db import transaccion
+    from cuentas_db import ahora
+
+    try:
+        with transaccion() as conn:
+            conn.execute("INSERT INTO correos (para, asunto, enviado, error, created_at) VALUES (?,?,?,?,?)",
+                         (str(msg["To"])[:190], str(msg["Subject"])[:200], 0 if error else 1, error, ahora()))
+    except Exception as exc:  # pylint: disable=broad-except
+        log.error("No se pudo anotar un correo: %s", exc)
+
+
 def enviar(msg):
-    """Devuelve True si salió. Lanza la excepción de SMTP si el servidor lo rechaza."""
+    """Única salida de correo. True si salió. Lanza la excepción de SMTP si el servidor lo rechaza."""
     if not activo():
         return False
+    try:
+        with conectar() as servidor:
+            servidor.send_message(msg)
+    except Exception as exc:
+        _anotar(msg, f"{type(exc).__name__}: {exc}"[:300])
+        raise
+    _anotar(msg)
+    return True
+
+
+def conectar():
+    """Sesión abierta con el servidor de correo."""
     host = (os.environ.get("SMTP_HOST") or "").strip()
     puerto = int((os.environ.get("SMTP_PORT") or "587").strip())
     usuario, clave = (os.environ.get("SMTP_USER") or "").strip(), (os.environ.get("SMTP_PASS") or "").strip()
@@ -65,13 +102,15 @@ def enviar(msg):
     servidor = (
         smtplib.SMTP_SSL(host, puerto, context=contexto, timeout=15) if con_ssl else smtplib.SMTP(host, puerto, timeout=15)
     )
-    with servidor:
+    try:
         if con_tls and not con_ssl:
             servidor.starttls(context=contexto)
         if usuario and clave:
             servidor.login(usuario, clave)
-        servidor.send_message(msg)
-    return True
+    except Exception:
+        servidor.close()
+        raise
+    return servidor
 
 
 def _enlace_clave(token):

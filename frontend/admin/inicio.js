@@ -1,4 +1,5 @@
 // Pendientes: una sola lista de lo que espera a una persona, venga de pagos, del Moodle o del banco.
+import { soles } from "./piezas.js?v=20270102";
 import { toast } from "./ui.js?v=20261231";
 
 const q = (id) => document.getElementById(id);
@@ -13,18 +14,20 @@ const GRUPOS = {
   sin_pago: { title: "Tienen acceso sin pago confirmado", hint: "Registra el pago o retira el acceso desde Órdenes.", item: "order", go: "cobranzas" },
   por_vencer: { title: "Su acceso termina esta semana", hint: "Puedes ampliar la fecha desde su perfil.", item: "student", go: "alumnos" },
   sin_entrar: { title: "Aún no han entrado a su curso", hint: "Llevan más de cinco días matriculados.", item: "student", go: "alumnos" },
+  gastos_por_pagar: { title: "Gastos por pagar", hint: "Vencidos o que vencen esta semana.", item: "expense", go: "gastos" },
+  gastos_sin_sustento: { title: "Gastos sin sustento", hint: "Al contador le faltará el número, el RUC o el archivo.", item: "expense", go: "gastos" },
   sin_comprobante: { title: "Pagos sin comprobante", hint: "Falta su boleta o factura.", item: "order", go: "cobranzas" },
 };
-const BOTON = { order: "Ver pagos", student: "Ver perfil", enrol: "Dar acceso" };
+const BOTON = { order: "Ver pagos", student: "Ver perfil", enrol: "Dar acceso", expense: "Ver gasto" };
 
-export function createTodoSection({ apiFetch, escHtml, goTo, openStudent, openOrder }) {
+export function createTodoSection({ apiFetch, escHtml, goTo, openStudent, openOrder, openExpense }) {
   const abiertos = new Set();
   let datos = null;
 
   function fila(tipo, x) {
-    const detalle = [x.curso, x.monto && `S/ ${(x.monto / 100).toFixed(2)}`, x.fin && `hasta el ${dia(x.fin)}`, tipo === "enrol" && x.detalle].filter(Boolean).join(", ");
+    const detalle = [x.curso, x.monto && `S/ ${(x.monto / 100).toFixed(2)}`, x.fin && `hasta el ${dia(x.fin)}`, x.vence_at && `vence el ${x.vence_at.split("-").reverse().join("/")}`, ["enrol", "expense"].includes(tipo) && x.detalle].filter(Boolean).join(", ");
     return `<li><div><strong>${escHtml(x.alumno)}</strong><br><span class="small muted">${escHtml(detalle)}</span></div>
-      <button type="button" class="${tipo === "student" ? "ghost" : "secondary"} small-btn" data-todo="${tipo}" data-id="${tipo === "student" ? x.persona_id : x.order_id}">${BOTON[tipo]}</button></li>`;
+      <button type="button" class="${tipo === "student" ? "ghost" : "secondary"} small-btn" data-todo="${tipo}" data-id="${{ student: x.persona_id, expense: x.gasto_id }[tipo] ?? x.order_id}">${BOTON[tipo]}</button></li>`;
   }
 
   function pintar() {
@@ -37,10 +40,13 @@ export function createTodoSection({ apiFetch, escHtml, goTo, openStudent, openOr
         ${lista.length > visibles.length ? `<button type="button" class="ghost small-btn" data-more="${k}">Ver los ${lista.length}</button>` : ""}</section>`;
     });
     if (datos.banco) {
-      grupos.push(`<section class="card todo"><div class="card-head"><div><h2>Abonos del banco sin identificar <span class="todo-n">${datos.banco}</span></h2><p>Únelos con su pago o indica qué son.</p></div>
+      grupos.push(`<section class="card todo"><div class="card-head"><div><h2>Movimientos del banco sin identificar <span class="todo-n">${datos.banco}</span></h2><p>Únelos con su pago o gasto, o indica qué son.</p></div>
         <button type="button" class="secondary small-btn" data-go="bancos">Abrir Bancos</button></div></section>`);
     }
-    q("todo-list").innerHTML = grupos.join("") || '<div class="card"><h2>Todo al día</h2><p class="muted">No hay pagos, accesos ni comprobantes pendientes.</p></div>';
+    const { banco, cobrado, pagado, por_cobrar, por_pagar } = datos.dinero;
+    q("todo-money").innerHTML = [["En el banco", banco, "bancos"], ["Cobrado este mes", cobrado, "contabilidad"], ["Pagado este mes", pagado, "contabilidad"], ["Por cobrar", por_cobrar, "cobranzas"], ["Por pagar", por_pagar, "gastos"]]
+      .map(([t, v, ir]) => `<div><dt><button type="button" class="link-btn" data-go="${ir}">${t}</button></dt><dd>${v === null ? "Sin dato" : soles(v)}</dd></div>`).join("");
+    q("todo-list").innerHTML = grupos.join("") || '<div class="card"><h2>Todo al día</h2><p class="muted">No hay pagos, accesos, gastos ni comprobantes pendientes.</p></div>';
     const aviso = { sin_instalar: "El Moodle todavía no está conectado: faltan las fechas de acceso y las visitas de los alumnos.",
       sin_respuesta: "El Moodle no responde. Los datos de los cursos son los últimos que se leyeron." }[datos.moodle];
     q("todo-moodle").hidden = !aviso;
@@ -72,8 +78,9 @@ export function createTodoSection({ apiFetch, escHtml, goTo, openStudent, openOr
         else if (b.dataset.todo === "enrol") await darAcceso(b);
         else {
           // Las ventanas viven en su sección: primero se abre esa
-          await goTo(b.dataset.todo === "student" ? "alumnos" : "cobranzas");
-          await (b.dataset.todo === "student" ? openStudent : openOrder)(Number(b.dataset.id));
+          const [seccion, abrir] = { student: ["alumnos", openStudent], expense: ["gastos", openExpense] }[b.dataset.todo] || ["cobranzas", openOrder];
+          await goTo(seccion);
+          await abrir(Number(b.dataset.id));
         }
       } catch (err) {
         b.disabled = false;

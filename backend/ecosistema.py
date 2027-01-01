@@ -294,6 +294,21 @@ def otro_pedido_del_curso(order_id):
 
 # ── Inicio del panel ─────────────────────────────────────────────────────────
 
+def _dinero():
+    """Las cifras de hoy: qué hay en el banco, qué entró y salió este mes, qué falta cobrar y pagar. En soles."""
+    import bancos
+    import contabilidad
+    import gastos
+
+    mes = contabilidad.seguimiento(cob.hoy()[:7])["totales"]
+    saldos = [(c["meses"][0]["final"], c["meses"][0]["mes"]) for c in bancos.tablero()["cuentas"] if c["moneda"] == "PEN" and c["meses"]]
+    conocidos = [s for s, _ in saldos if s is not None]
+    return {
+        "banco": sum(conocidos) if conocidos else None, "banco_mes": max((m for _, m in saldos), default=None), "cobrado": mes["cobrado"], "pagado": mes["pagado"],
+        "por_cobrar": sum(o["saldo"] for o in cob.cobranzas()), "por_pagar": sum(g["a_pagar"] for g in gastos.listar() if not g["pago_id"]),
+    }
+
+
 def pendientes():
     """Lo que espera a una persona, en el orden en que conviene atenderlo."""
     momento = int(time.time())
@@ -324,5 +339,9 @@ def pendientes():
         "por_vencer": cob.consultar(acceso + "m.fin BETWEEN ? AND ? ORDER BY m.fin", (momento, momento + 7 * DIA)),
         "sin_entrar": cob.consultar(acceso + "m.ultimo_acceso IS NULL AND m.inicio < ? AND (m.fin=0 OR m.fin > ?) ORDER BY m.inicio", (momento - 5 * DIA, momento)),
     }
-    banco = cob.consultar("SELECT COUNT(*) n FROM movimientos_banco WHERE monto>0 AND categoria IS NULL AND id NOT IN (SELECT movimiento_id FROM conciliaciones)")
-    return {"listas": listas, "banco": banco[0]["n"], "moodle": "sin_instalar" if conectado is None else "conectado" if conectado else "sin_respuesta"}
+    import bancos
+    import gastos
+
+    listas.update(gastos.por_atender())
+    banco = cob.consultar(f"SELECT COUNT(*) n FROM movimientos_banco WHERE {bancos._PENDIENTE}")
+    return {"listas": listas, "banco": banco[0]["n"], "dinero": _dinero(), "moodle": "sin_instalar" if conectado is None else "conectado" if conectado else "sin_respuesta"}

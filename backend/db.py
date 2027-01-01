@@ -1178,4 +1178,13 @@ def ensure_db():
         from perfil import crear_tablas as crear_perfil
 
         crear_perfil()
+        from gastos import crear_tablas as crear_gastos
+
+        crear_gastos()
+        from archivos import crear_tablas as crear_archivos
+
+        crear_archivos()
+        from correo import crear_tablas as crear_correos
+
+        crear_correos()
         _db_initialized = True

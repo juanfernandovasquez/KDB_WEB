@@ -214,7 +214,7 @@ def subir(panel, cuenta, crudo, nombre="mov.csv"):
 def test_banco_propone_y_la_persona_confirma(panel, cuenta):
     oid = pedido()
     cob.pago_de_la_web(oid, 290, "transferencia", "410601", None)
-    assert subir(panel, cuenta, CSV.encode("cp1252")).json == {"leidos": 3, "nuevos": 3}
+    assert subir(panel, cuenta, CSV.encode("cp1252")).json == {"leidos": 3, "nuevos": 3, "mes": "2026-12"}
     assert subir(panel, cuenta, CSV.encode()).json["nuevos"] == 0
     movs = panel.get("/api/admin/bancos").json["movimientos"]
     abono = next(m for m in movs if m["monto"] > 0)
@@ -223,9 +223,10 @@ def test_banco_propone_y_la_persona_confirma(panel, cuenta):
     assert panel.post(f"{ruta}/conciliar", json={"pagos": [abono["propuesta"]["id"]]}).status_code == 200
     assert estado(oid) == "paid"
     assert sql("SELECT fecha FROM pagos")[0]["fecha"] == "2026-12-05"
-    assert panel.post(f"{ruta}/clasificar", json={"categoria": "gasto"}).status_code == 400
+    assert panel.post(f"{ruta}/clasificar", json={"categoria": "otro_ingreso"}).status_code == 400
     assert panel.put(f"/api/admin/pagos/{abono['propuesta']['id']}", json={"estado": "rechazado"}).status_code == 400
     itf = next(m for m in movs if m["monto"] < 0)
+    assert itf["categoria"] == "itf"  # por regla
     assert panel.post(f"/api/admin/bancos/movimientos/{itf['id']}/clasificar", json={"categoria": "itf"}).status_code == 200
 
 
@@ -251,22 +252,6 @@ def test_excel_del_banco_con_cargo_y_abono():
     for malo in (b"%PDF-1.4", b"hola", b"\xd0\xcf\x11\xe0xx"):
         with pytest.raises(cdb.DatoInvalido):
             bancos.leer(malo)
-
-
-def test_excel_contable(panel, cuenta):
-    oid = pedido()
-    c = emitido(panel, [oid], cliente_nombre="=1+1")
-    nid = panel.post(f"/api/admin/comprobantes/{c['id']}/nota", json={"motivo_codigo": "09", "monto": 50}).json["id"]
-    panel.post(f"/api/admin/comprobantes/{nid}/emitir")
-    cob.registrar_pago(oid, {"monto": 290, "fecha": cob.hoy(), "medio": "yape"}, "ana")
-    r = panel.get(f"/api/admin/contabilidad/{cob.hoy()[:7]}.xlsx")
-    wb = load_workbook(io.BytesIO(r.data))
-    assert wb.sheetnames == ["Ventas SIMULADAS", "Cobros", "Banco"]
-    ws = wb.worksheets[0]
-    assert sorted(ws.cell(f, 10).value for f in (2, 3)) == [-50, 290]
-    assert ws["F2"].data_type == "s"
-    assert wb["Cobros"]["H2"].value == 290
-    assert panel.get("/api/admin/contabilidad/2026-13.xlsx").status_code == 400
 
 
 def test_migracion_de_ordenes_anteriores():

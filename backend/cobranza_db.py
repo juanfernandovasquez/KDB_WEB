@@ -14,7 +14,7 @@ from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from cuentas_db import DatoInvalido, ahora, ruc_valido, texto
 
 MEDIOS = {"transferencia": "Transferencia", "deposito": "Depósito", "yape": "Yape", "plin": "Plin", "tarjeta": "Tarjeta", "efectivo": "Efectivo"}
-CATEGORIAS = {"comision": "Comisión del banco", "itf": "ITF", "gasto": "Gasto", "propia": "Entre cuentas propias", "otro_ingreso": "Otro ingreso", "devolucion": "Devolución"}
+CATEGORIAS = {"comision": "Comisión del banco", "itf": "ITF", "propia": "Entre cuentas propias", "otro_ingreso": "Otro ingreso", "devolucion": "Devolución", "interes": "Intereses"}
 _LIMA = timezone(timedelta(hours=-5))
 
 
@@ -79,10 +79,15 @@ def crear_tablas():
     with transaccion() as conn:
         for sentencia in _ESQUEMA:
             conn.execute(sentencia)
-        try:
-            conn.execute("ALTER TABLE orders ADD COLUMN vence_at TEXT")
-        except sqlite3.OperationalError:
-            pass  # ya existe
+        # origen: dónde se emitió, en la plataforma o en el portal de SUNAT con Clave SOL
+        for columna in ("orders ADD COLUMN vence_at TEXT", "comprobantes ADD COLUMN origen TEXT NOT NULL DEFAULT 'plataforma'"):
+            try:
+                conn.execute(f"ALTER TABLE {columna}")
+            except sqlite3.OperationalError:
+                pass  # ya existe
+        if conn.execute("INSERT OR IGNORE INTO db_migrations (name, applied_at) VALUES ('reglas_banco_v1', ?)", (ahora(),)).rowcount:
+            conn.executemany("INSERT OR IGNORE INTO reglas_banco (contiene, categoria) VALUES (?,?)",
+                             [("itf", "itf"), ("comision", "comision"), ("mantenimiento", "comision"), ("portes", "comision")])
         # Datos publicados en la propia web (política de privacidad y medios de pago)
         conn.execute(
             "INSERT OR IGNORE INTO emisor (id, ruc, razon_social, nombre_comercial, direccion, distrito, provincia, departamento, ubigeo) "
@@ -92,6 +97,25 @@ def crear_tablas():
             "INSERT OR IGNORE INTO db_migrations (name, applied_at) VALUES ('cobranza_inicial_v1', ?)", (ahora(),)
         ).rowcount:
             _migrar(conn)
+        cuentas_publicadas(conn)
+
+
+def cuentas_publicadas(conn):
+    """Las cuentas de Medios de pago son las mismas de Bancos. Agrega las que falten; nunca quita ni cambia."""
+    fila = conn.execute("SELECT bank_accounts FROM payment_config WHERE id=1").fetchone()
+    tengo = {re.sub(r"\D", "", f["numero"]) for f in conn.execute("SELECT numero FROM cuentas_banco")}
+    for c in json.loads((fila and fila["bank_accounts"]) or "[]"):
+        digitos = re.sub(r"\D", "", str(c.get("account") or ""))
+        if len(digitos) >= 8 and digitos not in tengo:
+            tengo.add(digitos)
+            conn.execute(
+                "INSERT INTO cuentas_banco (banco, numero, cci, moneda, titular, created_at) VALUES (?,?,?,?,?,?)",
+                (c.get("bank_name") or "Banco", c["account"], c.get("cci"), "USD" if c.get("currency") == "USD" else "PEN", c.get("holder"), ahora()))
+
+
+def anotar(conn, quien, accion, detalle=""):
+    """Quién hizo qué con el dinero. Solo se agrega: no se edita ni se borra."""
+    conn.execute("INSERT INTO bitacora (quien, accion, detalle, created_at) VALUES (?,?,?,?)", (quien, accion, texto(detalle, 300), ahora()))
 
 
 _ESQUEMA = (
@@ -133,6 +157,16 @@ _ESQUEMA = (
     """CREATE TABLE IF NOT EXISTS conciliaciones (
       pago_id INTEGER PRIMARY KEY REFERENCES pagos(id), movimiento_id INTEGER NOT NULL REFERENCES movimientos_banco(id),
       hecho_por TEXT, created_at TEXT NOT NULL)""",
+    "CREATE INDEX IF NOT EXISTS ix_movimientos_fecha ON movimientos_banco(cuenta_id, fecha)",
+    "CREATE INDEX IF NOT EXISTS ix_conciliaciones_mov ON conciliaciones(movimiento_id)",
+    # Lo que dice el estado de cuenta oficial del mes; los movimientos dicen el resto
+    """CREATE TABLE IF NOT EXISTS estados_cuenta (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, cuenta_id INTEGER NOT NULL REFERENCES cuentas_banco(id), mes TEXT NOT NULL,
+      saldo_inicial INTEGER NOT NULL, saldo_final INTEGER NOT NULL, creado_por TEXT, updated_at TEXT NOT NULL, UNIQUE (cuenta_id, mes))""",
+    "CREATE TABLE IF NOT EXISTS reglas_banco (id INTEGER PRIMARY KEY AUTOINCREMENT, contiene TEXT NOT NULL UNIQUE, categoria TEXT NOT NULL)",
+    "CREATE TABLE IF NOT EXISTS bitacora (id INTEGER PRIMARY KEY AUTOINCREMENT, quien TEXT, accion TEXT NOT NULL, detalle TEXT, created_at TEXT NOT NULL)",
+    """CREATE TABLE IF NOT EXISTS entregas_contables (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, mes TEXT NOT NULL, nota TEXT, quien TEXT, created_at TEXT NOT NULL)""",
 )
 
 
@@ -142,13 +176,6 @@ def _migrar(conn):
             _insertar_pago(
                 conn, o["id"], None, centimos(o["amount"]), o["payment_method"], o["operation_number"], o["voucher_url"],
                 "confirmado" if o["status"] == "paid" else "por_verificar", "migracion", None,
-            )
-    fila = conn.execute("SELECT bank_accounts FROM payment_config WHERE id=1").fetchone()
-    for c in json.loads((fila and fila["bank_accounts"]) or "[]"):
-        if c.get("account"):
-            conn.execute(
-                "INSERT OR IGNORE INTO cuentas_banco (banco, numero, cci, moneda, titular, created_at) VALUES (?,?,?,?,?,?)",
-                (c.get("bank_name") or "Banco", c["account"], c.get("cci"), c.get("currency") or "PEN", c.get("holder"), ahora()),
             )
 
 
@@ -202,6 +229,7 @@ def registrar_pago(order_id, datos, quien):
         if monto > saldo:
             raise DatoInvalido("monto", f"El pedido solo debe S/ {saldo / 100:.2f}.")
         pago = _insertar_pago(conn, order_id, fecha, monto, datos["medio"], datos.get("operacion"), None, "confirmado", "panel", quien, datos.get("nota"))
+        anotar(conn, quien, "Pago registrado", f"ORD-{order_id:04d}: S/ {monto / 100:.2f}")
         _sincronizar(conn, order_id)
         return pago
 
@@ -230,8 +258,29 @@ def resolver_pago(pago_id, estado, datos, quien):
             "UPDATE pagos SET estado=?, fecha=?, operacion=?, nota=COALESCE(?, nota), registrado_por=?, updated_at=? WHERE id=?",
             (estado, fecha, operacion, texto(datos.get("nota"), 300) or None, quien, ahora(), pago_id),
         )
+        if estado != pago["estado"]:
+            anotar(conn, quien, f"Pago {estado.replace('_', ' ')}", f"ORD-{pago['order_id']:04d}: S/ {pago['monto'] / 100:.2f}")
         _sincronizar(conn, pago["order_id"])
         return pago["order_id"]
+
+
+def sin_fecha():
+    """Pagos anteriores a este sistema: no entran a ningún mes hasta que alguien diga cuándo fueron."""
+    return consultar(
+        "SELECT pg.id, pg.order_id, pg.monto, substr(o.created_at, 1, 10) pedido_at, o.course_title curso, p.nombres || ' ' || p.apellidos alumno "
+        "FROM pagos pg JOIN orders o ON o.id=pg.order_id JOIN personas p ON p.id=o.persona_id WHERE pg.fecha IS NULL AND pg.estado='confirmado' ORDER BY o.created_at")
+
+
+def poner_fechas(fechas, quien):
+    if not isinstance(fechas, dict) or not fechas:
+        raise DatoInvalido("", "Escribe al menos una fecha.")
+    with transaccion() as conn:
+        for pago_id, fecha in fechas.items():
+            fecha = fecha_valida(fecha)
+            if fecha > hoy():
+                raise DatoInvalido("", "Una fecha todavía no llega.")
+            conn.execute("UPDATE pagos SET fecha=?, updated_at=? WHERE id=? AND fecha IS NULL", (fecha, ahora(), int(pago_id)))
+        anotar(conn, quien, "Fechas de pago completadas", f"{len(fechas)} pagos")
 
 
 def marcar_pagado(order_id, quien):
@@ -304,7 +353,7 @@ def cobranzas():
 
 # Un comprobante deja de estar vigente cuando sus notas de crédito emitidas cubren todo su total
 _VIGENTES = """
-    SELECT l.order_id, c.id, c.tipo, c.serie, c.correlativo, c.estado, c.modo
+    SELECT l.order_id, c.id, c.tipo, c.serie, c.correlativo, c.estado, c.modo, c.origen
     FROM comprobante_lineas l JOIN comprobantes c ON c.id=l.comprobante_id
     WHERE c.tipo <> 'nota_credito' AND l.order_id IS NOT NULL AND c.total > (
       SELECT COALESCE(SUM(n.total),0) FROM comprobantes n WHERE n.ref_id=c.id AND n.estado='emitido')
