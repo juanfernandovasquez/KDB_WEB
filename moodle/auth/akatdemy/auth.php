@@ -71,13 +71,21 @@ class auth_plugin_akatdemy extends auth_plugin_base {
         redirect(new moodle_url('/auth/akatdemy/entrar.php', ['destino' => $destino]));
     }
 
-    /** Al salir del Moodle se vuelve a Mi cuenta, no al formulario de ingreso. */
+    /** Es una sola cuenta: salir del Moodle cierra también la web y el panel. */
     public function logoutpage_hook() {
-        global $redirect, $SESSION;
+        global $redirect;
 
-        if (self::lista() && !empty($SESSION->akatdemy)) {
-            $redirect = rtrim($this->config->sitio, '/') . '/index.html';
+        if (self::lista() && is_enabled_auth('akatdemy')) {
+            $redirect = self::salida();
         }
+    }
+
+    /** Dirección firmada, válida unos minutos, que cierra la sesión de la web en este navegador. */
+    public static function salida(): string {
+        $config = get_config('auth_akatdemy');
+        $momento = (string) time();
+        return rtrim($config->sitio, '/') . '/api/moodle/salida?t=' . $momento
+            . '&f=' . hash_hmac('sha256', 'salida:' . $momento, $config->secreto);
     }
 
     /** ¿Están la dirección de la web y el secreto? */

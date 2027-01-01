@@ -4483,6 +4483,16 @@ let currentAdminUserId = null;
     }
   };
 
+  // Si se salió desde la web, el Moodle u otra pestaña, esta también lo muestra
+  document.addEventListener("visibilitychange", async () => {
+    if (document.hidden || !adminInitialized || q("admin-auth")?.classList.contains("show")) return;
+    const res = await apiFetch("/auth/me").catch(() => null);
+    if (res?.status !== 401) return;
+    setText("admin-login-status", "Tu sesión se cerró. Ingresa otra vez para continuar.");
+    showAuthOverlay(true);
+    bindAuthHandlers();
+  });
+
   const bootstrapAuth = async () => {
     const ok = (await checkAuth()) || (await enterFromAccount());
     if (ok) {
@@ -4528,7 +4538,12 @@ let currentAdminUserId = null;
       if (!(await confirmLeave())) return;
       clearDirty();
       try {
-        await apiFetch("/auth/logout", { method: "POST" });
+        const res = await apiFetch("/auth/logout", { method: "POST" });
+        const { destino } = await res.json();
+        if (destino) {
+          location.assign(destino); // cierra también el Moodle y vuelve al panel
+          return;
+        }
       } catch (_) {}
       setAuthToken("");
       setCurrentAdminLabel("");

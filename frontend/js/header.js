@@ -35,9 +35,26 @@ async function hasSession() {
 async function applySession(session) {
   const persona = await session;
   if (!persona) return;
-  document.querySelectorAll('[data-equipo]').forEach((el) => { el.hidden = !persona.equipo; });
-  document.querySelectorAll('[data-sin-sesion]').forEach((el) => { el.hidden = true; });
-  document.querySelectorAll('[data-con-sesion]').forEach((el) => { el.hidden = false; });
+  showSession(persona);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) recheckSession(); });
+  window.addEventListener('pageshow', (ev) => { if (ev.persisted) recheckSession(); });
+}
+
+function showSession(persona) {
+  document.querySelectorAll('[data-equipo]').forEach((el) => { el.hidden = !persona?.equipo; });
+  document.querySelectorAll('[data-sin-sesion]').forEach((el) => { el.hidden = !!persona; });
+  document.querySelectorAll('[data-con-sesion]').forEach((el) => { el.hidden = !persona; });
+}
+
+// Si se salió desde el panel, el Moodle u otra pestaña, esta también lo muestra
+async function recheckSession() {
+  try {
+    const res = await fetch(`${window.API_BASE || ''}/api/cuenta`, { credentials: 'same-origin', cache: 'no-store' });
+    if (!res.ok) return;
+    const { persona } = await res.json();
+    if (!persona && document.getElementById('cu-salir')) location.reload(); // Mi cuenta tiene datos personales a la vista
+    else showSession(persona);
+  } catch (_) { /* sin conexión se deja como está */ }
 }
 
 function initHeaderEvents() {

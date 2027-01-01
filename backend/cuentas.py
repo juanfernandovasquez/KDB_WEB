@@ -241,13 +241,33 @@ def ingresar():
 
 @bp.post("/api/cuenta/salir")
 def salir():
+    return cerrar_todo(jsonify(destino=salida_del_moodle() or "/index.html"))
+
+
+def salida_del_moodle():
+    """La web y el panel terminan aquí su salida: cierra la sesión del Moodle y vuelve."""
+    return f"{moodle_service.MOODLE_BASE_URL}/auth/akatdemy/salir.php" if ingreso_unico() else None
+
+
+def cerrar_todo(respuesta):
+    """Es una sola cuenta: salir de un lado cierra la web y el panel en este navegador."""
     cdb.cerrar_sesion(request.cookies.get(COOKIE))
-    revoke_admin_session(request.cookies.get("admin_token") or "")  # salir es salir de todo
-    destino = f"{moodle_service.MOODLE_BASE_URL}/auth/akatdemy/salir.php" if ingreso_unico() else "/index.html"
-    respuesta = jsonify(destino=destino)
+    revoke_admin_session(request.cookies.get("admin_token") or "")
     respuesta.delete_cookie(COOKIE, path="/")
     respuesta.delete_cookie("admin_token", path="/")
     return respuesta
+
+
+@bp.get("/api/moodle/salida")
+def salida_desde_el_moodle():
+    """Quien sale del Moodle pasa por aquí. La firma evita que otra página cierre sesiones ajenas con un enlace."""
+    momento, firma = request.args.get("t", ""), request.args.get("f", "")
+    secreto = (os.environ.get("MOODLE_SSO_SECRET") or "").strip()
+    esperada = hmac.new(secreto.encode(), f"salida:{momento}".encode(), "sha256").hexdigest()
+    vigente = re.fullmatch(r"[0-9]{10}", momento) and abs(time.time() - int(momento)) <= 300
+    if not ingreso_unico() or not vigente or not hmac.compare_digest(esperada.encode(), firma.encode()):
+        return redirect("/cuenta.html")
+    return cerrar_todo(redirect("/index.html"))
 
 
 @bp.put("/api/cuenta")

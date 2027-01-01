@@ -414,6 +414,7 @@ def auth_desde_la_cuenta():
 
 
 def _abrir_panel(admin):
+    revoke_admin_session(request.cookies.get("admin_token") or "")  # una sola por navegador: al salir no queda otra abierta
     token, expires_at = create_admin_session(admin["id"], ttl_hours=app.config["ADMIN_SESSION_HOURS"])
     response = jsonify(token=token, expires_at=expires_at, admin=_admin_payload(admin))
     response.set_cookie(
@@ -435,15 +436,12 @@ def auth_me():
 
 
 @app.route("/auth/logout", methods=["POST"])
-@require_admin()
 def auth_logout():
-    token = _get_auth_token()
-    revoke_admin_session(token)
-    cuentas_db.cerrar_sesion(request.cookies.get(cuentas.COOKIE))  # es la misma cuenta: salir es salir de todo
-    response = jsonify(message="Sesion cerrada")
-    response.delete_cookie("admin_token", path="/")
-    response.delete_cookie(cuentas.COOKIE, path="/")
-    return response, 200
+    # Sin exigir sesión del panel: aunque haya vencido, salir también cierra la web y el Moodle
+    ensure_db()
+    revoke_admin_session(_get_auth_token())
+    salida = cuentas.salida_del_moodle()
+    return cuentas.cerrar_todo(jsonify(message="Sesion cerrada", destino=salida and f"{salida}?a=panel"))
 
 
 @app.route("/auth/admins", methods=["GET", "POST"])

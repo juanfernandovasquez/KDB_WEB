@@ -21,3 +21,19 @@ function auth_akatdemy_after_require_login() {
         redirect(new moodle_url('/auth/akatdemy/perfil.php', ['ver' => $ver]));
     }
 }
+
+/**
+ * «Salir» en una pestaña cuya sesión del Moodle ya venció: el Moodle no avisa a los métodos de ingreso,
+ * así que se cierra aquí la web. Sin esto volvería a entrar solo.
+ */
+function auth_akatdemy_after_config() {
+    global $CFG, $SCRIPT;
+
+    if ($SCRIPT !== '/login/logout.php' || CLI_SCRIPT || isloggedin()) {
+        return;
+    }
+    require_once($CFG->dirroot . '/auth/akatdemy/auth.php');
+    if (is_enabled_auth('akatdemy') && auth_plugin_akatdemy::lista()) {
+        redirect(auth_plugin_akatdemy::salida());
+    }
+}

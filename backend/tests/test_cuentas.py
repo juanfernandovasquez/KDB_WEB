@@ -257,6 +257,35 @@ def test_una_sola_cuenta_para_la_web_y_el_panel(web, enviados):
     assert otro.get("/api/cuenta").json["persona"] is None and otro.post("/auth/cuenta").status_code == 401
 
 
+def test_salir_de_un_lado_cierra_todos(web):
+    """Desde la web, el panel o el Moodle: el resultado es el mismo."""
+    import hashlib, hmac, time
+    models.create_admin_user("Equipo@x.pe", "clave-del-panel", role="super")
+
+    def firmada(momento, secreto="s" * 40):
+        f = hmac.new(secreto.encode(), f"salida:{momento}".encode(), hashlib.sha256).hexdigest()
+        return web.get(f"/api/moodle/salida?t={momento}&f={f}")
+
+    def abierta():
+        return web.get("/api/cuenta").json["persona"] is not None, web.get("/auth/me").status_code == 200
+
+    def entrar():
+        assert _panel(web, "equipo@x.pe", "clave-del-panel").status_code == 200 and abierta() == (True, True)
+
+    entrar()
+    primera = web.get_cookie("admin_token").value
+    entrar()  # otro ingreso en el mismo navegador no deja la anterior abierta
+    assert aplicacion.app.test_client().get("/auth/me", headers={"Authorization": f"Bearer {primera}"}).status_code == 401
+    assert firmada(int(time.time()), "otro").location.endswith("/cuenta.html")
+    assert firmada(int(time.time()) - 900).location.endswith("/cuenta.html")
+    assert web.get("/api/moodle/salida?t=ñ&f=ñ").status_code == 302 and abierta() == (True, True)
+    assert firmada(int(time.time())).location.endswith("/index.html") and abierta() == (False, False)
+    entrar()
+    assert web.post("/api/cuenta/salir", json={}).json["destino"].endswith("/salir.php") and abierta() == (False, False)
+    entrar()
+    assert web.post("/auth/logout").json["destino"].endswith("/salir.php?a=panel") and abierta() == (False, False)
+
+
 def test_quien_tenia_dos_contrasenas_no_queda_fuera(web, alumna):
     models.create_admin_user("ana@x.pe", "clave-del-panel")
     otro = aplicacion.app.test_client()
