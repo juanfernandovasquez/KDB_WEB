@@ -25,7 +25,7 @@ export function createExpensesSection({ apiFetch, escHtml }) {
       <td class="nowrap">${dia(g.fecha)}<br><span class="small muted">${ref(g.id)}</span></td>
       <td><strong>${escHtml(g.concepto)}</strong><br><span class="small muted">${escHtml([g.categoria, g.curso].filter(Boolean).join(", "))}</span></td>
       <td>${escHtml(g.proveedor || "")}${g.reembolsar_a ? `<br><span class="small muted">Reembolsar a ${escHtml(g.reembolsar_a)}</span>` : ""}</td>
-      <td>${escHtml(d.tipos[g.tipo_doc])}${g.numero_doc ? ` ${escHtml(g.numero_doc)}` : ""}<br>${archivos(g.archivos)}
+      <td>${escHtml(d.tipos[g.tipo_doc])}${g.numero_doc ? ` <span class="nowrap">${escHtml(g.numero_doc)}</span>` : ""}${g.archivos.length ? `<br>${archivos(g.archivos)}` : ""}
         ${g.observaciones.map((o) => `<br><span class="small bill-warn">${escHtml(o)}</span>`).join("")}</td>
       <td class="nowrap">${soles(g.monto)}${g.moneda === "USD" ? `<br><span class="small muted">${soles(g.monto_original, "USD")}</span>` : ""}${g.retencion ? `<br><span class="small muted">Retención ${soles(g.retencion)}</span>` : ""}</td>
       <td>${pill(ESTADO[g.estado])}<br><span class="small muted">${g.pago_id ? `${dia(g.pagado_at)}${g.movimiento_id ? ", está en el banco" : g.medio === "efectivo" ? ", en efectivo" : ", sin cruzar"}` : g.vence_at ? `Vence ${dia(g.vence_at)}` : ""}</span></td>

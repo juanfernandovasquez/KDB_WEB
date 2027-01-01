@@ -12,7 +12,7 @@ export function createAccountingSection({ apiFetch, escHtml, goTo }) {
     q("acc-month").max = d.hoy.slice(0, 7);
     const t = d.totales;
     const cifra = (titulo, valor, nota) => `<div><dt>${titulo}</dt><dd>${soles(valor)}</dd><dd class="small muted">${nota}</dd></div>`;
-    q("acc-totals").innerHTML = cifra("Ventas", t.ventas, `${d.documentos.ventas} comprobantes`) + cifra("Compras y gastos", t.compras, `${d.documentos.compras} documentos`)
+    q("acc-totals").innerHTML = cifra("Ventas", t.ventas, `Comprobantes: ${d.documentos.ventas}`) + cifra("Compras y gastos", t.compras, `Documentos: ${d.documentos.compras}`)
       + cifra("IGV por pagar, estimado", t.igv, `${soles(t.ventas_igv)} menos ${soles(t.compras_igv)}`) + cifra("Cobrado menos pagado", t.resultado, `${soles(t.cobrado)} menos ${soles(t.pagado)}`);
     const faltan = d.control.filter((c) => c.n);
     q("acc-control").innerHTML = faltan.length ? faltan.map((c) => `<li><div><strong>${escHtml(c.titulo)}${c.n > 1 ? `: ${c.n}` : ""}</strong><br><span class="small muted">${escHtml(c.ayuda)}</span></div><button type="button" class="ghost small-btn" data-go="${c.ir}">Resolver</button></li>`).join("")
@@ -20,7 +20,7 @@ export function createAccountingSection({ apiFetch, escHtml, goTo }) {
     const ultima = d.entregas[0];
     q("acc-delivery").textContent = !ultima ? "Todavía no se ha entregado al contador." : `Entregado el ${dia(ultima.created_at)} por ${ultima.quien}.${d.nuevos ? ` Después cambiaron ${d.nuevos} registros: conviene enviarlo otra vez.` : ""}`;
     q("acc-dates").hidden = !d.sin_fecha.length;
-    q("acc-dates-text").textContent = `${d.sin_fecha.length} pagos anteriores no tienen fecha, así que no entran a ningún mes.`;
+    q("acc-dates-text").textContent = `Pagos anteriores sin fecha: ${d.sin_fecha.length}. No entran a ningún mes hasta que la pongas.`;
     q("acc-year").innerHTML = d.anio.map((f) => `<tr><td><button type="button" class="link-btn" data-month="${f.mes}">${nombreMes(f.mes)}</button></td><td class="nowrap">${soles(f.totales.ventas)}</td><td class="nowrap">${soles(f.totales.compras)}</td>
       <td class="nowrap">${soles(f.totales.igv)}</td><td class="nowrap">${soles(f.totales.resultado)}</td><td>${f.faltan ? `${f.faltan} por completar` : "Completo"}</td><td>${f.entregado_at ? `${dia(f.entregado_at)}${f.nuevos ? ", con cambios" : ""}` : "Sin entregar"}</td></tr>`).join("");
     q("acc-courses").innerHTML = d.cursos.map((c) => `<tr><td>${escHtml(c.curso)}</td><td>${c.alumnos}</td><td class="nowrap">${soles(c.cobrado)}</td><td class="nowrap">${soles(c.gastado)}</td><td class="nowrap"><strong>${soles(c.cobrado - c.gastado)}</strong></td></tr>`).join("") || vacio(5, "Todavía no hay cursos.");
