@@ -231,6 +231,8 @@ Tablas principales:
 | `gastos`, `pagos_gasto`, `conciliaciones_gasto`, `proveedores`, `categorias_gasto` | Compras, su pago y su cruce con el banco |
 | `archivos` | Sustentos de gastos, comprobantes y estados de cuenta (el archivo va en `backend/data/documentos/`) |
 | `entregas_contables`, `bitacora`, `correos` | Meses entregados al contador, quién hizo qué y cada correo enviado |
+| `campanas`, `envios`, `avisos` | Correos masivos, cada envío y los avisos automáticos |
+| `interesados`, `correo_bajas`, `respuestas` | Interesados agregados a mano, bajas y respuestas a Contacto |
 | `emisor` | Datos fiscales del emisor (fila única) |
 | `db_migrations` | Registro de migraciones de una sola ejecución |
 
@@ -246,6 +248,26 @@ Las migraciones son inline en `db.py:init_db()`. Se ejecutan al iniciar la app c
 - Comprar sin sesión crea el perfil y envía una invitación; no cambia los datos de una cuenta que ya existe.
 - **Ingreso único al Moodle:** plugin `moodle/auth/akatdemy` y tema `moodle/theme/akatdemy` (se copian al servidor del Moodle, `104.248.235.172:/var/www/moodle_1click`). `entrar.php` → `/api/cuenta/moodle` → código de un solo uso (60 s) → `/api/moodle/canje` con `MOODLE_SSO_SECRET`. Sin ese secreto todo sigue como antes: claves del Moodle por correo. Los administradores del Moodle entran con `/login/index.php?manual=1`.
 - Pruebas: `cd backend && venv/Scripts/python -m pytest tests` (base temporal; no tocan correo, Moodle ni producción).
+
+---
+
+## Una persona, una cuenta (`equipo.py`)
+
+- El mismo correo y contraseña sirven en la web, el Moodle y el panel. `admin_users` es solo el permiso (rol, activo) de una persona, por `persona_id`. El alta pide correo y nombre, nunca contraseña.
+- `equipo.ingresar()` es la única comprobación de contraseña. La que alguien tenía antes en el panel le sirve hasta que usa la de su cuenta. `equipo.reconocer()` halla a la persona aunque solo exista en el Moodle o en el panel.
+- Al panel se pasa desde la web si la contraseña se escribió hace menos de 8 horas (`/auth/cuenta`). Salir en un lado cierra ambos. Administrar el Moodle desde la web exige ser `super`.
+- Solo un `super` cambia el correo o bloquea a alguien del equipo. Siempre queda un `super` activo.
+
+---
+
+## Público y comunicaciones (`comunicaciones.py`, `correo.py`)
+
+- **Público:** una fila por correo, calculada de personas, pedidos, empresas, suscriptores, contacto e `interesados`. No hay lista aparte que sincronizar.
+- **Todo correo se arma con `correo.armar()`** y sale por `correo.enviar()`. Imágenes solo por https; los medios de pago salen de `medios_de_pago()`, los mismos que ve la página de pago.
+- **Nada sale sin una persona:** una campaña se confirma con el número exacto de destinatarios que se revisó. Los avisos nacen apagados. Los recordatorios de pago nunca salen solos: esperan en «Por aprobar».
+- Cada fila de `envios` se reserva antes de salir. Lo que quedó a medias no se repite; una campaña interrumpida se continúa a mano. Límite: `CORREO_DIARIO` (300) menos 60 reservados para accesos y comprobantes.
+- Las bajas (`correo_bajas`) valen para campañas y para el aviso «Terminó»; no para pagos, accesos ni comprobantes. Un disparador las iguala con `personas.acepta_comunicaciones`.
+- Avisos: `kdbweb-avisos.timer` corre `comunicaciones.py` a las 9:00 de Perú. Panel: `comunicaciones.js`.
 
 ---
 

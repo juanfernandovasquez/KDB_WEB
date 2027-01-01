@@ -304,13 +304,18 @@
     document.getElementById('datos-alumno').classList.add('hidden');
     document.getElementById('pagar-cuenta').textContent = `Te inscribes como ${persona.nombres} ${persona.apellidos}, con el correo ${persona.email}.`;
     const dni = document.getElementById('taxpayer_id_boleta');
-    if (persona.tipo_doc === 'DNI' && persona.num_doc && !dni.value) dni.value = persona.num_doc;
+    if (persona.num_doc && !dni.value) {
+      dni.value = persona.num_doc;
+      document.getElementById('taxpayer_doc_type').value = persona.tipo_doc || 'DNI';
+    }
     document.getElementById('grupo-celular').hidden = !!persona.celular;
     // Su última factura: la misma empresa, lista para usar
     const { tipo, ruc: suRuc, razon_social: suRazon } = persona.facturacion || {};
     if (suRuc && !ruc.value) { ruc.value = suRuc; razon.value = razonPuesta = suRazon; }
     if (suRuc && tipo === 'factura') document.querySelector('input[name="comprobante_type"][value="factura"]').click();
   }
+
+  const numeroDoc = () => document.getElementById('taxpayer_id_boleta').value.replace(/[\s.-]/g, '').toUpperCase();
 
   // ── Validation ──────────────────────────────────────────────────────────────
   function validate() {
@@ -349,9 +354,10 @@
     }
 
     if (!isFact) {
-      const dni = (document.getElementById('taxpayer_id_boleta')?.value || '').replace(/\D/g, '');
-      if (!dni || dni.length !== 8) {
-        setField('taxpayer_id_boleta', false, 'err-taxpayer-boleta', 'Ingresa tu DNI (8 dígitos).');
+      const esDni = document.getElementById('taxpayer_doc_type').value === 'DNI';
+      const doc = numeroDoc();
+      if (!(esDni ? /^\d{8}$/ : /^[A-Z0-9]{6,15}$/).test(doc)) {
+        setField('taxpayer_id_boleta', false, 'err-taxpayer-boleta', esDni ? 'El DNI tiene 8 dígitos.' : 'Revisa el número de tu documento.');
         ok = false;
       }
     } else {
@@ -409,6 +415,7 @@
             student_email:      correoAlumno(),
             comprobante_type:   isFact ? 'factura' : 'boleta',
             taxpayer_id,
+            taxpayer_doc_type:  document.getElementById('taxpayer_doc_type').value,
             taxpayer_name,
             payment_method:     medio?.clave,
             operation_number:   medio?.clave === 'tarjeta' ? undefined : document.getElementById('operation_number').value.trim() || undefined,

@@ -1354,3 +1354,18 @@ details.more > summary p { margin-top: 3px; color: var(--muted); font-size: 13px
 
 .pay-state { margin: 4px 0 0; }
 .pay-state.is-missing { color: #8a5a12; font-weight: 600; }
+
+/* Comunicaciones */
+.mail-dialog { width: min(720px, calc(100vw - 40px)); }
+.mail-frame { display: block; width: 100%; height: 460px; margin-top: 12px; border: 1px solid var(--border); border-radius: var(--r-xs); background: #fff; }
+.mail-actions { margin-top: 16px; justify-content: flex-start; }
+.mail-who { max-height: none; }
+.mail-list { margin-top: 16px; }
+.mail-list summary { cursor: pointer; color: var(--navy); font-weight: 600; }
+.mail-list .bill-list { max-height: 260px; overflow-y: auto; }
+.mail-pick { display: flex; align-items: flex-start; gap: 12px; }
+.mail-pick input { flex: none; width: 18px; height: 18px; margin: 3px 0 0; }
+.mail-quote { margin: 12px 0 18px; padding: 14px 16px; border-radius: var(--r-xs); background: #f5f7fa; white-space: pre-line; overflow-wrap: anywhere; }
+.mail-cut { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; max-width: 46ch; }
+.ui-dialog textarea { width: 100%; }
+.student-mails { max-height: 220px; overflow-y: auto; }

@@ -94,6 +94,30 @@
     return [`Falta pagar ${soles(p.saldo)}`, 'espera'];
   }
 
+  function formConstancia(p) {
+    const form = crear('form', 'cu-constancia');
+    form.innerHTML = `<h3>Envía la constancia de tu pago</h3><div class="campo"><label>Foto o PDF <input type="file" name="file" accept="image/*,application/pdf" required /></label></div>
+      <div class="campo"><label>N.º de operación <input type="text" name="operacion" maxlength="40" autocomplete="off" /></label></div><p class="ac-aviso" role="alert" hidden></p><button type="submit" class="ac-btn">Enviar constancia</button>`;
+    form.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const boton = form.querySelector('button');
+      const aviso = form.querySelector('.ac-aviso');
+      aviso.hidden = true;
+      boton.disabled = true;
+      try {
+        if (!form.elements.file.files.length) throw new Error('Elige la foto o el PDF de tu constancia.');
+        await llamar(`/pedidos/${p.id}/constancia`, 'POST', new FormData(form));
+        location.reload();
+      } catch (err) {
+        aviso.textContent = err.message;
+        aviso.hidden = false;
+        boton.disabled = false;
+      }
+    });
+    form.noValidate = true;
+    return form;
+  }
+
   function filaPago(p) {
     const el = crear('article', 'cu-compra');
     const [estado, clase] = estadoDe(p);
@@ -102,6 +126,7 @@
     el.append(crear('h2', '', p.titulo), crear('p', 'monto', soles(p.total)),
       crear('p', '', `${p.ref}, ${fecha(p.fecha)}${p.empresa ? `, factura a ${p.empresa}` : ''}`), crear('p', `cu-estado ${clase}`, estado));
     if (p.pagos.length) el.append(lista);
+    if (['debe', 'parcial', 'vencido'].includes(p.estado)) el.append(formConstancia(p));
     return el;
   }
 

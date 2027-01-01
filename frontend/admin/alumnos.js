@@ -68,8 +68,9 @@ export function createStudentsSection({ apiFetch, escHtml, openOrders }) {
       || '<li class="muted small">No tiene documentos.</li>';
   }
 
-  function showHistory({ cursos, pedidos, moodle, documentos }) {
+  function showHistory({ cursos, pedidos, moodle, documentos, correos }) {
     showDocuments(documentos);
+    q("student-mails").innerHTML = correos.map((c) => `<li><span>${escHtml(c.asunto)}</span><span class="small muted">${c.created_at.slice(0, 10).split("-").reverse().join("/")}${c.enviado ? "" : ", no salió"}</span></li>`).join("") || '<li class="muted small">Todavía no le enviamos ninguno.</li>';
     q("student-courses").innerHTML = cursos.map((c) => `<li>
       <div><strong>${escHtml(c.titulo)}</strong><br><span class="small muted">${[
         c.vigente ? (c.fin ? `Acceso hasta el ${day(c.fin)}` : "Acceso sin límite") : c.fin ? `Terminó el ${day(c.fin)}` : "Sin acceso",

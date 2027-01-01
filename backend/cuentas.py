@@ -22,6 +22,7 @@ import equipo
 import moodle_service
 import perfil
 from cobranza_db import cobranzas
+from cobranza_db import consultar
 from ecosistema import ingreso_unico
 from models import revoke_admin_session
 from s3_service import upload_file_object
@@ -454,7 +455,8 @@ def registrar(app, require_admin):
             return jsonify(error="No existe esa cuenta"), 404
         persona["tiene_clave"] = bool(persona.pop("password_hash"))
         return jsonify(persona=persona, cursos=ecosistema.cursos_de(persona, 60), pedidos=[o for o in cobranzas() if o["persona_id"] == persona_id],
-                       documentos=perfil.documentos_de(persona_id), moodle=ingreso_unico())
+                       documentos=perfil.documentos_de(persona_id), moodle=ingreso_unico(),
+                       correos=consultar("SELECT asunto, enviado, created_at FROM correos WHERE persona_id=? ORDER BY id DESC LIMIT 40", (persona_id,)))
 
     @bp.post("/api/admin/personas/<int:persona_id>/documentos")
     @require_admin()

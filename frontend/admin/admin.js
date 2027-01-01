@@ -1,13 +1,14 @@
 import { confirmDialog, initUi, promptDialog, repTools, toast } from "./ui.js?v=20261231";
-import { createStudentsSection } from "./alumnos.js?v=20270104";
+import { createStudentsSection } from "./alumnos.js?v=20270105";
 import { createProfileSection } from "./perfil.js?v=20270101";
-import { createBillingSections } from "./cobranza.js?v=20270104";
+import { createBillingSections } from "./cobranza.js?v=20270105";
 import { createExpensesSection } from "./gastos.js?v=20270103";
 import { createBanksSection } from "./bancos.js?v=20270102";
 import { createAccountingSection } from "./contabilidad.js?v=20270103";
 import { createHealthSection } from "./salud.js?v=20270102";
 import { createSearch } from "./buscador.js?v=20270102";
-import { createTodoSection } from "./inicio.js?v=20270102";
+import { createCommsSection } from "./comunicaciones.js?v=20270105";
+import { createTodoSection } from "./inicio.js?v=20270105";
 import { createCatalogEditor, createHomeEditor } from "./page-editors.js?v=20261231";
 
 (() => {
@@ -1048,14 +1049,6 @@ import { createCatalogEditor, createHomeEditor } from "./page-editors.js?v=20261
       history.pushState(state, "", url);
     }
   };
-let subsCache = [];
-let subsFiltered = [];
-let subsPage = 1;
-const subsPageSize = 10;
-let contactCache = [];
-let contactFiltered = [];
-let contactPage = 1;
-const contactPageSize = 10;
 let pubsCache = [];
 let pubsFiltered = [];
 let pubsPage = 1;
@@ -1431,25 +1424,6 @@ let currentAdminUserId = null;
     }
     await postPage(currentPage, payload);
     pageData = payload;
-  }
-
-  async function loadSubscriptions() {
-    const status = q("status-subs");
-    status.textContent = "Cargando...";
-    try {
-      const res = await apiFetch("/subscriptions");
-      if (!res.ok) {
-        status.textContent = "Error al cargar suscriptores";
-        return;
-      }
-      subsCache = (await res.json()) || [];
-      subsPage = 1;
-      applySubsFilters(true);
-      status.textContent = subsCache.length ? `${subsCache.length} suscriptores` : "Sin suscriptores";
-    } catch (err) {
-      console.error("Error cargando suscriptores", err);
-      status.textContent = "Error al cargar suscriptores";
-    }
   }
 
   // --- Publicaciones ---
@@ -2127,6 +2101,7 @@ let currentAdminUserId = null;
     }
     q('ac-price').value = course?.price || '';
     q('ac-original-price').value = course?.original_price || '';
+    q('ac-inicia').value = course?.inicia_el || '';
     q('ac-duration').value = course?.duration || '';
     q('ac-level').value = course?.level || 'Todos los niveles';
     q('ac-moodle-course-id').value = course?.moodle_course_id || '';
@@ -2207,6 +2182,7 @@ let currentAdminUserId = null;
       category_id: parseInt(q('ac-category').value) || null,
       price: parseFloat(q('ac-price').value) || 0,
       original_price: parseFloat(q('ac-original-price').value) || null,
+      inicia_el: q('ac-inicia').value,
       image_url: q('ac-image-url').value.trim() || null,
       video_url: q('ac-video-url').value.trim() || null,
       duration: q('ac-duration').value.trim(),
@@ -3286,214 +3262,6 @@ let currentAdminUserId = null;
 
 
 
-  function renderSubscriptions(list) {
-    const tbody = q("subs-body");
-    if (!tbody) return;
-    tbody.innerHTML = "";
-    const total = list.length;
-    const totalPages = Math.max(1, Math.ceil(total / subsPageSize));
-    if (subsPage > totalPages) subsPage = totalPages;
-    const start = (subsPage - 1) * subsPageSize;
-    const pageItems = list.slice(start, start + subsPageSize);
-
-    pageItems.forEach((sub) => {
-      const tr = document.createElement("tr");
-      tr.innerHTML = `
-        <td>${safe(sub.email)}</td>
-        <td>${safe(sub.created_at)}</td>
-        <td><button class="danger small-btn" data-action="delete-sub" data-id="${safe(sub.id)}">Eliminar</button></td>
-      `;
-      tbody.appendChild(tr);
-    });
-
-    const info = q("subs-page-info");
-    if (info) info.textContent = `Página ${subsPage} de ${totalPages}`;
-    const prev = q("subs-prev");
-    const next = q("subs-next");
-    if (prev) prev.disabled = subsPage <= 1;
-    if (next) next.disabled = subsPage >= totalPages;
-  }
-
-  function applySubsFilters(resetPage = false) {
-    if (resetPage) subsPage = 1;
-    const term = (q("subs-filter-email")?.value || "").toLowerCase().trim();
-    const start = q("subs-filter-start")?.value;
-    const end = q("subs-filter-end")?.value;
-    subsFiltered = subsCache.filter((sub) => {
-      const emailOk = !term || (sub.email || "").toLowerCase().includes(term);
-      let dateOk = true;
-      if (start) {
-        dateOk = dateOk && new Date(sub.created_at) >= new Date(start);
-      }
-      if (end) {
-        const endDate = new Date(end);
-        endDate.setDate(endDate.getDate() + 1);
-        dateOk = dateOk && new Date(sub.created_at) < endDate;
-      }
-      return emailOk && dateOk;
-    });
-    renderSubscriptions(subsFiltered);
-    const status = q("status-subs");
-    if (status) status.textContent = subsFiltered.length ? `${subsFiltered.length} suscriptores` : "Sin suscriptores";
-  }
-
-  function changeSubsPage(delta) {
-    const totalPages = Math.max(1, Math.ceil(subsFiltered.length / subsPageSize));
-    subsPage = Math.min(totalPages, Math.max(1, subsPage + delta));
-    renderSubscriptions(subsFiltered);
-  }
-
-  async function deleteSubscription(id) {
-    if (!(await confirmDialog("¿Eliminar este correo de la lista?"))) return;
-    const status = q("status-subs");
-    status.textContent = "Eliminando...";
-    const res = await apiFetch(`/subscriptions/${id}`, { method: "DELETE" });
-    if (!res.ok) {
-      status.textContent = "Error al eliminar";
-      return;
-    }
-    await loadSubscriptions();
-    status.textContent = "Eliminado";
-  }
-    async function exportSubscriptions() {
-      const status = q("status-subs");
-      status.textContent = "Exportando...";
-      try {
-        const data = subsFiltered.length ? subsFiltered : subsCache;
-      const rows = [["email", "created_at"], ...data.map((s) => [s.email, s.created_at])];
-      const csv = rows.map((r) => r.map((c) => `"${String(c || "").replace(/"/g, '""')}"`).join(",")).join("\n");
-      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = "suscriptores.csv";
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-      status.textContent = "Exportado";
-    } catch (err) {
-      console.error("Error exportando suscriptores", err);
-        status.textContent = "Error al exportar";
-      }
-    }
-
-    function truncateText(text, limit = 160) {
-      const s = (text || "").trim();
-      if (s.length <= limit) return s;
-      return s.slice(0, limit) + "...";
-    }
-
-    async function loadContactMessages() {
-      const status = q("status-contact");
-      if (status) status.textContent = "Cargando...";
-      try {
-        const res = await apiFetch("/api/contact?limit=500");
-        if (!res.ok) {
-          if (status) status.textContent = "Error al cargar mensajes";
-          return;
-        }
-        contactCache = (await res.json()) || [];
-        contactPage = 1;
-        applyContactFilters(true);
-        if (status) status.textContent = contactCache.length ? `${contactCache.length} mensajes` : "Sin mensajes";
-      } catch (err) {
-        console.error("Error cargando mensajes", err);
-        if (status) status.textContent = "Error al cargar mensajes";
-      }
-    }
-
-    function renderContactMessages(list) {
-      const tbody = q("contact-body");
-      if (!tbody) return;
-      tbody.innerHTML = "";
-      const total = list.length;
-      const totalPages = Math.max(1, Math.ceil(total / contactPageSize));
-      if (contactPage > totalPages) contactPage = totalPages;
-      const start = (contactPage - 1) * contactPageSize;
-      const pageItems = list.slice(start, start + contactPageSize);
-
-      pageItems.forEach((msg) => {
-        const created = msg.created_at ? new Date(msg.created_at) : null;
-        const createdText = created && !Number.isNaN(created.getTime())
-          ? created.toLocaleString("es-ES", { dateStyle: "medium", timeStyle: "short" })
-          : "";
-        const tr = document.createElement("tr");
-        tr.innerHTML = `
-          <td>${safe(msg.name)}</td>
-          <td>${safe(msg.email)}</td>
-          <td>${safe(msg.subject || "")}</td>
-          <td class="message">${safe(truncateText(msg.message))}</td>
-          <td>${safe(createdText)}</td>
-          <td><div class="row-actions"><button type="button" class="secondary small-btn" data-action="contact-view" data-id="${safe(msg.id)}">Ver</button>
-          <button type="button" class="danger small-btn" data-action="contact-delete" data-id="${safe(msg.id)}">Eliminar</button></div></td>
-        `;
-        tbody.appendChild(tr);
-      });
-
-      const info = q("contact-page-info");
-      if (info) info.textContent = `Página ${contactPage} de ${totalPages}`;
-      const prev = q("contact-prev");
-      const next = q("contact-next");
-      if (prev) prev.disabled = contactPage <= 1;
-      if (next) next.disabled = contactPage >= totalPages;
-    }
-
-    function applyContactFilters(resetPage = false) {
-      if (resetPage) contactPage = 1;
-      const term = getVal("contact-filter-text").toLowerCase();
-      const start = q("contact-filter-start")?.value;
-      const end = q("contact-filter-end")?.value;
-      contactFiltered = contactCache.filter((msg) => {
-        const textOk = [msg.name, msg.email, msg.subject].join(" ").toLowerCase().includes(term);
-        let dateOk = true;
-        if (start) {
-          const startDate = new Date(`${start}T00:00:00Z`);
-          dateOk = dateOk && new Date(msg.created_at) >= startDate;
-        }
-        if (end) {
-          const endDate = new Date(`${end}T23:59:59Z`);
-          dateOk = dateOk && new Date(msg.created_at) <= endDate;
-        }
-        return textOk && dateOk;
-      });
-      renderContactMessages(contactFiltered);
-      const status = q("status-contact");
-      if (status) status.textContent = contactFiltered.length ? `${contactFiltered.length} mensajes` : "Sin mensajes";
-    }
-
-    function changeContactPage(delta) {
-      const totalPages = Math.max(1, Math.ceil(contactFiltered.length / contactPageSize));
-      contactPage = Math.min(totalPages, Math.max(1, contactPage + delta));
-      renderContactMessages(contactFiltered);
-    }
-
-    async function exportContactMessages() {
-      const status = q("status-contact");
-      if (status) status.textContent = "Exportando...";
-      try {
-        const data = contactFiltered.length ? contactFiltered : contactCache;
-        const rows = [
-          ["name", "email", "phone", "subject", "message", "created_at", "status"],
-          ...data.map((m) => [m.name, m.email, m.phone, m.subject, m.message, m.created_at, m.status]),
-        ];
-        const csv = rows.map((r) => r.map((c) => `"${String(c || "").replace(/"/g, '""')}"`).join(",")).join("\n");
-        const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = "mensajes-contacto.csv";
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
-        if (status) status.textContent = "Exportado";
-      } catch (err) {
-        console.error("Error exportando mensajes", err);
-        if (status) status.textContent = "Error al exportar";
-      }
-    }
-
   function resetAdminForm() {
     currentAdminUserId = null;
     q("admin-user-panel").classList.add("hidden");
@@ -3582,29 +3350,6 @@ let currentAdminUserId = null;
       if (active) btn.setAttribute("aria-current", "page");
       else btn.removeAttribute("aria-current");
     });
-  }
-
-  function openContactModal(message) {
-    const modal = q("contact-modal");
-    const meta = q("contact-modal-meta");
-    const body = q("contact-modal-message");
-    if (!modal || !meta || !body) return;
-    const parts = [];
-    if (message.name) parts.push(message.name);
-    if (message.email) parts.push(`<${message.email}>`);
-    if (message.phone) parts.push(message.phone);
-    if (message.subject) parts.push(`• ${message.subject}`);
-    meta.textContent = parts.join(" ");
-    body.textContent = message.message || "";
-    modal.classList.remove("hidden");
-    modal.setAttribute("aria-hidden", "false");
-  }
-
-  function closeContactModal() {
-    const modal = q("contact-modal");
-    if (!modal) return;
-    modal.classList.add("hidden");
-    modal.setAttribute("aria-hidden", "true");
   }
 
   // --- Publicaciones admin UI helpers
@@ -3809,6 +3554,9 @@ let currentAdminUserId = null;
   });
   todo.init();
 
+  const comms = createCommsSection({ apiFetch, escHtml, openStudent: (id) => students.open(id).catch((err) => toast(err.message, "error")) });
+  comms.init();
+
   const SECTIONS = {
     inicio: { el: "inicio-section", title: "Pendientes", desc: "El dinero de hoy y lo que espera tu atención.", load: todo.load },
     home: { el: "home-section", title: "Portada", desc: "Textos y fotos de la página de inicio.", view: "index.html", load: homeEditor.load, save: homeEditor.save },
@@ -3829,8 +3577,9 @@ let currentAdminUserId = null;
     contabilidad: { el: "contabilidad-section", title: "Contabilidad", desc: "Cómo va el mes y qué falta para entregarlo al contador.", load: accounting.load },
     salud: { el: "salud-section", title: "Salud", desc: "Estado de la página, los datos y las comunicaciones.", load: health.load },
     pagos: { el: "pagos-section", title: "Medios de pago", desc: "Cómo pagan los alumnos.", load: loadPagosAdmin, save: savePagosAdmin },
-    contacto: { el: "contact-section", title: "Contacto", desc: "Mensajes enviados desde el formulario del sitio.", load: loadContactMessages },
-    subs: { el: "subs-section", title: "Suscriptores", desc: "Correos registrados en el boletín.", load: loadSubscriptions },
+    contacto: { el: "contact-section", title: "Contacto", desc: "Lo que escriben desde la web y sus respuestas.", load: comms.loadMensajes },
+    publico: { el: "publico-section", title: "Público", desc: "Alumnos, empresas e interesados en una sola lista, sin repetir.", load: comms.loadPublico },
+    comunicaciones: { el: "comunicaciones-section", title: "Comunicaciones", desc: "Campañas y avisos por correo. Nada sale sin que lo actives o lo confirmes.", load: comms.loadComunicaciones },
     company: { el: "company-section", title: "Empresa y redes", desc: "Datos de contacto y enlaces que aparecen en todo el sitio.", view: "index.html", load: loadCompany, save: saveCompany },
     paginas: { el: "paginas-section", title: "Páginas visibles", desc: "Elige qué páginas pueden abrir los visitantes.", load: loadPageVisibility, save: savePageVisibility },
     usuarios: { el: "users-section", title: "Usuarios", desc: "Personas con acceso a este panel. Cada una entra con su misma cuenta de la web.", load: loadUsersSection },
@@ -4603,30 +4352,6 @@ let currentAdminUserId = null;
     const actionTarget = ev.target.closest('[data-action]');
     if (!actionTarget) return;
     const action = actionTarget.dataset.action;
-    if (action === 'contact-view') {
-      const id = Number(actionTarget.dataset.id);
-      const message = contactCache.find((m) => Number(m.id) === id);
-      if (message) openContactModal(message);
-      return;
-    }
-    if (action === 'contact-delete') {
-      const id = Number(actionTarget.dataset.id);
-      if (!id) return;
-      if (!(await confirmDialog('¿Eliminar este mensaje?'))) return;
-      const status = q("status-contact");
-      if (status) status.textContent = "Eliminando...";
-      apiFetch(`/api/contact/${id}`, { method: "DELETE" })
-        .then((res) => {
-          if (!res.ok) throw new Error("Error");
-          contactCache = contactCache.filter((m) => Number(m.id) !== id);
-          applyContactFilters(true);
-          if (status) status.textContent = "Mensaje eliminado";
-        })
-        .catch(() => {
-          if (status) status.textContent = "Error al eliminar";
-        });
-      return;
-    }
     if (action === 'kdbweb-edit') {
       const slug = actionTarget.dataset.slug;
       const entry = kdbwebEntries.find((item) => item.slug === slug);
@@ -4883,47 +4608,6 @@ let currentAdminUserId = null;
       cont.insertAdjacentHTML("beforeend", teamCard(m, cont.children.length));
       initTeamDescriptionEditors(cont);
     });
-    bind("refresh-subs", () => {
-      loadSubscriptions();
-    });
-    bind("export-subs", () => {
-      exportSubscriptions();
-    });
-    ["subs-filter-email", "subs-filter-start", "subs-filter-end"].forEach((id) => {
-      const el = q(id);
-      if (el) el.addEventListener("input", () => applySubsFilters(true));
-    });
-    bind("subs-filter-clear", () => {
-      ["subs-filter-email", "subs-filter-start", "subs-filter-end"].forEach((id) => {
-        const el = q(id);
-        if (el) el.value = "";
-      });
-      applySubsFilters(true);
-    });
-    bind("subs-prev", () => changeSubsPage(-1));
-    bind("subs-next", () => changeSubsPage(1));
-    bind("refresh-contact", () => {
-      loadContactMessages();
-    });
-    bind("export-contact", () => {
-      exportContactMessages();
-    });
-    ["contact-filter-text", "contact-filter-start", "contact-filter-end"].forEach((id) => {
-      const el = q(id);
-      if (el) el.addEventListener("input", () => applyContactFilters(true));
-      if (el && el.tagName === "SELECT") el.addEventListener("change", () => applyContactFilters(true));
-    });
-    bind("contact-filter-clear", () => {
-      ["contact-filter-text", "contact-filter-start", "contact-filter-end"].forEach((id) => {
-        const el = q(id);
-        if (el) el.value = "";
-      });
-      applyContactFilters(true);
-    });
-    bind("contact-prev", () => changeContactPage(-1));
-    bind("contact-next", () => changeContactPage(1));
-    bind("contact-modal-close", closeContactModal);
-    bind("contact-modal-backdrop", closeContactModal);
     bind("ac-student-modal-close", () => q("ac-student-modal")?.classList.add("hidden"));
     q("ac-student-modal")?.addEventListener("click", e => { if (e.target === q("ac-student-modal")) q("ac-student-modal").classList.add("hidden"); });
 
@@ -5265,19 +4949,8 @@ let currentAdminUserId = null;
       if (ev.key === "Escape" && !document.querySelector("dialog[open]")) {
         document.querySelectorAll(".modal-overlay:not(.hidden)").forEach((modal) => modal.classList.add("hidden"));
         closeMediaModal();
-        closeContactModal();
       }
     });
-
-    const subsBody = q("subs-body");
-    if (subsBody) {
-      subsBody.addEventListener("click", (ev) => {
-        if (ev.target.dataset.action === "delete-sub") {
-          const id = ev.target.dataset.id;
-          deleteSubscription(id);
-        }
-      });
-    }
 
     const kdbwebTree = q("kdbweb-tree");
     if (kdbwebTree) {

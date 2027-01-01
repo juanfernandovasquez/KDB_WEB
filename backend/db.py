@@ -1178,9 +1178,11 @@ def ensure_db():
         from equipo import crear_tablas as crear_equipo
 
         crear_equipo()
+        from comunicaciones import crear_tablas as crear_comunicaciones
         from perfil import crear_tablas as crear_perfil
 
         crear_perfil()
+        crear_comunicaciones()
         from gastos import crear_tablas as crear_gastos
 
         crear_gastos()

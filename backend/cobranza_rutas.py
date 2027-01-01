@@ -6,6 +6,7 @@ import bancos
 import busqueda
 import cobranza_db as cob
 import comprobantes as comp
+import comunicaciones
 import consulta_documento
 import contabilidad
 import gastos
@@ -316,4 +317,5 @@ def registrar(app, require_admin, matricular):
     def buscar():
         return jsonify(resultados=busqueda.buscar(request.args.get("q", "")[:80]))
 
+    comunicaciones.registrar(app, ruta, quien, _datos)
     app.register_blueprint(bp)

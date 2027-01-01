@@ -163,7 +163,7 @@ export function createBillingSections({ apiFetch, escHtml, goTo }) {
           const p = libres.find((x) => x.id === Number(f.pedido.value));
           const factura = f.tipo.value === "factura";
           const suyo = String(p?.taxpayer_id || "");
-          f.cliente_tipo_doc.value = (!suyo && p?.tipo_doc) || "DNI";
+          f.cliente_tipo_doc.value = (!suyo && (p?.taxpayer_doc_type || p?.tipo_doc)) || "DNI";
           f.cliente_doc.value = factura ? p?.ruc || (suyo.length === 11 ? suyo : "") : suyo.length === 11 ? p.num_doc || "" : suyo || p?.num_doc || "";
           f.cliente_nombre.value = !p ? "" : factura ? p.empresa || (suyo.length === 11 && p.taxpayer_name) || "" : (suyo.length !== 11 && p.taxpayer_name) || p.alumno;
           f.cliente_direccion.value = (factura && p?.empresa_direccion) || "";

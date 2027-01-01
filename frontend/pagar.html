@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="./css/style.css?v=20261231" />
   <link rel="stylesheet" href="./css/header.css?v=20261231b" />
   <link rel="stylesheet" href="./css/footer.css?v=20261231" />
-  <link rel="stylesheet" href="./css/pagar.css?v=20270104" />
+  <link rel="stylesheet" href="./css/pagar.css?v=20270105" />
 </head>
 <body data-page="academia" data-header-solid="true">
   <div id="site-header"></div>
@@ -122,9 +122,11 @@
             <!-- Boleta: solo DNI -->
             <div id="comp-boleta-fields">
               <div class="form-group">
-                <label for="taxpayer_id_boleta">DNI *</label>
-                <input type="text" id="taxpayer_id_boleta" name="taxpayer_id_boleta"
-                       inputmode="numeric" maxlength="8" placeholder="12345678" />
+                <label for="taxpayer_doc_type">Documento de identidad *</label>
+                <div class="doc-doble">
+                  <select id="taxpayer_doc_type"><option value="DNI">DNI</option><option value="CE">Carné de extranjería</option><option value="PASAPORTE">Pasaporte</option></select>
+                  <input type="text" id="taxpayer_id_boleta" name="taxpayer_id_boleta" aria-label="Número de documento" maxlength="15" autocomplete="off" />
+                </div>
                 <span class="field-error" id="err-taxpayer-boleta"></span>
               </div>
             </div>
@@ -315,6 +317,6 @@
   <script src="./js/header.js?v=20270104"></script>
   <script src="./js/footer.js?v=20261231"></script>
   <script src="./js/sesion.js?v=20261231b"></script>
-  <script src="./js/pagar.js?v=20270104"></script>
+  <script src="./js/pagar.js?v=20270105"></script>
 </body>
 </html>

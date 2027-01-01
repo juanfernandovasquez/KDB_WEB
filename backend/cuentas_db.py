@@ -124,7 +124,7 @@ def crear_tablas():
             )
             """
         )
-        for col in ("persona_id INTEGER REFERENCES personas(id)", "empresa_id INTEGER REFERENCES empresas(id)"):
+        for col in ("persona_id INTEGER REFERENCES personas(id)", "empresa_id INTEGER REFERENCES empresas(id)", "taxpayer_doc_type TEXT"):
             try:
                 conn.execute(f"ALTER TABLE orders ADD COLUMN {col}")
             except sqlite3.OperationalError:
@@ -455,7 +455,8 @@ def vincular_pedido(conn, order_id, pedido, persona_id=None, origen="compra"):
                 (email, nombres or email.split("@")[0], apellidos, pedido.get("celular"), origen, int(por_revisar), creado, ahora()),
             ).lastrowid
 
-    documento = re.sub(r"\D", "", str(pedido.get("taxpayer_id") or ""))
+    tipo_doc = pedido.get("taxpayer_doc_type") or "DNI"
+    documento = re.sub(r"[^A-Z0-9]" if tipo_doc != "DNI" else r"\D", "", str(pedido.get("taxpayer_id") or "").upper())
     empresa_id = None
     if pedido.get("comprobante_type") == "factura" and ruc_valido(documento):
         conn.execute(
@@ -466,17 +467,17 @@ def vincular_pedido(conn, order_id, pedido, persona_id=None, origen="compra"):
     elif (
         datos_confiables
         and pedido.get("comprobante_type") == "boleta"
-        and len(documento) == 8
+        and (len(documento) == 8 if tipo_doc == "DNI" else len(documento) >= 6)
         # La boleta puede ir a nombre de otro: solo es su DNI si lleva su mismo nombre
         and _sin_tildes(pedido.get("taxpayer_name")) == _sin_tildes(pedido.get("student_name"))
     ):
         conn.execute(
-            "UPDATE OR IGNORE personas SET tipo_doc='DNI', num_doc=? WHERE id=? AND num_doc IS NULL",
-            (documento, persona_id),
+            "UPDATE OR IGNORE personas SET tipo_doc=?, num_doc=? WHERE id=? AND num_doc IS NULL",
+            (tipo_doc, documento, persona_id),
         )
     if datos_confiables and pedido.get("celular"):
         conn.execute("UPDATE personas SET celular=? WHERE id=? AND celular IS NULL", (pedido["celular"], persona_id))
-    conn.execute("UPDATE orders SET persona_id=?, empresa_id=? WHERE id=?", (persona_id, empresa_id, order_id))
+    conn.execute("UPDATE orders SET persona_id=?, empresa_id=?, taxpayer_doc_type=? WHERE id=?", (persona_id, empresa_id, None if empresa_id else pedido.get("taxpayer_doc_type"), order_id))
     return persona_id
 
 

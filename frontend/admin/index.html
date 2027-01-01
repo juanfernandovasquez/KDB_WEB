@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
   <title>Panel | Akatdemy</title>
-  <link rel="stylesheet" href="./admin.css?v=20270104">
+  <link rel="stylesheet" href="./admin.css?v=20270105">
 </head>
 <body>
   <div class="layout">
@@ -41,10 +41,11 @@
           <li><button type="button" data-page="contabilidad"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M8 6h8v3H8zM8 13h2M14 13h2M8 17h2M14 17h2"/></svg><span>Contabilidad</span></button></li>
           <li><button type="button" data-page="pagos"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10l9-6 9 6zM5 10v8M10 10v8M14 10v8M19 10v8M3 21h18"/></svg><span>Medios de pago</span></button></li>
         </ul>
-        <p class="nav-label">Mensajes</p>
+        <p class="nav-label">Público y mensajes</p>
         <ul>
           <li><button type="button" data-page="contacto"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3.500 7l8.500 6 8.500-6"/></svg><span>Contacto</span></button></li>
-          <li><button type="button" data-page="subs"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v12H9l-5 4z"/></svg><span>Suscriptores</span></button></li>
+          <li><button type="button" data-page="publico"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.500"/><path d="M2.500 20a6.500 6.500 0 0 1 13 0M18 8v6M15 11h6"/></svg><span>Público</span></button></li>
+          <li><button type="button" data-page="comunicaciones"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4h4l8 5V5L7 10zM19 9a4 4 0 0 1 0 6"/></svg><span>Comunicaciones</span></button></li>
         </ul>
         <p class="nav-label">Configuración</p>
         <ul>
@@ -974,6 +975,7 @@
                 <label>Duración total</label>
                 <input type="text" id="ac-duration" placeholder="Ej. 4 horas" />
               </div>
+<div class="field"><label for="ac-inicia">Primera clase</label><input type="date" id="ac-inicia"><p class="hint">Se ve en la página del curso y sirve para avisar que empieza pronto.</p></div>
               <div>
                 <label>Nivel</label>
                 <select id="ac-level" class="form-select">
@@ -1117,6 +1119,7 @@
             <div class="student-account" id="student-history">
               <h3>Cursos</h3><ul class="bill-list" id="student-courses"></ul>
               <h3>Compras</h3><ul class="bill-list" id="student-purchases"></ul>
+              <h3>Correos que le enviamos</h3><ul class="bill-list student-mails" id="student-mails"></ul>
               <h3>Documentos</h3><ul class="bill-list" id="student-documents"></ul>
               <div class="form-grid"><div class="field"><label for="student-doc-title">Nombre del documento</label><input id="student-doc-title" type="text" maxlength="120" placeholder="Certificado, contrato…"></div><div class="field"><label for="student-doc-file">Archivo PDF, JPG o PNG</label><input id="student-doc-file" type="file" accept="application/pdf,image/jpeg,image/png"></div></div>
               <button type="button" class="secondary small-btn" id="student-doc-add">Agregar documento</button>
@@ -1238,40 +1241,36 @@
 
       <section id="contact-section" class="hidden">
         <div class="card">
-          <div class="toolbar" data-no-dirty>
-            <input type="search" id="contact-filter-text" placeholder="Buscar por nombre, correo o asunto" aria-label="Buscar mensaje">
-            <label class="inline-date">Desde <input type="date" id="contact-filter-start"></label>
-            <label class="inline-date">Hasta <input type="date" id="contact-filter-end"></label>
-            <button type="button" class="ghost small-btn" id="contact-filter-clear">Limpiar</button>
-            <button type="button" class="ghost small-btn" id="refresh-contact">Actualizar</button>
-            <button type="button" class="secondary" id="export-contact">Exportar CSV</button></div>
-          <div class="table-responsive"><table class="subs-table contact-table"><thead><tr><th>Nombre</th><th>Correo</th><th>Asunto</th><th>Mensaje</th><th>Fecha</th><th>Acciones</th></tr></thead><tbody id="contact-body"></tbody></table></div>
-          <div class="table-foot"><span class="status" id="status-contact"></span><div class="subs-pagination"><button type="button" class="secondary small-btn" id="contact-prev">Anterior</button><span id="contact-page-info" class="small"></span><button type="button" class="secondary small-btn" id="contact-next">Siguiente</button></div></div>
+          <div class="toolbar" data-no-dirty><strong id="msg-count"></strong><input type="search" id="msg-search" placeholder="Buscar por nombre, correo o mensaje" aria-label="Buscar mensaje">
+            <select class="form-select" id="msg-state" aria-label="Estado"><option value="">Todos</option><option value="new">Por responder</option><option value="atendido">Atendidos</option></select></div>
+          <div class="table-responsive"><table class="subs-table scroll-table"><thead><tr><th>De</th><th>Mensaje</th><th>Fecha</th><th>Estado</th><th>Acciones</th></tr></thead><tbody id="msg-body"></tbody></table></div>
         </div>
       </section>
 
-      <section id="subs-section" class="hidden">
-        <div class="notice"><span>El formulario del boletín ya no se muestra en el sitio. Aquí conservas los correos registrados y puedes exportarlos.</span></div>
+      <section id="publico-section" class="hidden">
         <div class="card">
-          <div class="toolbar" data-no-dirty>
-            <input type="search" id="subs-filter-email" placeholder="Buscar por correo" aria-label="Buscar por correo">
-            <label class="inline-date">Desde <input type="date" id="subs-filter-start"></label>
-            <label class="inline-date">Hasta <input type="date" id="subs-filter-end"></label>
-            <button type="button" class="ghost small-btn" id="subs-filter-clear">Limpiar</button>
-            <button type="button" class="ghost small-btn" id="refresh-subs">Actualizar</button>
-            <button type="button" class="secondary" id="export-subs">Exportar CSV</button></div>
-          <div class="table-responsive"><table class="subs-table">
-              <thead>
-                <tr>
-                  <th>Email</th>
-                  <th>Fecha</th>
-                  <th>Acciones</th>
-                </tr>
-              </thead>
-              <tbody id="subs-body"></tbody>
-            </table></div>
-          <div class="table-foot"><span class="status" id="status-subs"></span><div class="subs-pagination"><button type="button" class="secondary small-btn" id="subs-prev">Anterior</button><span id="subs-page-info" class="small"></span><button type="button" class="secondary small-btn" id="subs-next">Siguiente</button></div></div>
+          <div class="toolbar" data-no-dirty><strong id="pub-count"></strong><button type="button" class="cta" id="pub-add">Agregar interesados</button><button type="button" class="ghost" id="pub-export">Descargar lista</button></div>
+          <div class="toolbar" data-no-dirty><input type="search" id="pub-search" placeholder="Buscar por nombre, correo o curso" aria-label="Buscar en el público">
+            <select class="form-select" id="pub-type" aria-label="Relación"><option value="">Todos</option><option value="alumnos">Alumnos</option><option value="incompletos">No terminaron su compra</option><option value="cuentas">Tienen cuenta y aún no compran</option><option value="empresas">Empresas</option><option value="suscriptores">Suscriptores</option><option value="contactos">Escribieron</option><option value="interesados">Interesados</option></select></div>
+          <div class="table-responsive"><table class="subs-table scroll-table"><thead><tr><th>Persona o empresa</th><th>Relación</th><th>Cursos</th><th>Recibe novedades</th><th>Acciones</th></tr></thead><tbody id="pub-body"></tbody></table></div>
         </div>
+      </section>
+
+      <section id="comunicaciones-section" class="hidden">
+        <div class="tabs" role="tablist"><button type="button" role="tab" data-tab="com-tab-camp" aria-selected="true">Campañas</button><button type="button" role="tab" data-tab="com-tab-auto" aria-selected="false">Avisos automáticos</button><button type="button" role="tab" data-tab="com-tab-queue" aria-selected="false">Por aprobar <span class="todo-n" id="auto-queue-n" hidden></span></button></div>
+        <div class="tab-panel" id="com-tab-camp" role="tabpanel"><div class="card">
+          <div class="toolbar" data-no-dirty><button type="button" class="cta" id="camp-new">Nueva campaña</button><span class="small muted" id="camp-quota"></span></div>
+          <div class="table-responsive"><table class="subs-table scroll-table"><thead><tr><th>Campaña</th><th>Estado</th><th>Enviados</th><th>Acciones</th></tr></thead><tbody id="camp-body"></tbody></table></div>
+        </div></div>
+        <div class="tab-panel hidden" id="com-tab-auto" role="tabpanel"><div class="card">
+          <p class="small">Cada mañana se revisa quién cumple cada condición. Un aviso apagado no escribe a nadie.</p>
+          <div class="table-responsive"><table class="subs-table scroll-table"><thead><tr><th>Aviso</th><th>Estado</th><th>Le tocaría hoy a</th><th>Acciones</th></tr></thead><tbody id="auto-body"></tbody></table></div>
+        </div></div>
+        <div class="tab-panel hidden" id="com-tab-queue" role="tabpanel"><div class="card" data-no-dirty>
+          <p class="small">Recordatorios de pago. Mira cada correo, marca los que quieras enviar y confírmalos.</p>
+          <ul class="bill-list" id="auto-queue"></ul>
+          <div class="row-actions mail-actions" id="auto-queue-actions" hidden><button type="button" class="cta" id="auto-send">Enviar los marcados</button><button type="button" class="ghost" id="auto-drop">Descartar los marcados</button></div>
+        </div></div>
       </section>
 
       <section id="company-section" class="hidden">
@@ -1331,20 +1330,6 @@
       </main>
     </div>
   </div>
-
-  <div class="modal hidden" id="contact-modal" aria-hidden="true">
-        <div class="modal-backdrop" id="contact-modal-backdrop"></div>
-        <div class="modal-content" role="dialog" aria-modal="true" aria-label="Mensaje de contacto">
-          <div class="modal-head">
-            <h3 id="contact-modal-title">Mensaje</h3>
-            <button type="button" class="secondary small-btn" id="contact-modal-close">Cerrar</button>
-          </div>
-          <div class="modal-body">
-            <p class="small" id="contact-modal-meta"></p>
-            <div class="modal-message" id="contact-modal-message"></div>
-          </div>
-        </div>
-      </div>
 
   <div class="modal hidden" id="media-modal" aria-hidden="true">
         <div class="modal-backdrop" id="media-modal-backdrop"></div>
@@ -1653,7 +1638,7 @@
 
   <script src="../js/config.js"></script>
   <script src="../js/home.js?v=20261231"></script>
-  <script type="module" src="./admin.js?v=20270104"></script>
-  <script src="./katweb-admin.js?v=20261231b"></script>
+  <script type="module" src="./admin.js?v=20270105"></script>
+  <script src="./katweb-admin.js?v=20270105"></script>
 </body>
 </html>

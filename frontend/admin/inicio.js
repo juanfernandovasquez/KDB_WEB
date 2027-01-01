@@ -8,6 +8,8 @@ const dia = (epoch) => new Date(epoch * 1000).toLocaleDateString("es-PE", { day:
 
 // go: sección que muestra todo. item: "order" abre los pagos del pedido y "student" abre el perfil
 const GRUPOS = {
+  mensajes: { title: "Mensajes por responder", hint: "Escribieron desde la página de contacto.", item: "message", go: "contacto" },
+  recordatorios: { title: "Recordatorios de pago por aprobar", hint: "Míralos antes de que salgan.", item: "reminder", go: "comunicaciones" },
   por_verificar: { title: "Pagos por verificar", hint: "Compruébalos en el banco. Al confirmar, el alumno recibe su acceso.", item: "order", go: "cobranzas" },
   sin_matricula: { title: "Pagaron y no tienen acceso", hint: "La matrícula no se completó. Vuelve a intentarlo.", item: "enrol", go: "ordenes" },
   fuera_del_moodle: { title: "No figuran en el Moodle", hint: "Aquí consta su matrícula, pero el Moodle no la tiene.", item: "student", go: "ordenes" },
@@ -18,7 +20,7 @@ const GRUPOS = {
   gastos_sin_sustento: { title: "Gastos sin sustento", hint: "Al contador le faltará el número, el RUC o el archivo.", item: "expense", go: "gastos" },
   sin_comprobante: { title: "Pagos sin comprobante", hint: "Falta su boleta o factura.", item: "order", go: "cobranzas" },
 };
-const BOTON = { order: "Ver pagos", student: "Ver perfil", enrol: "Dar acceso", expense: "Ver gasto" };
+const BOTON = { order: "Ver pagos", student: "Ver perfil", enrol: "Dar acceso", expense: "Ver gasto", message: "Responder", reminder: "Ver recordatorio" };
 
 export function createTodoSection({ apiFetch, escHtml, goTo, openStudent, openOrder, openExpense }) {
   const abiertos = new Set();
@@ -78,7 +80,7 @@ export function createTodoSection({ apiFetch, escHtml, goTo, openStudent, openOr
         else if (b.dataset.todo === "enrol") await darAcceso(b);
         else {
           // Las ventanas viven en su sección: primero se abre esa
-          const [seccion, abrir] = { student: ["alumnos", openStudent], expense: ["gastos", openExpense] }[b.dataset.todo] || ["cobranzas", openOrder];
+          const [seccion, abrir] = { student: ["alumnos", openStudent], expense: ["gastos", openExpense], message: ["contacto", () => {}], reminder: ["comunicaciones", () => document.querySelector('[data-tab="com-tab-queue"]').click()] }[b.dataset.todo] || ["cobranzas", openOrder];
           await goTo(seccion);
           await abrir(Number(b.dataset.id));
         }

@@ -342,6 +342,8 @@ def pendientes():
     import bancos
     import gastos
 
+    listas["mensajes"] = cob.consultar("SELECT id order_id, name alumno, COALESCE(NULLIF(subject,''), substr(message,1,80)) curso FROM contact_messages WHERE status='new' ORDER BY id DESC")
+    listas["recordatorios"] = cob.consultar("SELECT id order_id, nombre alumno, json_extract(datos,'$.curso') curso FROM envios WHERE estado='por_aprobar' ORDER BY id")
     listas.update(gastos.por_atender())
     banco = cob.consultar(f"SELECT COUNT(*) n FROM movimientos_banco WHERE {bancos._PENDIENTE}")
     return {"listas": listas, "banco": banco[0]["n"], "dinero": _dinero(), "moodle": "sin_instalar" if conectado is None else "conectado" if conectado else "sin_respuesta"}

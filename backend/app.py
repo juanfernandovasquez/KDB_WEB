@@ -1,8 +1,8 @@
 import os
 import re
+import io
 import mimetypes
 from functools import wraps
-from email.message import EmailMessage
 
 from datetime import datetime
 from pathlib import Path
@@ -310,33 +310,9 @@ def _send_contact_email(payload):
     if missing:
         return False, f"Config de correo incompleta: {', '.join(missing)}"
 
-    name = (payload.get("name") or "").strip()
-    email = (payload.get("email") or "").strip().lower()
-    phone = (payload.get("phone") or "").strip()
-    subject = (payload.get("subject") or "").strip() or "Nuevo mensaje de contacto"
-    message = (payload.get("message") or "").strip()
-
-    msg = EmailMessage()
-    msg["Subject"] = f"[Web] {subject}"
-    msg["From"] = cfg["from"]
-    msg["To"] = cfg["to"]
-    if email:
-        msg["Reply-To"] = email
-    msg.set_content(
-        "\n".join(
-            [
-                "Nuevo mensaje desde el formulario web",
-                "",
-                f"Nombre: {name}",
-                f"Email: {email}",
-                f"Telefono: {phone or '-'}",
-                f"Asunto: {subject}",
-                "",
-                "Mensaje:",
-                message,
-            ]
-        )
-    )
+    msg = correo.correo_contacto({
+        "name": cuentas_db.texto(payload.get("name")), "email": (payload.get("email") or "").strip().lower(), "phone": cuentas_db.texto(payload.get("phone"), 40),
+        "subject": cuentas_db.texto(payload.get("subject")), "message": (payload.get("message") or "").strip()}, cfg["to"])
 
     try:
         correo.enviar(msg)
@@ -1678,7 +1654,9 @@ def api_course_by_slug(slug):
     course = fetch_course_by_slug(slug, published_only=True)
     if not course:
         return jsonify(error="Curso no encontrado"), 404
-    return jsonify(course)
+    from moodle_service import ENROLLMENT_DAYS
+
+    return jsonify(**course, dias_acceso=ENROLLMENT_DAYS)  # lo que de verdad dura la matrícula
 
 
 # ─── Payment config ──────────────────────────────────────────────────────────
@@ -2291,6 +2269,46 @@ def api_checkout_voucher_upload():
         return jsonify(error=str(exc)), 500
 
 
+@app.route("/api/cuenta/pedidos/<int:order_id>/constancia", methods=["POST"])
+def api_cuenta_constancia(order_id):
+    """El alumno envía la constancia de un pedido suyo que todavía debe. Queda por verificar."""
+    ensure_db()
+    if _is_rate_limited("contact"):
+        return jsonify(error="Demasiadas solicitudes"), 429
+    persona = cuentas.persona_actual()
+    if not persona:
+        return jsonify(error="Inicia sesión"), 401
+    pedido = next((o for o in cobranza_db.cobranzas() if o["id"] == order_id and o["persona_id"] == persona["id"]), None)
+    if not pedido:
+        return jsonify(error="No encontramos ese pedido"), 404
+    if pedido["estado"] not in ("debe", "parcial", "vencido"):
+        return jsonify(error="Ya recibimos tu constancia o tu pago."), 400
+    f = request.files.get("file")
+    if not f or (f.content_type or "") not in _ALLOWED_VOUCHER_TYPES:
+        return jsonify(error="Elige una foto o un PDF."), 400
+    crudo = f.read(5 * 1024 * 1024 + 1)
+    if len(crudo) > 5 * 1024 * 1024:
+        return jsonify(error="El archivo supera 5 MB."), 400
+    try:
+        url = upload_file_object(io.BytesIO(crudo), f.filename or "constancia", content_type=f.content_type, prefix_override="vouchers/")["url"]
+    except Exception as exc:  # pylint: disable=broad-except
+        app.logger.error("Constancia del pedido %s: %s", order_id, exc)
+        return jsonify(error="No pudimos guardar el archivo. Inténtalo otra vez."), 502
+    operacion = cuentas_db.texto(request.form.get("operacion"), 40) or None
+    medio = pedido["medio"] if pedido["medio"] in cobranza_db.MEDIOS else "transferencia"
+    cobranza_db.pago_de_la_web(order_id, pedido["saldo"] / 100, medio, operacion, url)
+    admin_update_order(order_id, {"voucher_url": url, **({"operation_number": operacion} if operacion else {})})
+    threading.Thread(target=_avisar_constancia, args=(order_id,), daemon=True).start()
+    return jsonify(ok=True), 201
+
+
+def _avisar_constancia(order_id):
+    try:
+        correo.enviar(correo.correo_pedido_equipo(fetch_order_by_id(order_id), _mail_config()["academia_to"], True))
+    except Exception as exc:  # pylint: disable=broad-except
+        app.logger.error("Aviso de constancia %s: %s", order_id, exc)
+
+
 @app.route("/api/admin/orders/<int:order_id>/voucher-upload", methods=["POST"])
 @require_admin()
 def api_admin_voucher_upload(order_id):
@@ -2349,44 +2367,6 @@ def api_admin_comprobante_upload(order_id):
 
 # ─── Academia: Checkout (simulación) ─────────────────────────────────────────
 
-def _send_moodle_credentials(student_email, student_name, course_title,
-                              moodle_username, moodle_password, moodle_url, order_ref):
-    """Envía las credenciales de Moodle al alumno cuando se le crea cuenta nueva."""
-    cfg = _mail_config()
-    if not cfg["enabled"]:
-        return
-    msg = EmailMessage()
-    msg["Subject"] = f"Tus credenciales de acceso — {course_title}"
-    msg["From"] = cfg["academia_from"]
-    msg["To"] = student_email
-    msg.set_content("\n".join([
-        f"Hola {student_name},",
-        "",
-        "¡Tu inscripción ha sido confirmada! Ya puedes acceder a tu curso.",
-        "",
-        f"  Curso: {course_title}",
-        "",
-        "DATOS DE ACCESO A LA PLATAFORMA:",
-        f"  URL:         {moodle_url}",
-        f"  Usuario:     {moodle_username}",
-        f"  Contraseña:  {moodle_password}",
-        "",
-        "Te recomendamos cambiar tu contraseña en el primer ingreso.",
-        "Puedes recuperar tu acceso en cualquier momento usando",
-        "la opción \"¿Olvidó su contraseña?\" con tu dirección de correo.",
-        "",
-        "Cualquier consulta: akatdemy@katarzyna.pe",
-        "",
-        "Gracias,",
-        "Equipo de Akatdemy",
-        "https://katarzyna.pe",
-    ]))
-    try:
-        correo.enviar(msg)
-    except Exception as exc:
-        app.logger.error("moodle credentials email error: %s", exc)
-
-
 def _matricular(order_id):
     """Da acceso al curso en segundo plano. Un pedido sin pagar o ya matriculado no hace nada."""
     ecosistema.en_segundo_plano(_provision_moodle_and_notify, order_id)
@@ -2431,154 +2411,25 @@ def _provision_moodle_and_notify(order_id):
         ecosistema.refrescar([result["moodle_user_id"]], 0)
         app.logger.info("provision_moodle: orden %s matriculada user_id=%s", order_id, result["moodle_user_id"])
 
-        if cuentas.ingreso_unico():
-            # Se entra desde Mi cuenta: no hace falta una clave aparte para el Moodle
-            correo.enviar(correo.correo_matricula(
-                persona, order.get("course_title", ""),
-                None if persona["password_hash"] or cuentas_db.clave_en_el_moodle(persona) else cuentas_db.crear_token(persona["id"], "invitacion"),
-            ))
-            return
-
-        moodle_url = f"https://cursos.katarzyna.pe/course/view.php?id={moodle_course_id}"
-        if result["was_created"] and result["password"]:
-            _send_moodle_credentials(
-                student_email=email,
-                student_name=order.get("student_name", ""),
-                course_title=order.get("course_title", ""),
-                moodle_username=result["username"],
-                moodle_password=result["password"],
-                moodle_url=moodle_url,
-                order_ref=f"ORD-{order_id:04d}",
-            )
-        else:
-            _send_moodle_enrollment_notification(
-                student_email=email,
-                student_name=order.get("student_name", ""),
-                course_title=order.get("course_title", ""),
-                moodle_url=moodle_url,
-                order_ref=f"ORD-{order_id:04d}",
-                moodle_username=result.get("username", ""),
-            )
+        correo.enviar(correo.correo_matricula(
+            persona, order.get("course_title", ""),
+            None if persona["password_hash"] or cuentas_db.clave_en_el_moodle(persona) else cuentas_db.crear_token(persona["id"], "invitacion"),
+        ))
     except Exception as exc:
         app.logger.error("provision_moodle error order %s: %s", order_id, exc)
         if not matriculado:
             ecosistema.cerrar_matricula(order_id, str(exc))
 
 
-def _send_moodle_enrollment_notification(student_email, student_name, course_title,
-                                         moodle_url, order_ref, moodle_username=""):
-    """Notifica al alumno que ha sido matriculado en un nuevo curso (cuenta ya existía)."""
-    cfg = _mail_config()
-    if not cfg["enabled"]:
-        return
-    msg = EmailMessage()
-    msg["Subject"] = f"Ya tienes acceso a tu nuevo curso — {course_title}"
-    msg["From"] = cfg["academia_from"]
-    msg["To"] = student_email
-    username_line = (
-        [f"  Usuario:  {moodle_username}", ""]
-        if moodle_username else []
-    )
-    msg.set_content("\n".join([
-        f"Hola {student_name},",
-        "",
-        "¡Tu pago ha sido confirmado y ya hemos matriculado tu cuenta",
-        f"en el curso \"{course_title}\"!",
-        "",
-        f"  Curso:    {course_title}",
-        *username_line,
-        "Accede directamente aquí:",
-        f"  {moodle_url}",
-        "",
-        "Ingresa con tus credenciales habituales. Si no recuerdas tu",
-        "contraseña, recupérala en:",
-        "  https://cursos.katarzyna.pe/login/forgot_password.php",
-        "",
-        "Cualquier consulta: akatdemy@katarzyna.pe",
-        "",
-        "Gracias,",
-        "Equipo de Akatdemy",
-        "https://katarzyna.pe",
-    ]))
-    try:
-        correo.enviar(msg)
-    except Exception as exc:
-        app.logger.error("enrollment notification email error: %s", exc)
-
-
-def _send_checkout_emails(order_id, student_name, student_email, course_title, amount,
-                          comprobante_type="boleta", taxpayer_id="", taxpayer_name="",
-                          moodle_course_id=None):
-    cfg = _mail_config()
-    if not cfg["enabled"]:
-        return
-
-    order_ref = f"ORD-{order_id:04d}"
-    comp_label = "Factura" if comprobante_type == "factura" else "Boleta de Venta"
-    taxpayer_label = "Razón social" if comprobante_type == "factura" else "Nombre y apellido"
-    moodle_url = (
-        f"https://cursos.katarzyna.pe/course/view.php?id={moodle_course_id}"
-        if moodle_course_id else "https://cursos.katarzyna.pe"
-    )
-
-    # Email to admin
-    admin_msg = EmailMessage()
-    admin_msg["Subject"] = f"[Academia] Nueva inscripción #{order_ref} — {course_title}"
-    admin_msg["From"] = cfg["academia_from"]
-    admin_msg["To"] = cfg["academia_to"]
-    admin_msg.set_content("\n".join([
-        f"Nueva inscripción registrada — {order_ref}",
-        "=" * 50,
-        f"Curso:          {course_title}",
-        f"Alumno:         {student_name}",
-        f"Email:          {student_email}",
-        f"Monto:          S/ {amount:.2f}",
-        f"Comprobante:    {comp_label}",
-        f"DNI/RUC:        {taxpayer_id or '—'}",
-        f"{taxpayer_label}:   {taxpayer_name or '—'}",
-        "",
-        "ACCIONES REQUERIDAS:",
-        "1. Confirmar el pago en el panel admin: https://katarzyna.pe/admin/?section=academia",
-        "2. Crear cuenta Moodle y matricular al alumno.",
-        f"   Panel Moodle: {moodle_url}",
-        "3. Emitir el comprobante de pago y registrar el número en el panel.",
-        "4. Enviar las credenciales de acceso al alumno.",
-    ]))
-
-    # Confirmation email to student
-    student_msg = EmailMessage()
-    student_msg["Subject"] = f"Inscripción recibida — {course_title} [{order_ref}]"
-    student_msg["From"] = cfg["academia_from"]
-    student_msg["To"] = student_email
-    student_msg.set_content("\n".join([
-        f"Hola {student_name},",
-        "",
-        f"Hemos recibido tu solicitud de inscripción al curso:",
-        f"  \"{course_title}\"",
-        f"  Monto: S/ {amount:.2f}",
-        f"  N° de orden: {order_ref}",
-        f"  Comprobante solicitado: {comp_label}",
-        f"  DNI/RUC:               {taxpayer_id or '—'}",
-        f"  {taxpayer_label}:          {taxpayer_name or '—'}",
-        "",
-        "¿Qué sigue?",
-        "  1. Nuestro equipo verificará tu pago en las próximas horas hábiles.",
-        "  2. Se emitirá tu comprobante de pago y te lo enviaremos.",
-        "  3. Te avisaremos por correo cuando tu curso esté listo. Lo verás en:",
-        "     https://katarzyna.pe/cuenta.html",
-        "",
-        "Si tienes alguna consulta, escríbenos a akatdemy@katarzyna.pe",
-        "",
-        "Gracias,",
-        "Equipo de Akatdemy",
-        "https://katarzyna.pe",
-    ]))
-
-    try:
-        correo.enviar(admin_msg)
-        correo.enviar(student_msg)
-    except Exception as exc:
-        app.logger.error("checkout email error: %s", exc)
+def _send_checkout_emails(order_id):
+    """Al alumno y al equipo. Si uno falla, el otro sale igual."""
+    pedido = fetch_order_by_id(order_id)
+    con_constancia = bool(pedido.get("voucher_url")) or not pedido["amount"]
+    for msg in (correo.correo_pedido(pedido, con_constancia), correo.correo_pedido_equipo(pedido, _mail_config()["academia_to"], con_constancia)):
+        try:
+            correo.enviar(msg)
+        except Exception as exc:  # pylint: disable=broad-except
+            app.logger.error("Correo del pedido %s: %s", order_id, exc)
 
 
 @app.route("/api/checkout", methods=["POST"])
@@ -2614,8 +2465,14 @@ def api_checkout():
         comprobante_type = "boleta"
     if comprobante_type == "factura" and not cuentas_db.ruc_valido(taxpayer_id):
         return jsonify(error="El RUC no es válido. Revisa los 11 dígitos."), 400
-    if comprobante_type == "boleta" and not re.fullmatch(r"\d{8}", taxpayer_id):
-        return jsonify(error="El DNI tiene 8 dígitos."), 400
+    tipo_doc = str(data.get("taxpayer_doc_type") or "DNI").upper()
+    if comprobante_type == "boleta":
+        try:
+            tipo_doc, taxpayer_id = cuentas_db.validar_documento(tipo_doc, taxpayer_id)
+        except cuentas_db.DatoInvalido as exc:
+            return jsonify(error=str(exc), campo="taxpayer_id"), 400
+        if not taxpayer_id:
+            return jsonify(error="Escribe tu número de documento.", campo="taxpayer_id"), 400
     if voucher_url and not voucher_url.startswith("https://"):
         return jsonify(error="La constancia no es válida"), 400
     publicados = [m["clave"] for m in medios_de_pago()[0]] or ["transferencia"]
@@ -2648,20 +2505,11 @@ def api_checkout():
         "voucher_url": voucher_url or None,
         "comprobante_type": comprobante_type,
         "taxpayer_id": taxpayer_id,
+        "taxpayer_doc_type": tipo_doc,
         "taxpayer_name": taxpayer_name,
     })
 
-    threading.Thread(
-        target=_send_checkout_emails,
-        args=(order_id, student_name, student_email, course["title"], course["price"]),
-        kwargs={
-            "comprobante_type": comprobante_type,
-            "taxpayer_id": taxpayer_id,
-            "taxpayer_name": taxpayer_name,
-            "moodle_course_id": course.get("moodle_course_id"),
-        },
-        daemon=True,
-    ).start()
+    threading.Thread(target=_send_checkout_emails, args=(order_id,), daemon=True).start()
 
     cobranza_db.pago_de_la_web(order_id, course["price"], payment_method, operation_number, voucher_url or None)
     if not persona:
@@ -2811,47 +2659,16 @@ def api_admin_request_voucher(order_id):
     order = fetch_order_by_id(order_id)
     if not order:
         return jsonify(error="Orden no encontrada"), 404
-    # Allow re-sending even if voucher exists (admin may need a better copy)
-
-    cfg = _mail_config()
-    if not cfg["enabled"]:
-        return jsonify(error="El envío de correos no está habilitado en este servidor"), 400
-
-    student_email = order.get("student_email", "")
-    student_name = order.get("student_name", "")
-    course_title = order.get("course_title", "") or order.get("course_slug", "")
-    order_ref = f"ORD-{order_id:04d}"
-
-    msg = EmailMessage()
-    msg["Subject"] = f"Necesitamos tu comprobante de pago — {order_ref}"
-    msg["From"] = cfg["academia_from"]
-    msg["To"] = student_email
-    msg.set_content("\n".join([
-        f"Hola {student_name},",
-        "",
-        f"Gracias por inscribirte al curso \"{course_title}\" (Orden: {order_ref}).",
-        "",
-        "Para confirmar tu inscripción, necesitamos que nos envíes el comprobante",
-        "de tu transferencia interbancaria.",
-        "",
-        "Por favor responde este correo adjuntando:",
-        "  • Captura o foto del comprobante de pago",
-        "",
-        "Una vez verificado, recibirás tus credenciales de acceso al curso.",
-        "",
-        "Si tienes alguna consulta, escríbenos a akatdemy@katarzyna.pe",
-        "",
-        "Gracias,",
-        "Equipo de Akatdemy",
-        "https://katarzyna.pe",
-    ]))
+    deuda = next((o for o in cobranza_db.cobranzas() if o["id"] == order_id), None)
+    if not deuda or not deuda["saldo"]:
+        return jsonify(error="Ese pedido ya está pagado: no hace falta la constancia."), 400
     try:
-        correo.enviar(msg)
-        app.logger.info("request_voucher: correo enviado a %s para orden %s", student_email, order_id)
-        return jsonify(message=f"Correo enviado a {student_email}"), 200
-    except Exception as exc:
-        app.logger.error("request_voucher: error sending email order %s: %s", order_id, exc)
-        return jsonify(error=f"Error al enviar correo: {exc}"), 500
+        if not correo.enviar(correo.correo_pedir_constancia(order, deuda["saldo"])):
+            return jsonify(error="El envío de correos está apagado en el servidor."), 400
+    except Exception as exc:  # pylint: disable=broad-except
+        app.logger.error("request_voucher: %s: %s", order_id, exc)
+        return jsonify(error="El correo no salió. Revisa Salud."), 502
+    return jsonify(message=f"Correo enviado a {order['student_email']}"), 200
 
 
 @app.route("/api/admin/orders/<int:order_id>", methods=["DELETE"])
@@ -3106,28 +2923,10 @@ def api_admin_send_xml_pdf(order_id):
     student_email = order.get("student_email", "")
     student_name = order.get("student_name", "")
 
-    msg = EmailMessage()
-    msg["Subject"] = f"Tu comprobante de pago — {order_ref}"
-    msg["From"] = cfg["academia_from"]
-    msg["To"] = student_email
-    msg.set_content("\n".join([
-        f"Hola {student_name},",
-        "",
-        f"Adjuntamos tu comprobante de pago para la orden {order_ref}.",
-        f"Curso: {course_title}",
-        "",
-        "Se incluyen dos archivos:",
-        f"  • {xml_filename}  — comprobante electrónico (XML SUNAT)",
-        f"  • {pdf_filename}  — representación impresa (PDF)",
-        "",
-        "Para verificar la autenticidad de tu comprobante visita:",
-        "https://ww1.sunat.gob.pe/ol-ti-itcpe/ComprobantePago/validaCpe",
-        "",
-        "Consultas: akatdemy@katarzyna.pe",
-        "",
-        "Equipo Katarzyna Academia",
-        "https://katarzyna.pe",
-    ]))
+    msg = correo.armar(
+        student_email, f"Tu comprobante {numero} de {course_title}", f"{student_name.split(' ')[0]}, aquí está tu comprobante",
+        ["Lo adjuntamos en PDF, para leerlo o imprimirlo, y en XML, que es el archivo con valor tributario."],
+        datos=[("Comprobante", numero), ("Curso", course_title), ("Pedido", order_ref)])
     msg.add_attachment(xml_bytes, maintype="application", subtype="xml", filename=xml_filename)
     msg.add_attachment(pdf_bytes, maintype="application", subtype="pdf", filename=pdf_filename)
 

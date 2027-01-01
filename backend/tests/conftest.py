@@ -28,7 +28,7 @@ def limpio(monkeypatch):
     db.ensure_db()
     conn = db.get_conn()
     with conn:
-        for tabla in ("bitacora", "entregas_contables", "correos", "archivos", "estados_cuenta", "conciliaciones_gasto", "gastos", "pagos_gasto", "proveedores", "persona_documentos", "moodle_matriculas", "moodle_lecturas", "conciliaciones", "movimientos_banco", "cuentas_banco", "comprobante_lineas", "comprobantes", "pagos", "persona_tokens", "persona_sesiones", "orders", "personas", "empresas", "courses", "admin_users", "admin_sessions"):
+        for tabla in ("envios", "campanas", "correo_bajas", "interesados", "respuestas", "contact_messages", "subscriptions", "bitacora", "entregas_contables", "correos", "archivos", "estados_cuenta", "conciliaciones_gasto", "gastos", "pagos_gasto", "proveedores", "persona_documentos", "moodle_matriculas", "moodle_lecturas", "conciliaciones", "movimientos_banco", "cuentas_banco", "comprobante_lineas", "comprobantes", "pagos", "persona_tokens", "persona_sesiones", "orders", "personas", "empresas", "courses", "admin_users", "admin_sessions"):
             conn.execute(f"DELETE FROM {tabla}")
         conn.execute(
             "INSERT INTO courses (id, slug, title, price, is_published, moodle_course_id, created_at, updated_at) "
@@ -43,6 +43,7 @@ def limpio(monkeypatch):
     with conn:
         conn.execute("DELETE FROM perfil_secciones WHERE clave IS NULL")
         conn.execute("UPDATE perfil_secciones SET visible=1")
+        conn.execute("UPDATE avisos SET activo=0")
     conn.close()
     monkeypatch.setattr(ecosistema, "es_admin", lambda uid: False)
     monkeypatch.setattr(ecosistema, "_plugin", lambda *a: {"usuario": None})

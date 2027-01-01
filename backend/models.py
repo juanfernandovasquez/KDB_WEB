@@ -1194,6 +1194,10 @@ def save_course(payload, course_id=None):
             )
             cid = cur.lastrowid
 
+        if "inicia_el" in payload:  # primera clase: de aquí sale el aviso «empieza pronto»
+            inicia = str(payload["inicia_el"] or "")[:10]
+            conn.execute("UPDATE courses SET inicia_el=? WHERE id=?", (inicia if re.fullmatch(r"\d{4}-\d{2}-\d{2}", inicia) else None, cid))
+
         # Replace modules + lessons if provided
         if "modules" in payload:
             conn.execute("DELETE FROM course_modules WHERE course_id = ?", (cid,))

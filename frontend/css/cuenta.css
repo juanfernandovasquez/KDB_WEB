@@ -121,3 +121,9 @@ p.ac-aviso.bien { background: #e7f5ec; color: #17693b; }
 .en-moodle .cu-main { min-height: 0; margin-top: 0; padding-bottom: 32px; }
 .en-moodle .cu-head { padding: 28px 0; }
 @media (max-width: 520px) { .cu-compra > .cu-estado { text-align: left; } }
+
+/* Constancia de un pago pendiente */
+.cu-constancia { grid-column: 1 / -1; width: 100%; margin-top: 16px; padding-top: 16px; border-top: 1px solid #d9dfeb; }
+.cu-constancia h3 { margin: 0 0 12px; font-size: 16px; color: #05186d; }
+.cu-constancia .campo { max-width: 420px; }
+.cu-constancia input { display: block; width: 100%; margin-top: 6px; }

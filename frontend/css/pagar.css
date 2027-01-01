@@ -429,3 +429,7 @@ fieldset.pay-method-picker { min-width: 0; margin: 0 0 1.25rem; padding: 0; bord
 
 .pagar-ya { margin: 0 0 20px; padding: 14px 16px; border-radius: 9px; background: #eef1fa; color: #05186d; }
 .pagar-ya a { color: #05186d; font-weight: 700; }
+
+.doc-doble { display: grid; grid-template-columns: minmax(0, 190px) minmax(0, 1fr); gap: 10px; }
+.doc-doble select { width: 100%; padding: 0 12px; border: 1px solid #cfd6e4; border-radius: 6px; background: #fff; font: inherit; color: inherit; }
+@media (max-width: 480px) { .doc-doble { grid-template-columns: 1fr; } .doc-doble select { min-height: 48px; } }

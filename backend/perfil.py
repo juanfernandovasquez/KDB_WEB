@@ -127,7 +127,7 @@ def completo(persona, comprobantes):
         if o["persona_id"] != persona["id"]:
             continue
         pedidos.append({
-            "ref": f"ORD-{o['id']:04d}", "titulo": o["curso"], "fecha": o["created_at"], "total": o["total"], "pagado": o["pagado"], "saldo": o["saldo"],
+            "id": o["id"], "ref": f"ORD-{o['id']:04d}", "titulo": o["curso"], "fecha": o["created_at"], "total": o["total"], "pagado": o["pagado"], "saldo": o["saldo"],
             "estado": o["estado"], "vence_at": o["vence_at"], "empresa": o["empresa"], "imagen": o["imagen"],
             "con_acceso": bool(o["matriculado"]) or o["matricula_estado"] == "retirado",
             "pagos": [{"fecha": p["fecha"], "monto": p["monto"], "medio": cob.MEDIOS[p["medio"]], "estado": p["estado"]} for p in o["pagos"]],

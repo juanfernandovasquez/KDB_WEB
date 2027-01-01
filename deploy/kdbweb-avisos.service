@@ -1,0 +1,10 @@
+[Unit]
+Description=KDBWEB: avisos automáticos del día
+
+[Service]
+Type=oneshot
+User=www-data
+Group=www-data
+WorkingDirectory=/var/www/kdbweb/backend
+EnvironmentFile=/var/www/kdbweb/backend/.env
+ExecStart=/var/www/kdbweb/backend/venv/bin/python comunicaciones.py
