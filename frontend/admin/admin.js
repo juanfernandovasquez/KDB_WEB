@@ -1,7 +1,7 @@
 import { confirmDialog, initUi, promptDialog, repTools, toast } from "./ui.js?v=20261231";
-import { createStudentsSection } from "./alumnos.js?v=20270101";
+import { createStudentsSection } from "./alumnos.js?v=20270104";
 import { createProfileSection } from "./perfil.js?v=20270101";
-import { createBillingSections } from "./cobranza.js?v=20270102";
+import { createBillingSections } from "./cobranza.js?v=20270104";
 import { createExpensesSection } from "./gastos.js?v=20270103";
 import { createBanksSection } from "./bancos.js?v=20270102";
 import { createAccountingSection } from "./contabilidad.js?v=20270103";
@@ -3496,40 +3496,25 @@ let currentAdminUserId = null;
 
   function resetAdminForm() {
     currentAdminUserId = null;
-    const username = q("admin-user-username");
-    const password = q("admin-user-password");
-    if (username) {
-      username.value = "";
-      username.readOnly = false;
-    }
-    if (password) password.value = "";
-    const role = q("admin-user-role");
-    if (role) role.value = "editor";
-    const active = q("admin-user-active");
-    if (active) active.value = "1";
     q("admin-user-panel").classList.add("hidden");
     clearDirty();
   }
 
+  const adminName = (u) => `${u.nombres || ""} ${u.apellidos || ""}`.replace(/ \.$/, "").trim() || u.username;
+  const ADMIN_ROLES = { super: "Súper", editor: "Editor" };
+
   function renderAdminUsers() {
-    const body = q("admin-user-table");
-    if (!body) return;
-    body.innerHTML = adminUsers
-      .map((u) => {
-        const active = Number(u.active) === 1 ? '<span class="badge-active">Sí</span>' : '<span class="badge-inactive">No</span>';
-        return `
-          <tr>
-            <td>${safe(u.username)}</td>
-            <td>${safe(u.role)}</td>
-            <td>${active}</td>
-            <td>
-              <button type="button" class="secondary small-btn" data-action="admin-edit" data-id="${safe(u.id)}">Editar</button>
-              <button type="button" class="danger small-btn" data-action="admin-delete" data-id="${safe(u.id)}">Eliminar</button>
-            </td>
-          </tr>
-        `;
-      })
-      .join("");
+    q("admin-user-table").innerHTML = adminUsers.map((u) => `
+      <tr>
+        <td><strong>${escHtml(adminName(u))}</strong><br><span class="small muted">${escHtml(u.username)}</span></td>
+        <td>${ADMIN_ROLES[u.role] || escHtml(u.role)}</td>
+        <td>${Number(u.active) ? '<span class="badge-active">Activo</span>' : '<span class="badge-inactive">Desactivado</span>'}${u.tiene_clave ? "" : '<br><span class="small muted">Falta crear su contraseña</span>'}</td>
+        <td class="nowrap">${u.ultimo_ingreso_at ? u.ultimo_ingreso_at.slice(0, 10).split("-").reverse().join("/") : "Nunca"}</td>
+        <td><div class="row-actions">
+          <button type="button" class="secondary small-btn" data-action="admin-edit" data-id="${u.id}">Editar</button>
+          <button type="button" class="danger small-btn" data-action="admin-delete" data-id="${u.id}">Quitar acceso</button>
+        </div></td>
+      </tr>`).join("");
   }
 
   async function loadAdminUsers() {
@@ -3554,65 +3539,40 @@ let currentAdminUserId = null;
   }
 
   function openAdminUserForm(user) {
-    const username = q("admin-user-username");
-    const password = q("admin-user-password");
-    const role = q("admin-user-role");
-    const active = q("admin-user-active");
     currentAdminUserId = user?.id || null;
-    setText("admin-user-title", user?.id ? "Editar usuario" : "Nuevo usuario");
+    setText("admin-user-title", user?.id ? adminName(user) : "Dar acceso al panel");
     q("admin-user-panel").classList.remove("hidden");
-    if (username) {
-      username.value = user?.username || "";
-      username.readOnly = false;
-    }
-    if (password) password.value = "";
-    if (role) role.value = user?.role || "editor";
-    if (active) active.value = !user?.id || user.active ? "1" : "0";
+    q("admin-user-username").value = user?.username || "";
+    q("admin-user-username").readOnly = !!user?.id;
+    document.querySelectorAll("[data-new-user]").forEach((el) => { el.hidden = !!user?.id; });
+    q("admin-user-nombres").value = q("admin-user-apellidos").value = "";
+    q("admin-user-role").value = user?.role || "editor";
+    q("admin-user-active").value = !user?.id || user.active ? "1" : "0";
+    q("admin-user-active").closest(".field").hidden = !user?.id;
   }
 
   async function saveAdminUser() {
-        const username = getVal("admin-user-username");
-    const password = getVal("admin-user-password");
-    const role = (q("admin-user-role")?.value || "editor").trim();
-    const active = (q("admin-user-active")?.value || "1") === "1";
+    const button = q("admin-user-save");
+    const role = q("admin-user-role").value;
+    const body = currentAdminUserId ? { role, active: q("admin-user-active").value === "1" }
+      : { email: getVal("admin-user-username"), nombres: getVal("admin-user-nombres"), apellidos: getVal("admin-user-apellidos"), role };
+    button.disabled = true;
     try {
-      if (currentAdminUserId) {
-        const payload = { role, active, username };
-        if (password) payload.password = password;
-        const res = await apiFetch(`/auth/admins/${currentAdminUserId}`, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          toast(data.error || "No autorizado", "error");
-          return;
-        }
-        toast("Usuario guardado");
-      } else {
-        if (!username || !password) {
-          toast("Escribe el usuario y la contraseña", "error");
-          return;
-        }
-        const res = await apiFetch("/auth/admins", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ username, password, role, active }),
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          toast(data.error || "No autorizado", "error");
-          return;
-        }
-        toast("Usuario guardado");
-      }
+      const res = await apiFetch(`/auth/admins${currentAdminUserId ? `/${currentAdminUserId}` : ""}`, {
+        method: currentAdminUserId ? "PUT" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "No autorizado");
+      if (currentAdminUserId) toast("Guardado");
+      else toast(data.enviado ? "Tiene acceso y ya le avisamos por correo" : "Tiene acceso, pero el correo no salió. Avísale tú.", data.enviado ? "ok" : "error");
       resetAdminForm();
       await loadAdminUsers();
     } catch (err) {
-      console.error("Error guardando admin", err);
-      toast("Error al guardar", "error");
+      toast(err.message, "error");
     }
+    button.disabled = false;
   }
 
   function setActive(section) {
@@ -3873,7 +3833,7 @@ let currentAdminUserId = null;
     subs: { el: "subs-section", title: "Suscriptores", desc: "Correos registrados en el boletín.", load: loadSubscriptions },
     company: { el: "company-section", title: "Empresa y redes", desc: "Datos de contacto y enlaces que aparecen en todo el sitio.", view: "index.html", load: loadCompany, save: saveCompany },
     paginas: { el: "paginas-section", title: "Páginas visibles", desc: "Elige qué páginas pueden abrir los visitantes.", load: loadPageVisibility, save: savePageVisibility },
-    usuarios: { el: "users-section", title: "Usuarios", desc: "Quién puede entrar a este panel.", load: loadUsersSection },
+    usuarios: { el: "users-section", title: "Usuarios", desc: "Personas con acceso a este panel. Cada una entra con su misma cuenta de la web.", load: loadUsersSection },
   };
 
   async function loadCoursesSection() {
@@ -4008,6 +3968,13 @@ let currentAdminUserId = null;
     setToggle('pay-bank-enabled', 'pay-bank-enabled-label', data.bank_enabled);
     setToggle('pay-card-enabled', 'pay-card-enabled-label', data.card_enabled);
     setVal('pay-card-link', data.card_link || '');
+    // Lo que de verdad ve quien compra, no solo lo que está encendido
+    [['bank', 'transferencia'], ['yape', 'yape'], ['plin', 'plin'], ['card', 'tarjeta']].forEach(([id, clave]) => {
+      const falta = data.faltan?.[clave];
+      const el = q(`pay-${id}-state`);
+      el.textContent = data.publicados?.includes(clave) ? 'Se ve en la página de pago.' : falta ? `Encendido, pero no se ve en la página de pago. ${falta}` : 'No se ve en la página de pago.';
+      el.classList.toggle('is-missing', !!falta);
+    });
   }
 
   async function savePagosAdmin() {
@@ -4029,6 +3996,7 @@ let currentAdminUserId = null;
       body: JSON.stringify(payload),
     });
     if (!res.ok) throw new Error('No se pudieron guardar los medios de pago');
+    await loadPagosAdmin();
   }
 
   function setupRichEditor(toolbarId, editorId) {
@@ -4697,14 +4665,14 @@ let currentAdminUserId = null;
     if (action === 'admin-delete') {
       const id = Number(actionTarget.dataset.id);
       if (!id) return;
-      if (!(await confirmDialog('¿Eliminar este usuario?\nYa no podrá entrar al panel.'))) return;
+      if (!(await confirmDialog('Quitar el acceso al panel\nConserva su cuenta y sus cursos.', { confirmLabel: 'Quitar acceso' }))) return;
       apiFetch(`/auth/admins/${id}`, { method: 'DELETE' })
-        .then((res) => {
-          if (!res.ok) throw new Error("Error");
+        .then(async (res) => {
+          if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'No se pudo quitar');
           adminUsers = adminUsers.filter((u) => Number(u.id) !== id);
           renderAdminUsers();
         })
-        .catch(() => toast('Error al eliminar', "error"));
+        .catch((err) => toast(err.message, "error"));
       return;
     }
     if (action === 'delete-category') {
@@ -4732,6 +4700,24 @@ let currentAdminUserId = null;
       if (!res.ok) return false;
       const data = await res.json();
       setCurrentAdminLabel(data.username ? data.username : "");
+      return true;
+    } catch (_) {
+      return false;
+    }
+  };
+
+  // Con la sesión de la web recién iniciada no hace falta otra contraseña
+  const enterFromAccount = async () => {
+    try {
+      const res = await apiFetch("/auth/cuenta", { method: "POST" });
+      const data = await res.json().catch(() => ({}));
+      if (data.email) {
+        q("admin-login-username").value = data.email;
+        setText("admin-login-status", data.error);
+      }
+      if (!res.ok) return false;
+      setAuthToken(data.token || "");
+      setCurrentAdminLabel(data.admin?.username || "");
       return true;
     } catch (_) {
       return false;
@@ -4773,7 +4759,7 @@ let currentAdminUserId = null;
   };
 
   const bootstrapAuth = async () => {
-    const ok = await checkAuth();
+    const ok = (await checkAuth()) || (await enterFromAccount());
     if (ok) {
       showAuthOverlay(false);
       startAdmin();
@@ -4955,15 +4941,51 @@ let currentAdminUserId = null;
             const opt = document.createElement('option');
             opt.value = c.id;
             opt.textContent = c.title;
+            opt.dataset.price = c.price || '';
             sel.appendChild(opt);
           });
         } catch {}
       }
+      apiFetch('/api/admin/personas').then((r) => (r.ok ? r.json() : [])).then((people) => {
+        q("ns-people").innerHTML = people.map((p) => `<option value="${escHtml(p.email)}">${escHtml(`${p.nombres} ${p.apellidos}`.trim())}</option>`).join('');
+      }).catch(() => {});
       // Reset form
       q("ac-new-student-form")?.reset();
+      nsPerson = {};
+      Object.keys(nsAuto).forEach((k) => delete nsAuto[k]);
       if (q("ns-status")) q("ns-status").textContent = '';
       if (q("ns-submit")) q("ns-submit").disabled = false;
       modal.classList.remove("hidden");
+    });
+    // Lo que ya tenemos se completa solo; nunca pisa lo escrito a mano
+    const nsAuto = {};
+    const nsFill = (id, value) => {
+      const el = q(id);
+      if (el.value && el.value !== nsAuto[id]) return;
+      if (value || nsAuto[id]) el.value = nsAuto[id] = value || '';
+    };
+    const nsAsk = (body) => apiFetch('/api/admin/autocompletar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
+    let nsPerson = {};
+    const nsTaxpayer = () => {
+      const factura = q("ns-comp-type").value === 'factura';
+      nsFill("ns-taxpayer-id", factura ? nsPerson.ruc : nsPerson.num_doc);
+      nsFill("ns-taxpayer-name", factura ? nsPerson.razon_social : nsPerson.nombre);
+    };
+    q("ns-email").addEventListener("change", async () => {
+      const email = q("ns-email").value.trim();
+      const found = email ? await nsAsk({ email }) : {};
+      if (email !== q("ns-email").value.trim()) return;
+      nsPerson = found;
+      nsFill("ns-name", nsPerson.nombre);
+      if (nsPerson.ruc && nsPerson.tipo === 'factura') q("ns-comp-type").value = 'factura';
+      nsTaxpayer();
+    });
+    q("ns-comp-type").addEventListener("change", nsTaxpayer);
+    q("ns-course").addEventListener("change", () => nsFill("ns-amount", q("ns-course").selectedOptions[0]?.dataset.price));
+    q("ns-taxpayer-id").addEventListener("change", async () => {
+      const documento = q("ns-taxpayer-id").value.trim();
+      if (/^(\d{8}|\d{11})$/.test(documento)) nsFill("ns-taxpayer-name", (await nsAsk({ documento })).nombre);
     });
     bind("ac-new-student-close", () => q("ac-new-student-modal")?.classList.add("hidden"));
     q("ac-new-student-modal")?.addEventListener("click", e => { if (e.target === q("ac-new-student-modal")) q("ac-new-student-modal").classList.add("hidden"); });

@@ -6,6 +6,7 @@ import bancos
 import busqueda
 import cobranza_db as cob
 import comprobantes as comp
+import consulta_documento
 import contabilidad
 import gastos
 import salud
@@ -99,6 +100,12 @@ def registrar(app, require_admin, matricular):
     def nuevo():
         return jsonify(id=comp.crear_borrador(_datos(), quien())), 201
 
+    # Por POST: un documento o un correo no van en la dirección
+    @ruta("/autocompletar", "POST")
+    def autocompletar():
+        d = _datos()
+        return jsonify(consulta_documento.por_email(d["email"]) if d.get("email") else consulta_documento.por_documento(d.get("documento")))
+
     @ruta("/comprobantes/<int:cid>/revision")
     def revision(cid):
         errores, avisos = comp.revisar(comp.ver(cid))
@@ -122,7 +129,7 @@ def registrar(app, require_admin, matricular):
 
     @ruta("/comprobantes/<int:cid>", "DELETE")
     def descartar(cid):
-        comp.descartar(cid)
+        comp.descartar(cid, quien())
         return jsonify(ok=True)
 
     # Emitidos en el portal de SUNAT con Clave SOL

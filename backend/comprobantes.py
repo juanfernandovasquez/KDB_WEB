@@ -27,7 +27,7 @@ import requests
 import archivos
 import ubl
 from cobranza_db import _VIGENTES, anotar, centimos, consultar, emisor, fecha_valida, hoy, transaccion
-from cuentas_db import DatoInvalido, ahora, ruc_valido, texto, validar_email
+from cuentas_db import DatoInvalido, _sin_tildes, ahora, ruc_valido, texto, validar_email
 
 API = "https://facturacion.apisperu.com/api/v1"
 TIPO_SUNAT = {"factura": "01", "boleta": "03", "nota_credito": "07"}
@@ -143,13 +143,18 @@ def _cliente(tipo, datos):
 
 
 def crear_borrador(datos, quien):
-    """Uno o varios pedidos en un solo comprobante (una empresa puede pagar a varios alumnos)."""
+    """Uno o varios pedidos en un solo comprobante (una empresa puede pagar a varios alumnos), o una venta sin pedido."""
     tipo = datos.get("tipo")
     if tipo not in SERIES:
         raise DatoInvalido("tipo", "Elige boleta o factura.")
     ids = list(dict.fromkeys(int(i) for i in datos.get("pedidos") or []))
+    concepto, monto = texto(datos.get("concepto"), 250), None
     if not ids:
-        raise DatoInvalido("", "Elige al menos un pedido.")
+        if not concepto:
+            raise DatoInvalido("concepto", "Escribe qué se vende, o elige un pedido.")
+        monto = centimos(datos.get("monto"))
+        if monto <= 0:
+            raise DatoInvalido("monto", "Escribe un monto mayor que cero.")
     tipo_doc, doc, nombre = _cliente(tipo, datos)
     email = validar_email(datos["cliente_email"]) if datos.get("cliente_email") else None
     credito = tipo == "factura" and datos.get("forma_pago") == "credito"
@@ -176,14 +181,20 @@ def crear_borrador(datos, quien):
                 "INSERT OR IGNORE INTO empresas (ruc, razon_social, direccion, email_facturacion, created_at, updated_at) VALUES (?,?,?,?,?,?)",
                 (doc, nombre, texto(datos.get("cliente_direccion"), 200) or None, email, ahora(), ahora()),
             )
+            # Lo que se escribió aquí completa su ficha, sin cambiar lo que ya tenía
+            conn.execute(
+                "UPDATE empresas SET razon_social=CASE WHEN razon_social LIKE 'RUC %' THEN ? ELSE razon_social END, direccion=COALESCE(direccion, ?), "
+                "email_facturacion=COALESCE(email_facturacion, ?), updated_at=? WHERE ruc=?", (nombre, texto(datos.get("cliente_direccion"), 200) or None, email, ahora(), doc))
             empresa_id = conn.execute("SELECT id FROM empresas WHERE ruc=?", (doc,)).fetchone()["id"]
             conn.execute(f"UPDATE orders SET empresa_id=? WHERE id IN ({marcas})", (empresa_id, *ids))
-        lineas = []
+        lineas = [] if ids else [(None, concepto, monto, *desglosar(monto, tasa))]
         for o in pedidos:
             total = centimos(o["amount"])
             detalle = f"Curso: {o['course_title']}" + (f" - {o['alumno'].strip()}" if tipo == "factura" else "")
             lineas.append((o["id"], detalle[:250], total, *desglosar(total, tasa)))
         personas = {o["persona_id"] for o in pedidos}
+        if tipo == "boleta" and len(personas) == 1 and _sin_tildes(pedidos[0]["alumno"]) == _sin_tildes(nombre):
+            conn.execute("UPDATE OR IGNORE personas SET tipo_doc=?, num_doc=? WHERE id=? AND num_doc IS NULL", (tipo_doc, doc, pedidos[0]["persona_id"]))
         return _guardar(conn, {
             "tipo": tipo, "cliente_tipo_doc": tipo_doc, "cliente_doc": doc, "cliente_nombre": nombre,
             "cliente_direccion": texto(datos.get("cliente_direccion"), 200) or None, "cliente_email": email,
@@ -234,12 +245,24 @@ def crear_nota(comprobante_id, datos, quien):
         }, lineas)
 
 
-def descartar(comprobante_id):
+def descartar(comprobante_id, quien=None):
+    """Un borrador, o una prueba con sus notas: así el pedido queda libre para su comprobante válido."""
+    c = ver(comprobante_id)
+    prueba = c["modo"] == "simulado" and c["origen"] != "sol"
+    # Con número real ya tomado no se borra: dejaría un hueco en la serie
+    if not prueba and (c["estado"] != "borrador" or c["correlativo"]):
+        raise DatoInvalido("", "Solo se descarta un borrador sin número o una prueba.")
     with transaccion() as conn:
-        # Con número ya tomado no se borra: dejaría un hueco en la serie
-        if not conn.execute("DELETE FROM comprobantes WHERE id=? AND estado='borrador' AND correlativo IS NULL", (comprobante_id,)).rowcount:
-            raise DatoInvalido("", "Solo se descarta un borrador sin número.")
-        conn.execute("DELETE FROM comprobante_lineas WHERE comprobante_id=?", (comprobante_id,))
+        ids = [f["id"] for f in conn.execute("SELECT id FROM comprobantes WHERE ref_id=?", (comprobante_id,))] + [comprobante_id]
+        marcas = ",".join("?" * len(ids))
+        if conn.execute(f"SELECT 1 FROM comprobantes WHERE id IN ({marcas}) AND modo='real'", ids).fetchone():
+            raise DatoInvalido("", "Tiene una nota de crédito válida: no se puede descartar.")
+        conn.execute(f"DELETE FROM comprobante_lineas WHERE comprobante_id IN ({marcas})", ids)
+        conn.execute(f"DELETE FROM comprobantes WHERE id IN ({marcas})", ids)
+        if c["numero"]:
+            anotar(conn, quien, "Comprobante de prueba descartado", c["numero"])
+    for i in ids:
+        archivos.quitar(tipo="comprobante", ref_id=i)
 
 
 # ── Portal de SUNAT (Clave SOL) ──────────────────────────────────────────────
@@ -487,7 +510,7 @@ def carga(c):
             k: e[k] for k in ("direccion", "distrito", "provincia", "departamento")} | {"ubigueo": e["ubigeo"]}},
         "mtoOperGravadas": v(c["base"]), "mtoIGV": v(c["igv"]), "totalImpuestos": v(c["igv"]), "mtoImpVenta": v(c["total"]),
         "details": [{
-            "codProducto": f"CURSO-{x['order_id']}" if x["order_id"] else "AJUSTE", "unidad": "ZZ", "descripcion": x["descripcion"], "cantidad": 1,
+            "codProducto": f"CURSO-{x['order_id']}" if x["order_id"] else "AJUSTE" if c["tipo"] == "nota_credito" else "SERVICIO", "unidad": "ZZ", "descripcion": x["descripcion"], "cantidad": 1,
             "mtoValorUnitario": v(x["base"]), "mtoValorVenta": v(x["base"]), "mtoBaseIgv": v(x["base"]), "porcentajeIgv": c["tasa_igv"],
             "igv": v(x["igv"]), "tipAfeIgv": 10, "totalImpuestos": v(x["igv"]), "mtoPrecioUnitario": v(x["total"]),
         } for x in c["lineas"]],

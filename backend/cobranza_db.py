@@ -324,7 +324,8 @@ def cobranzas():
         """
         SELECT o.id, o.course_title AS curso, o.amount, o.created_at, o.vence_at, o.comprobante_type AS tipo, o.taxpayer_id, o.taxpayer_name,
                o.comprobante_number AS comprobante_anterior, o.moodle_enrolled AS matriculado, o.matricula_estado, o.comprobante_url, o.xml_url, cu.image_url AS imagen, o.persona_id, o.empresa_id,
-               p.nombres || ' ' || p.apellidos AS alumno, p.email, e.razon_social AS empresa, e.ruc
+               o.payment_method AS medio, o.operation_number AS operacion, p.tipo_doc, p.num_doc,
+               p.nombres || ' ' || p.apellidos AS alumno, p.email, e.razon_social AS empresa, e.ruc, e.direccion AS empresa_direccion, e.email_facturacion AS empresa_email
         FROM orders o JOIN personas p ON p.id=o.persona_id LEFT JOIN empresas e ON e.id=o.empresa_id
         LEFT JOIN courses cu ON cu.id=o.course_id WHERE o.amount > 0 ORDER BY o.created_at DESC
         """

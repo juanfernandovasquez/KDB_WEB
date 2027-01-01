@@ -136,6 +136,25 @@ def correo_clave(persona, token):
     )
 
 
+def correo_equipo(persona, token=None):
+    return armar(
+        persona["email"], "Ya puedes entrar al panel de Akatdemy", f"Hola, {persona['nombres']}",
+        ["Te dieron acceso al panel de administración de Akatdemy.",
+         "Primero crea tu contraseña: es la misma para el panel, tu cuenta y tus cursos." if token else "Entra con el correo y la contraseña de tu cuenta de siempre."],
+        "Crear mi contraseña" if token else "Entrar al panel", _enlace_clave(token) if token else f"{SITIO}/admin/", "El enlace vale 14 días." if token else "",
+    )
+
+
+def correo_sin_cuenta(email):
+    """Pidió cambiar su contraseña con un correo sin cuenta. Solo lo sabe el dueño del correo, nunca la pantalla."""
+    return armar(
+        email, "No encontramos una cuenta con este correo — Akatdemy", "Este correo aún no tiene cuenta",
+        ["Alguien pidió cambiar la contraseña de Akatdemy con este correo, pero no hay una cuenta registrada con él.",
+         "Si te inscribiste con otro correo, pide el enlace con ese. Si es tu primera vez, crea tu cuenta gratis."],
+        "Crear mi cuenta", f"{SITIO}/registro.html", "Si no fuiste tú, ignora este mensaje.",
+    )
+
+
 def correo_matricula(persona, curso, token=None):
     return armar(
         persona["email"], f"Tu curso está listo — {curso}", f"Hola, {persona['nombres']}",

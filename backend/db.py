@@ -1175,6 +1175,9 @@ def ensure_db():
         from ecosistema import crear_tablas as crear_ecosistema
 
         crear_ecosistema()
+        from equipo import crear_tablas as crear_equipo
+
+        crear_equipo()
         from perfil import crear_tablas as crear_perfil
 
         crear_perfil()

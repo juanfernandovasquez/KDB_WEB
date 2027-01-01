@@ -94,9 +94,8 @@ def test_boleta_simulada(panel, web, alumna, enviados):
     assert panel.post(f"/api/admin/comprobantes/{c['id']}/enviar", json={}).status_code == 400
     assert web.get("/api/cuenta/resumen").json["comprobantes"] == []
     assert web.get(f"/api/cuenta/comprobantes/{c['id']}.pdf").status_code == 404
-    # Un pedido, un comprobante; y lo emitido no se borra ni se reemite
+    # Un pedido, un comprobante; y lo emitido no se reemite
     assert borrador(panel, [oid]).status_code == 400
-    assert panel.delete(f"/api/admin/comprobantes/{c['id']}").status_code == 400
     assert panel.post(f"/api/admin/comprobantes/{c['id']}/emitir").status_code == 400
     assert panel.delete(f"/api/admin/orders/{oid}").status_code == 409
 
@@ -270,3 +269,73 @@ def test_no_factura_dos_veces_lo_hecho_por_fuera(panel):
     oid = pedido()
     sql("UPDATE orders SET comprobante_number='EB01-7' WHERE id=?", oid)
     assert "EB01-7" in borrador(panel, [oid]).json["error"]
+
+
+def test_venta_sin_pedido_y_borrar_prueba(panel):
+    venta = {"tipo": "boleta", "cliente_doc": "12345678", "cliente_nombre": "Luz Paz", "concepto": "Asesoría", "monto": "118"}
+    assert panel.post("/api/admin/comprobantes", json={**venta, "concepto": ""}).json["campo"] == "concepto"
+    assert panel.post("/api/admin/comprobantes", json={**venta, "monto": "0"}).json["campo"] == "monto"
+    cid = panel.post("/api/admin/comprobantes", json=venta).json["id"]
+    c = panel.post(f"/api/admin/comprobantes/{cid}/emitir").json
+    assert (c["estado"], c["modo"], c["total"], c["base"]) == ("emitido", "simulado", 11800, 10000)
+    assert panel.delete(f"/api/admin/comprobantes/{cid}").status_code == 200
+    assert panel.get("/api/admin/comprobantes").json["comprobantes"] == []
+
+
+def test_la_prueba_no_bloquea_el_comprobante_valido(panel):
+    oid = pedido()
+    c = emitido(panel, [oid])
+    panel.post(f"/api/admin/comprobantes/{c['id']}/nota", json={"motivo_codigo": "01"})
+    assert panel.delete(f"/api/admin/comprobantes/{c['id']}").status_code == 200
+    assert sql("SELECT COUNT(*) n FROM comprobantes")[0]["n"] == sql("SELECT COUNT(*) n FROM comprobante_lineas")[0]["n"] == 0
+    nuevo = borrador(panel, [oid]).json["id"]
+    # Lo emitido de verdad nunca se borra
+    sql("UPDATE comprobantes SET modo='real', estado='emitido', serie='B001', correlativo=1 WHERE id=?", nuevo)
+    assert panel.delete(f"/api/admin/comprobantes/{nuevo}").status_code == 400
+
+
+def _medios(**cambios):
+    models.save_payment_config({"bank_accounts": [{"bank_name": "BBVA", "account": "0011-0486"}], "yape_enabled": False, "plin_enabled": False, **cambios})
+
+
+def test_la_pagina_de_pago_sigue_al_panel(web, panel):
+    _medios(yape_enabled=True, yape_number="987 654 321", plin_enabled=True, plin_number="999999999", card_enabled=True, card_link="http://x")
+    claves = lambda: [m["clave"] for m in web.get("/api/payment-config").json["medios"]]  # noqa: E731
+    try:
+        assert claves() == ["transferencia", "yape"]
+        publico = web.get("/api/payment-config")
+        assert "999999999" not in publico.text and "plin" not in publico.text
+        assert set(panel.get("/api/payment-config").json["faltan"]) == {"plin", "tarjeta"}
+        compra = {**COMPRA, "celular": "999 111 222"}
+        assert web.post("/api/checkout", json={**compra, "payment_method": "plin"}).status_code == 400
+        oid = web.post("/api/checkout", json={**compra, "payment_method": "yape", "operation_number": "778"}).json["order_id"]
+        fila = panel.get("/api/admin/cobranzas").json["pedidos"][0]
+        assert (fila["id"], fila["medio"], fila["operacion"]) == (oid, "yape", "778")
+        assert sql("SELECT celular FROM personas")[0]["celular"] == "999111222"
+        _medios()
+        assert claves() == ["transferencia"]
+    finally:
+        sql("DELETE FROM payment_config")
+
+
+def test_autocompletar(panel, web, alumna, monkeypatch):
+    import consulta_documento as cd
+    preguntar = lambda **d: panel.post("/api/admin/autocompletar", json=d).json  # noqa: E731
+    assert web.post("/api/admin/autocompletar", json={}).status_code == 401
+    assert preguntar(documento="44443333") == {} == preguntar(email="nadie@x.pe")
+    # Lo escrito en una factura o boleta se recuerda para la siguiente
+    oid = pedido("ana@x.pe")
+    borrador(panel, [oid], tipo="factura", cliente_doc=RUC, cliente_nombre="Estudio SAC", cliente_direccion="Av. Uno 1", cliente_email="pagos@x.pe")
+    assert preguntar(documento=RUC) == {"nombre": "Estudio SAC", "direccion": "Av. Uno 1", "email": "pagos@x.pe", "aviso": "", "de": "Empresas"}
+    borrador(panel, [pedido("ana@x.pe")], cliente_doc="44443333", cliente_nombre="ANA GARCIA")
+    assert preguntar(documento="44443333")["nombre"] == "Ana García"
+    sql("UPDATE orders SET comprobante_type='factura' WHERE id=?", oid)
+    assert preguntar(email="ana@x.pe")["ruc"] == RUC
+    assert web.get("/api/cuenta").json["persona"]["facturacion"]["razon_social"] == "Estudio SAC"
+    # Sin servicio la web no dice nada, ni siquiera que la empresa ya es cliente
+    assert web.post("/api/cuenta/ruc", json={"ruc": RUC}).json == {}
+    monkeypatch.setenv("APISPERU_DNIRUC_TOKEN", "t")
+    respuesta = type("R", (), {"status_code": 200, "json": lambda self: {"ruc": "20131312955", "razonSocial": "Sunat", "direccion": "-", "estado": "ACTIVO", "condicion": "NO HABIDO"}})()
+    monkeypatch.setattr(cd.requests, "get", lambda *a, **k: respuesta)
+    assert web.post("/api/cuenta/ruc", json={"ruc": "20131312955"}).json == {"razon_social": "SUNAT", "aviso": "SUNAT indica que está NO HABIDO."}
+    assert web.post("/api/cuenta/ruc", json={"ruc": "12345678"}).json == {}

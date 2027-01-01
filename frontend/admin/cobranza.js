@@ -35,7 +35,7 @@ export function createBillingSections({ apiFetch, escHtml, goTo }) {
       <td>${p.comprobante ? `${TIPO[p.comprobante.tipo]} ${p.comprobante.correlativo ? `${p.comprobante.serie}-${p.comprobante.correlativo}` : "en borrador"}${p.comprobante.modo === "simulado" ? '<br><span class="small muted">Prueba</span>' : ""}`
         : p.comprobante_anterior ? `${escHtml(p.comprobante_anterior)}<br><span class="small muted">Hecho por fuera</span>` : '<span class="muted">Falta</span>'}</td>
       <td><div class="row-actions"><button type="button" class="secondary small-btn" data-order="${p.id}">Pagos</button>
-        ${p.comprobante || p.comprobante_anterior ? "" : `<button type="button" class="ghost small-btn" data-invoice="${p.id}">Facturar</button>`}</div></td>
+        ${!sinComprobante(p) ? "" : `<button type="button" class="ghost small-btn" data-invoice="${p.id}">Emitir comprobante</button>`}</div></td>
     </tr>`).join("") || vacio(7, "Todavía no hay pedidos con costo.");
   }
 
@@ -65,8 +65,8 @@ export function createBillingSections({ apiFetch, escHtml, goTo }) {
         ${p.saldo ? `<h3>Registrar un pago</h3><div class="form-grid">
           ${entrada("monto", "Monto (S/)", (p.saldo / 100).toFixed(2), 'type="text" inputmode="decimal"')}
           ${entrada("fecha", "Fecha del pago", hoy, `type="date" max="${hoy}"`)}
-          ${lista("medio", "Medio", medios, "transferencia")}
-          ${entrada("operacion", "N.º de operación", "", 'type="text" maxlength="40"')}
+          ${lista("medio", "Medio", medios, medios[p.medio] ? p.medio : "transferencia")}
+          ${entrada("operacion", "N.º de operación", p.pagos.length ? "" : p.operacion, 'type="text" maxlength="40"')}
           ${entrada("nota", "Nota", "", 'type="text" maxlength="300"', "full")}</div>
           <div class="bill-due">${entrada("vence_at", "Fecha límite de pago", p.vence_at, 'type="date"')}<button type="button" class="secondary" data-due>Guardar fecha</button></div>` : ""}`,
       guardar: p.saldo ? "Registrar pago" : "",
@@ -94,44 +94,104 @@ export function createBillingSections({ apiFetch, escHtml, goTo }) {
     }));
   }
 
-  function facturar(id) {
-    const p = pedidos.find((x) => x.id === id);
-    const conRuc = p.tipo === "factura";
-    // Una empresa puede pagar a varios alumnos en una sola factura
-    const juntos = pedidos.filter((x) => x.id !== id && !x.comprobante && !x.comprobante_anterior
-      && (x.persona_id === p.persona_id || (p.empresa_id && x.empresa_id === p.empresa_id)));
+  // Con el documento completo, trae nombre, dirección y correo. No pisa lo que alguien escribió
+  function completarDoc(form) {
+    const f = form.elements;
+    const campos = { nombre: f.cliente_nombre, direccion: f.cliente_direccion, email: f.cliente_email };
+    const puesto = {};
+    const nota = document.createElement("span");
+    nota.className = "small muted";
+    nota.setAttribute("role", "status");
+    f.cliente_doc.closest(".field").append(nota);
+    let ultimo = "";
+    const buscar = async () => {
+      const doc = f.cliente_doc.value.trim();
+      const listo = f.tipo.value === "factura" ? /^\d{11}$/.test(doc) : doc.length >= (f.cliente_tipo_doc.value === "DNI" ? 8 : 6);
+      if (doc === ultimo) return;
+      ultimo = doc;
+      nota.textContent = "";
+      const d = listo ? await send("autocompletar", "POST", { documento: doc }).catch(() => ({})) : {};
+      if (doc !== f.cliente_doc.value.trim()) return; // llegó tarde: ya cambió el número
+      Object.entries(campos).forEach(([k, el]) => {
+        if (el.value && el.value !== puesto[k]) return;
+        if (d[k] || puesto[k]) el.value = puesto[k] = d[k] || "";
+      });
+      nota.textContent = d.nombre ? `${d.nombre}, según ${d.de}. ${d.aviso || ""}`.trim() : listo ? "No lo tenemos: completa sus datos y quedan guardados." : "";
+    };
+    f.cliente_doc.addEventListener("input", buscar);
+    return buscar;
+  }
+
+  const sinComprobante = (p) => !p.comprobante && !p.comprobante_anterior;
+
+  // Comprobante de un pedido, o de una venta que no pasó por la web (id vacío). Al guardar se pasa a emitir
+  function facturar(id = "") {
+    const libres = pedidos.filter(sinComprobante);
     ventana({
-      titulo: `Comprobante de ${orden(id)}`,
-      cuerpo: `<p class="small">Se guarda como borrador. Lo revisas y lo emites en Comprobantes.</p><div class="form-grid">
-        ${lista("tipo", "Tipo", { boleta: "Boleta", factura: "Factura" }, conRuc ? "factura" : "boleta")}
+      titulo: "Nuevo comprobante",
+      cuerpo: `<div class="form-grid">
+        <div class="field full"><label for="bill-pedido">Qué se cobra</label><select id="bill-pedido" name="pedido" class="form-select">
+          <option value="">Otra venta, sin pedido en la web</option>${libres.map((p) => `<option value="${p.id}"${p.id === id ? " selected" : ""}>${orden(p.id)}, ${escHtml(p.alumno)}, ${escHtml(p.curso)}, ${soles(p.total)}</option>`).join("")}</select></div>
+        ${entrada("concepto", "Descripción", "", 'type="text" maxlength="250" placeholder="Curso, asesoría…"')}
+        ${entrada("monto", "Total con IGV (S/)", "", 'type="text" inputmode="decimal"')}
+        ${lista("tipo", "Tipo", { boleta: "Boleta", factura: "Factura" }, "boleta")}
         ${lista("cliente_tipo_doc", "Documento", { DNI: "DNI", CE: "Carné de extranjería", PASAPORTE: "Pasaporte" }, "DNI")}
-        ${entrada("cliente_doc", "Número de documento", p.taxpayer_id, 'type="text" maxlength="15"')}
-        ${entrada("cliente_nombre", "Nombre o razón social", p.taxpayer_name || p.empresa || p.alumno, 'type="text" maxlength="200"')}
+        ${entrada("cliente_doc", "Número de documento", "", 'type="text" maxlength="15"')}
+        ${entrada("cliente_nombre", "Nombre o razón social", "", 'type="text" maxlength="200"')}
         ${entrada("cliente_direccion", "Dirección", "", 'type="text" maxlength="200"')}
-        ${entrada("cliente_email", "Correo para enviarlo", p.email, 'type="email"')}
+        ${entrada("cliente_email", "Correo para enviarlo", "", 'type="email"')}
         ${lista("forma_pago", "Forma de pago", { contado: "Contado", credito: "Crédito" }, "contado")}
-        ${entrada("vence_at", "Vence", p.vence_at, 'type="date"')}
+        ${entrada("vence_at", "Vence", "", 'type="date"')}
         ${entrada("orden_compra", "Orden de compra", "", 'type="text" maxlength="20"')}</div>
-        ${juntos.length ? `<fieldset class="bill-join"><legend>Incluir también</legend>${juntos.map((x) => `<label><input type="checkbox" data-join value="${x.id}"> ${orden(x.id)}, ${escHtml(x.alumno)}, ${escHtml(x.curso)}, ${soles(x.total)}</label>`).join("")}</fieldset>` : ""}`,
-      guardar: "Guardar borrador",
+        <div data-joins></div>
+        <label class="student-invite"><input type="checkbox" name="solo_borrador"> Guardar solo como borrador, sin emitir todavía</label>`,
+      guardar: "Continuar",
       alAbrir: (form) => {
+        const f = form.elements;
+        const campo = (nombre) => f[nombre].closest(".field");
         const ajustar = () => {
-          const f = form.elements;
           const factura = f.tipo.value === "factura";
-          f.cliente_tipo_doc.closest(".field").hidden = factura;
-          f.forma_pago.closest(".field").hidden = !factura;
-          f.orden_compra.closest(".field").hidden = !factura;
-          f.vence_at.closest(".field").hidden = !factura || f.forma_pago.value !== "credito";
+          campo("concepto").hidden = campo("monto").hidden = !!f.pedido.value;
+          campo("cliente_tipo_doc").hidden = factura;
+          campo("forma_pago").hidden = campo("orden_compra").hidden = !factura;
+          campo("vence_at").hidden = !factura || f.forma_pago.value !== "credito";
           form.querySelector('label[for="bill-cliente_doc"]').textContent = factura ? "RUC" : "Número de documento";
         };
-        form.addEventListener("change", ajustar);
+        const buscarDoc = completarDoc(form);
+        // Lo que ya sabemos de quien paga; lo demás se busca por su documento
+        const cliente = () => {
+          const p = libres.find((x) => x.id === Number(f.pedido.value));
+          const factura = f.tipo.value === "factura";
+          const suyo = String(p?.taxpayer_id || "");
+          f.cliente_tipo_doc.value = (!suyo && p?.tipo_doc) || "DNI";
+          f.cliente_doc.value = factura ? p?.ruc || (suyo.length === 11 ? suyo : "") : suyo.length === 11 ? p.num_doc || "" : suyo || p?.num_doc || "";
+          f.cliente_nombre.value = !p ? "" : factura ? p.empresa || (suyo.length === 11 && p.taxpayer_name) || "" : (suyo.length !== 11 && p.taxpayer_name) || p.alumno;
+          f.cliente_direccion.value = (factura && p?.empresa_direccion) || "";
+          f.cliente_email.value = (factura && p?.empresa_email) || p?.email || "";
+          buscarDoc();
+        };
+        const elegir = () => {
+          const p = libres.find((x) => x.id === Number(f.pedido.value));
+          f.tipo.value = p?.tipo === "factura" ? "factura" : "boleta";
+          cliente();
+          f.vence_at.value = p?.vence_at || "";
+          // Una empresa puede pagar a varios alumnos en una sola factura
+          const juntos = p ? libres.filter((x) => x.id !== p.id && (x.persona_id === p.persona_id || (p.empresa_id && x.empresa_id === p.empresa_id))) : [];
+          form.querySelector("[data-joins]").innerHTML = juntos.length ? `<fieldset class="bill-join"><legend>Incluir también</legend>${juntos.map((x) => `<label><input type="checkbox" data-join value="${x.id}"> ${orden(x.id)}, ${escHtml(x.alumno)}, ${escHtml(x.curso)}, ${soles(x.total)}</label>`).join("")}</fieldset>` : "";
+        };
+        form.addEventListener("change", (ev) => { if (ev.target === f.pedido) elegir(); if (ev.target === f.tipo) cliente(); ajustar(); });
+        elegir();
         ajustar();
       },
-      onSubmit: async (d, form) => {
+      onSubmit: async ({ pedido, solo_borrador: soloBorrador, ...d }, form) => {
         const extra = [...form.querySelectorAll("[data-join]:checked")].map((x) => Number(x.value));
-        await send("comprobantes", "POST", { ...d, pedidos: [id, ...extra] });
-        toast("Borrador guardado en Comprobantes");
-        await loadCobranzas();
+        const { id: nuevo } = await send("comprobantes", "POST", { ...d, pedidos: pedido ? [Number(pedido), ...extra] : [] });
+        // Cuando esta ventana ya se cerró, sigue la confirmación de emitir
+        setTimeout(intentar(async () => {
+          await loadComprobantes();
+          if (soloBorrador || !(await acciones.emitir(comprobantes.find((c) => c.id === nuevo)))) toast("Quedó como borrador en Comprobantes");
+          await loadCobranzas();
+        }));
       },
     });
   }
@@ -164,10 +224,10 @@ export function createBillingSections({ apiFetch, escHtml, goTo }) {
           ${c.origen === "sol" && !c.tiene_xml ? archivos(c.archivos) : boton("pdf", "PDF") + (emitido ? boton("xml", "XML") : "")}
           ${emitido && real ? boton("enviar", "Enviar") : ""}
           ${emitido && c.tipo !== "nota_credito" && c.acreditado < c.total ? boton("nota", "Corregir") : ""}
-          ${c.estado === "borrador" && !c.numero ? boton("descartar", "Descartar") : ""}
+          ${c.estado === "borrador" && !c.numero ? boton("descartar", "Descartar") : c.modo === "simulado" && c.origen !== "sol" ? boton("descartar", "Borrar prueba") : ""}
           ${c.origen === "sol" && !c.acreditado ? boton("quitar", "Quitar registro") : ""}
         </div></td></tr>`;
-    }).join("") || vacio(8, "Todavía no hay comprobantes. Crea el primero desde Cobranzas, con «Facturar», o importa el XML de uno que ya emitiste en SUNAT.");
+    }).join("") || vacio(8, "Todavía no hay comprobantes. Crea el primero con «Nuevo comprobante», o importa el XML de uno que ya emitiste en SUNAT.");
   }
 
   const acciones = {
@@ -179,10 +239,11 @@ export function createBillingSections({ apiFetch, escHtml, goTo }) {
       const real = modo === "real";
       const texto = [real ? "Emitir a SUNAT" : "Emitir de prueba", `${TIPO[c.tipo]} a ${c.cliente_nombre} por ${soles(c.total)}.`,
         real ? "Una vez aceptada solo se corrige con una nota de crédito." : "No se envía a SUNAT ni sirve como comprobante.", ...avisos].join("\n");
-      if (!(await confirmDialog(texto, { confirmLabel: "Emitir", danger: false }))) return;
+      if (!(await confirmDialog(texto, { confirmLabel: real ? "Emitir" : "Emitir de prueba", danger: false }))) return false;
       const r = await send(`comprobantes/${c.id}/emitir`, "POST");
-      toast(r.estado === "emitido" ? `Emitido: ${r.numero}` : r.respuesta, r.estado === "emitido" ? "ok" : "error");
+      toast(r.estado === "emitido" ? `${real ? "Emitido" : "Prueba emitida"}: ${r.numero}` : r.respuesta, r.estado === "emitido" ? "ok" : "error");
       await loadComprobantes();
+      return true;
     },
     async verificar(c) {
       const r = await send(`comprobantes/${c.id}/verificar`, "POST");
@@ -190,7 +251,7 @@ export function createBillingSections({ apiFetch, escHtml, goTo }) {
       await loadComprobantes();
     },
     async descartar(c) {
-      if (!(await confirmDialog("Descartar este borrador\nEl pedido quedará sin comprobante.", { confirmLabel: "Descartar" }))) return;
+      if (!(await confirmDialog(c.numero ? `Borrar la prueba ${c.numero}\nNunca llegó a SUNAT. También se borran sus notas de prueba.` : "Descartar este borrador\nEl pedido quedará sin comprobante.", { confirmLabel: c.numero ? "Borrar" : "Descartar" }))) return;
       await send(`comprobantes/${c.id}`, "DELETE");
       await loadComprobantes();
     },
@@ -304,6 +365,10 @@ export function createBillingSections({ apiFetch, escHtml, goTo }) {
       } finally {
         b.disabled = false;
       }
+    }));
+    q("bill-new").addEventListener("click", intentar(async () => {
+      await loadCobranzas(); // trae los pedidos que aún no tienen comprobante
+      facturar();
     }));
     q("bill-issuer").addEventListener("click", editarEmisor);
     q("bill-import").addEventListener("click", intentar(importar));

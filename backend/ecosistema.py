@@ -77,17 +77,17 @@ def ingresar_con_clave_del_moodle(email, clave):
     usuario = _plugin("clave.php", {"email": email, "clave": clave}, 10)["usuario"]
     if not usuario or (persona and persona["moodle_user_id"] not in (None, usuario["id"])):
         return None
-    persona_id = persona["id"] if persona else _crear_desde_moodle(email, usuario["nombres"], usuario["apellidos"])
+    persona_id = persona["id"] if persona else crear_desde_otro_sitio(email, usuario["nombres"], usuario["apellidos"])
     cdb.marcar(persona_id, moodle_user_id=usuario["id"])
     cdb.adoptar_clave(persona_id, clave)
     en_segundo_plano(llevar_persona, persona_id)
     return cdb.persona_por_id(persona_id)
 
 
-def _crear_desde_moodle(email, nombres, apellidos):
+def crear_desde_otro_sitio(email, nombres, apellidos, origen="moodle"):
     # El Moodle guarda «.» cuando no se sabe el apellido
     dudoso = not apellidos.strip(" .") or not nombres.strip(" .")
-    persona_id = cdb.crear_persona({"email": email, "nombres": nombres.strip() or ".", "apellidos": apellidos.strip() or "."}, "moodle")
+    persona_id = cdb.crear_persona({"email": email, "nombres": nombres.strip() or ".", "apellidos": apellidos.strip() or "."}, origen)
     if dudoso:
         cdb.marcar(persona_id, nombre_por_revisar=1)
     return persona_id
@@ -108,7 +108,7 @@ def importar_alumnos():
         try:
             if persona and persona["moodle_user_id"]:
                 raise DatoInvalido("", "Su perfil está unido a otro usuario del Moodle.")
-            persona_id = persona["id"] if persona else _crear_desde_moodle(u["email"], u.get("firstname") or "", u.get("lastname") or "")
+            persona_id = persona["id"] if persona else crear_desde_otro_sitio(u["email"], u.get("firstname") or "", u.get("lastname") or "")
         except DatoInvalido as exc:
             log.warning("Usuario %s del Moodle sin perfil: %s", uid, exc)
             resultado["omitidos"] += 1

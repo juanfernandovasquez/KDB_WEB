@@ -1,6 +1,7 @@
 """Rutas de la cuenta del alumno, del panel de alumnos y del paso al Moodle."""
 import hmac
 import io
+import logging
 import os
 import re
 import threading
@@ -13,16 +14,20 @@ from PIL import Image, ImageOps
 
 import cobranza_rutas
 import comprobantes
+import consulta_documento
 import correo
 import cuentas_db as cdb
 import ecosistema
+import equipo
 import moodle_service
 import perfil
 from cobranza_db import cobranzas
 from ecosistema import ingreso_unico
+from models import revoke_admin_session
 from s3_service import upload_file_object
 
 COOKIE = "ak_sesion"
+log = logging.getLogger(__name__)
 MAX_FOTO = 8 * 1024 * 1024
 _intentos = {}
 _candado = threading.Lock()
@@ -92,7 +97,8 @@ def invitar_si_falta(persona_id):
 
 def _perfil(p):
     campos = ("email", "nombres", "apellidos", "tipo_doc", "num_doc", "celular", "profesion", "ciudad", "foto_url", "moodle_user_id")
-    return {**{c: p[c] for c in campos}, "acepta_comunicaciones": bool(p["acepta_comunicaciones"]), "nombre_por_revisar": bool(p["nombre_por_revisar"])}
+    return {**{c: p[c] for c in campos}, "acepta_comunicaciones": bool(p["acepta_comunicaciones"]), "nombre_por_revisar": bool(p["nombre_por_revisar"]),
+            "equipo": bool(equipo.de_persona(p["id"]))}
 
 
 # ── Cuenta del alumno ────────────────────────────────────────────────────────
@@ -124,7 +130,18 @@ def sin_cache(respuesta):
 @bp.get("/api/cuenta")
 def ver_cuenta():
     persona = persona_actual()
-    return jsonify(persona=_perfil(persona) if persona else None)
+    return jsonify(persona={**_perfil(persona), "facturacion": consulta_documento.ultima_factura(persona["id"])} if persona else None)
+
+
+@bp.post("/api/cuenta/ruc")
+def ver_ruc():
+    """La razón social de un RUC, para no escribirla. Con sesión y con tope: el plan de consultas es limitado."""
+    persona = persona_actual()
+    if not persona:
+        return jsonify(error="Ingresa a tu cuenta."), 401
+    if _excede(f"ruc:{persona['id']}", 10, 3600) or _excede("ruc:todos", 100, 86400):
+        return jsonify({})
+    return jsonify(consulta_documento.ruc_para_la_web(str(_datos().get("ruc") or "")))
 
 
 @bp.post("/api/cuenta/registro")
@@ -160,10 +177,23 @@ def solicitar_clave():
         email = cdb.validar_email(_datos().get("email"))
     except cdb.DatoInvalido as exc:
         return _error(exc)
-    persona = cdb.persona_por_email(email)
+    persona = equipo.reconocer(email)
     if persona and persona["estado"] == "activo" and not _excede(f"correo:{email}", 4, 3600):
         _enviar_luego(correo.correo_clave(persona, cdb.crear_token(persona["id"], "clave")))
+    elif not persona and not _excede(f"sin-cuenta:{email}", 1, 86400) and not _excede("sin-cuenta", 20, 3600):
+        # Con tope: el correo lo escribe cualquiera
+        ecosistema.en_segundo_plano(_clave_de_otro_sitio, email)
     return jsonify(ok=True), 202
+
+
+def _clave_de_otro_sitio(email):
+    """Sin perfil en la web: si está en el Moodle se le crea y recibe su enlace; si no, se le dice que no tiene cuenta."""
+    persona = None
+    try:
+        persona = equipo.reconocer(email, en_moodle=True)
+    except Exception as exc:  # pylint: disable=broad-except
+        log.error("No se pudo buscar en el Moodle a quien pidió su contraseña: %s", exc)
+    correo.enviar(correo.correo_clave(persona, cdb.crear_token(persona["id"], "clave")) if persona else correo.correo_sin_cuenta(email))
 
 
 @bp.post("/api/cuenta/clave/datos")
@@ -185,6 +215,7 @@ def guardar_clave():
         return _error(exc)
     if not persona:
         return jsonify(error="El enlace venció o ya se usó."), 404
+    equipo.retirar_clave_antigua(persona["id"], cerrar=True)
     if ingreso_unico():
         # Confirmó su correo: desde ahora es el mismo usuario en los dos sitios
         ecosistema.en_segundo_plano(ecosistema.llevar_persona, persona["id"])
@@ -197,13 +228,11 @@ def ingresar():
     email = str(datos.get("email") or "").strip().lower()
     if _excede(f"ingreso:{_ip()}", 20, 600) or _excede(f"ingreso:{email}", 8, 600):
         return jsonify(error="Demasiados intentos. Espera unos minutos."), 429
-    persona = cdb.autenticar(email, datos.get("clave"))
-    if not persona and ingreso_unico() and email and datos.get("clave"):
-        try:
-            persona = ecosistema.ingresar_con_clave_del_moodle(email, str(datos["clave"]))
-        except Exception as exc:  # pylint: disable=broad-except
-            current_app.logger.error("Clave del Moodle sin comprobar: %s", exc)
-            return jsonify(error="No pudimos comprobar tu contraseña. Inténtalo en unos minutos."), 503
+    try:
+        persona = equipo.ingresar(email, datos.get("clave"))
+    except Exception as exc:  # pylint: disable=broad-except
+        current_app.logger.error("Ingreso sin comprobar: %s", exc)
+        return jsonify(error="No pudimos comprobar tu contraseña. Inténtalo en unos minutos."), 503
     if not persona:
         return jsonify(error="El correo o la contraseña no coinciden."), 401
     return _con_sesion(jsonify(ok=True), persona["id"])
@@ -212,9 +241,11 @@ def ingresar():
 @bp.post("/api/cuenta/salir")
 def salir():
     cdb.cerrar_sesion(request.cookies.get(COOKIE))
+    revoke_admin_session(request.cookies.get("admin_token") or "")  # salir es salir de todo
     destino = f"{moodle_service.MOODLE_BASE_URL}/auth/akatdemy/salir.php" if ingreso_unico() else "/index.html"
     respuesta = jsonify(destino=destino)
     respuesta.delete_cookie(COOKIE, path="/")
+    respuesta.delete_cookie("admin_token", path="/")
     return respuesta
 
 
@@ -285,6 +316,7 @@ def cambiar_clave():
         cdb.cambiar_clave(persona, datos.get("actual"), datos.get("clave"))
     except cdb.DatoInvalido as exc:
         return _error(exc)
+    equipo.retirar_clave_antigua(persona["id"], cerrar=True)
     return _con_sesion(jsonify(ok=True), persona["id"])
 
 
@@ -348,7 +380,20 @@ def ir_a_moodle():
         except Exception as exc:  # pylint: disable=broad-except
             current_app.logger.error("Paso al Moodle, persona %s: %s", persona["id"], exc)
             return redirect("/cuenta.html?aviso=moodle")
-    codigo = cdb.crear_codigo_moodle(persona["id"])
+    como_admin = False
+    try:
+        como_admin = ecosistema.es_admin(persona["moodle_user_id"])
+    except Exception as exc:  # pylint: disable=broad-except
+        current_app.logger.warning("No se pudo saber si administra el Moodle: %s", exc)
+    if como_admin:
+        # Administrar el Moodle pide ser súper del panel y haber escrito la contraseña hace poco
+        permiso = equipo.de_persona(persona["id"])
+        if not permiso or permiso["role"] != "super":
+            return redirect("/cuenta.html?aviso=admin")
+        if not equipo.sesion_reciente(persona, current_app.config["ADMIN_SESSION_HOURS"]):
+            volver = f"/api/cuenta/moodle?{urlencode({'state': estado, 'destino': destino})}"
+            return redirect(f"/ingresar.html?confirmar=1&volver={quote(volver, safe='')}")
+    codigo = cdb.crear_codigo_moodle(persona["id"], como_admin)
     return redirect(f"{entrada}?{urlencode({'code': codigo, 'state': estado, 'destino': destino})}")
 
 
@@ -360,7 +405,7 @@ def canje_moodle():
     persona = cdb.canjear_codigo_moodle(_datos().get("code"))
     if not persona or not persona["moodle_user_id"]:
         return jsonify(error="Código vencido"), 404
-    return jsonify(moodle_user_id=persona["moodle_user_id"])
+    return jsonify(moodle_user_id=persona["moodle_user_id"], admin=persona["como_admin"])
 
 
 def _es_el_moodle():
@@ -485,10 +530,16 @@ def registrar(app, require_admin):
         datos, persona = _datos(), cdb.persona_por_id(persona_id)
         if not persona:
             return jsonify(error="No existe esa cuenta"), 404
+        # Cambiar el correo de alguien del equipo equivale a entregar su acceso al panel
+        sensible = any(c in datos and str(datos[c] or "").strip().lower() != persona[c] for c in ("email", "estado"))
+        if sensible and g.admin["role"] != "super" and equipo.es_del_equipo(persona_id):
+            return jsonify(error="Es del equipo: solo un súper puede cambiar su correo o bloquear su cuenta."), 403
         try:
             cdb.actualizar_persona(persona_id, datos, desde_panel=True)
         except cdb.DatoInvalido as exc:
             return _error(exc)
+        if sensible:
+            equipo.llevar_correo(persona_id, cdb.persona_por_id(persona_id)["email"])
         nueva, aviso = cdb.persona_por_id(persona_id), None
         campos = ("email", "nombres", "apellidos", "estado")
         if nueva["moodle_user_id"] and any(nueva[c] != persona[c] for c in campos):

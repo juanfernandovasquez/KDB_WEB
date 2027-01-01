@@ -371,6 +371,8 @@ def eliminar_persona(persona_id):
         with conn:
             if conn.execute("SELECT 1 FROM orders WHERE persona_id=? LIMIT 1", (persona_id,)).fetchone():
                 raise DatoInvalido("", "Tiene pedidos registrados. Puedes bloquear la cuenta, pero no eliminarla.")
+            if conn.execute("SELECT 1 FROM admin_users WHERE persona_id=?", (persona_id,)).fetchone():
+                raise DatoInvalido("", "Es del equipo. Quítale primero el acceso al panel, en Usuarios.")
             conn.execute("DELETE FROM persona_sesiones WHERE persona_id=?", (persona_id,))
             conn.execute("DELETE FROM persona_tokens WHERE persona_id=?", (persona_id,))
             conn.execute("DELETE FROM personas WHERE id=?", (persona_id,))
@@ -398,6 +400,7 @@ def listar_personas():
                p.nombre_por_revisar, p.moodle_user_id, p.invitado_at, p.ultimo_ingreso_at, p.created_at,
                p.password_hash IS NOT NULL AS tiene_clave,
                p.password_hash IS NULL AND p.moodle_user_id IS NOT NULL AND p.origen IN ('migracion','moodle') AS clave_moodle,
+               (SELECT role FROM admin_users a WHERE a.persona_id=p.id AND a.active=1) AS equipo,
                COUNT(o.id) AS pedidos,
                COALESCE(SUM(o.status='paid'), 0) AS pagados,
                COALESCE(SUM(CASE WHEN o.status='paid' THEN o.amount END), 0) AS total_pagado,
@@ -447,9 +450,9 @@ def vincular_pedido(conn, order_id, pedido, persona_id=None, origen="compra"):
                 nombres, apellidos = partir_nombre(pedido.get("student_name"))
             creado = pedido.get("created_at") or ahora()
             persona_id = conn.execute(
-                "INSERT INTO personas (email, nombres, apellidos, origen, nombre_por_revisar, created_at, updated_at) "
-                "VALUES (?,?,?,?,?,?,?)",
-                (email, nombres or email.split("@")[0], apellidos, origen, int(por_revisar), creado, ahora()),
+                "INSERT INTO personas (email, nombres, apellidos, celular, origen, nombre_por_revisar, created_at, updated_at) "
+                "VALUES (?,?,?,?,?,?,?,?)",
+                (email, nombres or email.split("@")[0], apellidos, pedido.get("celular"), origen, int(por_revisar), creado, ahora()),
             ).lastrowid
 
     documento = re.sub(r"\D", "", str(pedido.get("taxpayer_id") or ""))
@@ -471,6 +474,8 @@ def vincular_pedido(conn, order_id, pedido, persona_id=None, origen="compra"):
             "UPDATE OR IGNORE personas SET tipo_doc='DNI', num_doc=? WHERE id=? AND num_doc IS NULL",
             (documento, persona_id),
         )
+    if datos_confiables and pedido.get("celular"):
+        conn.execute("UPDATE personas SET celular=? WHERE id=? AND celular IS NULL", (pedido["celular"], persona_id))
     conn.execute("UPDATE orders SET persona_id=?, empresa_id=? WHERE id=?", (persona_id, empresa_id, order_id))
     return persona_id
 
@@ -585,7 +590,7 @@ def persona_de_sesion(token):
         return None
     conn = _conn()
     fila = conn.execute(
-        "SELECT p.* FROM persona_sesiones s JOIN personas p ON p.id=s.persona_id "
+        "SELECT p.*, s.created_at AS sesion_at FROM persona_sesiones s JOIN personas p ON p.id=s.persona_id "
         "WHERE s.token_hash=? AND s.expires_at > ? AND p.estado='activo'",
         (_hash(token), ahora()),
     ).fetchone()
@@ -602,8 +607,9 @@ def cerrar_sesion(token):
 
 # ── Paso al Moodle: código de un solo uso ────────────────────────────────────
 
-def crear_codigo_moodle(persona_id):
-    token = secrets.token_urlsafe(32)
+def crear_codigo_moodle(persona_id, como_admin=False):
+    # La marca va dentro del código y su huella la cubre: no se puede agregar después
+    token = ("adm-" if como_admin else "") + secrets.token_urlsafe(32)
     vence = (datetime.utcnow() + timedelta(seconds=60)).isoformat()
     conn = _conn()
     with conn:
@@ -626,4 +632,4 @@ def canjear_codigo_moodle(codigo):
         ).fetchone()
         borrado = conn.execute("DELETE FROM persona_tokens WHERE token_hash=?", (huella,)).rowcount
     conn.close()
-    return dict(fila) if fila and borrado else None
+    return {**dict(fila), "como_admin": str(codigo).startswith("adm-")} if fila and borrado else None

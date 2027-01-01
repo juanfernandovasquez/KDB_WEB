@@ -1,4 +1,5 @@
 import json
+import re
 import secrets
 from datetime import datetime, timedelta
 
@@ -1414,25 +1415,6 @@ def fetch_admin_by_username(username):
     return dict(row) if row else None
 
 
-def fetch_admin_by_id(admin_id):
-    conn = get_conn()
-    row = conn.execute(
-        "SELECT * FROM admin_users WHERE id = ?",
-        (admin_id,),
-    ).fetchone()
-    conn.close()
-    return dict(row) if row else None
-
-
-def list_admins():
-    conn = get_conn()
-    rows = conn.execute(
-        "SELECT id, username, role, active, created_at, updated_at FROM admin_users ORDER BY id ASC"
-    ).fetchall()
-    conn.close()
-    return [dict(r) for r in rows]
-
-
 def admins_exist():
     conn = get_conn()
     count = conn.execute("SELECT COUNT(*) AS c FROM admin_users").fetchone()["c"]
@@ -1461,43 +1443,6 @@ def create_admin_user(username, password, role="editor", active=True):
     admin_id = cur.lastrowid
     conn.close()
     return admin_id
-
-
-def update_admin_user(admin_id, role=None, active=None, password=None, username=None):
-    fields = []
-    values = []
-    if username is not None:
-        fields.append("username = ?")
-        values.append(username.strip())
-    if role is not None:
-        fields.append("role = ?")
-        values.append(role)
-    if active is not None:
-        fields.append("active = ?")
-        values.append(1 if active else 0)
-    if password:
-        fields.append("password_hash = ?")
-        values.append(generate_password_hash(password))
-    if not fields:
-        return
-    fields.append("updated_at = ?")
-    values.append(datetime.utcnow().isoformat())
-    values.append(admin_id)
-    conn = get_conn()
-    with conn:
-        conn.execute(
-            f"UPDATE admin_users SET {', '.join(fields)} WHERE id = ?",
-            values,
-        )
-    conn.close()
-
-
-def delete_admin_user(admin_id):
-    conn = get_conn()
-    with conn:
-        conn.execute("DELETE FROM admin_users WHERE id = ?", (admin_id,))
-        conn.execute("DELETE FROM admin_sessions WHERE admin_id = ?", (admin_id,))
-    conn.close()
 
 
 def authenticate_admin(username, password):
@@ -1532,10 +1477,11 @@ def get_admin_by_token(token):
     conn = get_conn()
     row = conn.execute(
         """
-        SELECT u.id, u.username, u.role, u.active, s.token, s.expires_at
+        SELECT u.id, u.username, u.role, u.active, u.persona_id, s.token, s.expires_at
         FROM admin_sessions s
         JOIN admin_users u ON u.id = s.admin_id
-        WHERE s.token = ?
+        LEFT JOIN personas p ON p.id = u.persona_id
+        WHERE s.token = ? AND COALESCE(p.estado, 'activo') = 'activo'
         """,
         (token,),
     ).fetchone()
@@ -1578,6 +1524,39 @@ def get_payment_config():
     d["card_enabled"] = bool(d.get("card_enabled", 0))
     d["card_link"]    = d.get("card_link") or ""
     return d
+
+
+def _celular_de_cobro(numero):
+    """Un celular real. 999999999 es de ejemplo: publicarlo mandaría el dinero a otra persona."""
+    digitos = re.sub(r"\D", "", str(numero or ""))
+    digitos = digitos[2:] if len(digitos) == 11 and digitos.startswith("51") else digitos
+    return digitos if re.fullmatch(r"9\d{8}", digitos) and len(set(digitos)) > 2 else ""
+
+
+def medios_de_pago(config=None):
+    """(medios, faltan). Los encendidos en el panel y completos son los que ve y puede elegir quien compra;
+    `faltan` dice por qué uno encendido todavía no se publica."""
+    c, medios, faltan = config or get_payment_config(), [], {}
+    if c["bank_enabled"]:
+        cuentas = [x for x in c["bank_accounts"] if str(x.get("account") or "").strip()]
+        if cuentas:
+            medios.append({"clave": "transferencia", "nombre": "Transferencia", "cuentas": cuentas})
+        else:
+            faltan["transferencia"] = "Falta agregar una cuenta."
+    for clave, nombre in (("yape", "Yape"), ("plin", "Plin")):
+        if not c[f"{clave}_enabled"]:
+            continue
+        numero, escrito = _celular_de_cobro(c.get(f"{clave}_number")), str(c.get(f"{clave}_number") or "").strip()
+        if numero:
+            medios.append({"clave": clave, "nombre": nombre, "numero": numero, "qr_url": c.get(f"{clave}_qr_url") or ""})
+        else:
+            faltan[clave] = f"{escrito} no es un celular válido. Escribe el número real." if escrito else "Falta el número de celular."
+    if c["card_enabled"]:
+        if c["card_link"].startswith("https://"):
+            medios.append({"clave": "tarjeta", "nombre": "Tarjeta", "enlace": c["card_link"]})
+        else:
+            faltan["tarjeta"] = "Falta el enlace de pago, que empieza con https://."
+    return medios, faltan
 
 
 def save_payment_config(payload):

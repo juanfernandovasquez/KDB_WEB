@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Inscripción | Katarzyna Academia</title>
+  <title>Inscripción | Akatdemy by Katarzyna</title>
   <link rel="stylesheet" href="./css/style.css?v=20261231" />
   <link rel="stylesheet" href="./css/header.css?v=20261231b" />
   <link rel="stylesheet" href="./css/footer.css?v=20261231" />
-  <link rel="stylesheet" href="./css/pagar.css?v=20261231c" />
+  <link rel="stylesheet" href="./css/pagar.css?v=20270104" />
 </head>
 <body data-page="academia" data-header-solid="true">
   <div id="site-header"></div>
@@ -89,6 +89,11 @@
               <span class="field-error" id="err-email2"></span>
             </div>
             </div>
+            <div class="form-group" id="grupo-celular">
+              <label for="celular">Celular (opcional)</label>
+              <input type="tel" id="celular" name="celular" autocomplete="tel" maxlength="20" />
+              <span class="field-error" id="err-celular"></span>
+            </div>
           </section>
 
           <!-- SECCIÓN 2: Comprobante fiscal -->
@@ -131,6 +136,7 @@
                 <input type="text" id="taxpayer_ruc" name="taxpayer_ruc"
                        inputmode="numeric" maxlength="11" placeholder="20123456789" />
                 <span class="field-error" id="err-ruc"></span>
+                <span class="field-hint" id="nota-ruc" role="status"></span>
               </div>
               <div class="form-group">
                 <label for="taxpayer_razon">Razón social *</label>
@@ -145,21 +151,10 @@
           <section class="form-section">
             <h2 class="form-section-title">Método de pago</h2>
 
-            <input type="hidden" name="pay_method" value="transferencia" />
-
-            <!-- Panel: Transferencia interbancaria -->
-            <div class="pay-panel" id="pay-panel-transfer">
-
-              <!-- Transferencia instructions -->
-              <div class="pay-instructions" id="instr-bank">
-                <div id="bank-accounts-list">
-                  <!-- rendered by JS -->
-                  <div class="pay-instr-box">
-                    <p class="muted small">Cargando datos bancarios…</p>
-                  </div>
-                </div>
-                <p class="pay-instr-note" style="margin-top:.75rem;">Indica tu nombre y el nombre del curso en la descripción de la transferencia.</p>
-              </div>
+            <!-- Los medios encendidos en el panel, en Medios de pago -->
+            <div class="pay-panel">
+              <fieldset class="pay-method-picker" id="pay-picker" hidden><legend class="pay-legend">¿Cómo quieres pagar?</legend></fieldset>
+              <div class="pay-instructions" id="pay-instructions" aria-live="polite"><div class="pay-instr-box"><p class="muted small">Cargando los datos de pago…</p></div></div>
 
               <!-- Voucher upload (requerido) -->
               <div class="voucher-upload-section">
@@ -185,6 +180,11 @@
                 </div>
                 <input type="hidden" id="voucher-url" name="voucher_url" />
                 <span class="field-error" id="err-voucher"></span>
+              </div>
+              <div class="form-group operation-number-section" id="grupo-operacion">
+                <label for="operation_number">N.º de operación</label>
+                <input type="text" id="operation_number" name="operation_number" maxlength="40" autocomplete="off" />
+                <span class="field-hint">Está en tu constancia. Con él confirmamos tu pago más rápido.</span>
               </div>
             </div>
 
@@ -312,9 +312,9 @@
   <script src="./js/config.js"></script>
   <script src="./js/api.js"></script>
   <script src="./js/page-reveal.js?v=20261231"></script>
-  <script src="./js/header.js?v=20261231b"></script>
+  <script src="./js/header.js?v=20270104"></script>
   <script src="./js/footer.js?v=20261231"></script>
   <script src="./js/sesion.js?v=20261231b"></script>
-  <script src="./js/pagar.js?v=20270101"></script>
+  <script src="./js/pagar.js?v=20270104"></script>
 </body>
 </html>

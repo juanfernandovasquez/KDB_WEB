@@ -24,16 +24,18 @@ async function loadHeader() {
 // Con sesión abierta el menú ofrece "Mi cuenta" en vez de ingresar o registrarse
 async function hasSession() {
   try {
-    if (window.sesion) return !!(await window.sesion.persona());
+    if (window.sesion) return await window.sesion.persona();
     const res = await fetch(`${window.API_BASE || ''}/api/cuenta`, { credentials: 'same-origin' });
-    return res.ok && !!(await res.json()).persona;
+    return res.ok && (await res.json()).persona;
   } catch (_) {
     return false;
   }
 }
 
 async function applySession(session) {
-  if (!(await session)) return;
+  const persona = await session;
+  if (!persona) return;
+  document.querySelectorAll('[data-equipo]').forEach((el) => { el.hidden = !persona.equipo; });
   document.querySelectorAll('[data-sin-sesion]').forEach((el) => { el.hidden = true; });
   document.querySelectorAll('[data-con-sesion]').forEach((el) => { el.hidden = false; });
 }

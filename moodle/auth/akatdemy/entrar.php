@@ -38,8 +38,8 @@ $usuario = empty($respuesta->moodle_user_id) ? false : $DB->get_record('user', [
     'id' => (int) $respuesta->moodle_user_id, 'deleted' => 0, 'suspended' => 0, 'mnethostid' => $CFG->mnet_localhost_id,
 ]);
 
-// Los administradores ingresan solo con su contraseña del Moodle.
-if (!$usuario || isguestuser($usuario) || is_siteadmin($usuario)) {
+// Un administrador entra desde la web solo si ella lo confirma: es súper del panel y acaba de escribir su contraseña.
+if (!$usuario || isguestuser($usuario) || (is_siteadmin($usuario) && empty($respuesta->admin))) {
     redirect(new moodle_url($sitio . '/cuenta.html', ['aviso' => $usuario && is_siteadmin($usuario) ? 'admin' : 'moodle']));
 }
 

@@ -5,7 +5,6 @@
 
   let course = null;
   let voucherUrl = null;
-  let paymentConfig = null;
   let persona = null;
 
   // ── DOM refs ────────────────────────────────────────────────────────────────
@@ -54,26 +53,6 @@
       fFields.classList.toggle('hidden', !isFact);
     });
   });
-
-  // ── Payment tabs ─────────────────────────────────────────────────────────────
-  const transferPanel = document.getElementById('pay-panel-transfer');
-  const cardPanel     = document.getElementById('pay-panel-card');
-
-  document.querySelectorAll('.pay-tab').forEach(tab => {
-    tab.addEventListener('click', () => {
-      document.querySelectorAll('.pay-tab').forEach(t => {
-        t.classList.remove('active');
-        t.setAttribute('aria-selected', 'false');
-      });
-      tab.classList.add('active');
-      tab.setAttribute('aria-selected', 'true');
-
-      const isCard = tab.dataset.tab === 'card';
-      transferPanel.classList.toggle('hidden', isCard);
-      cardPanel.classList.toggle('hidden', !isCard);
-    });
-  });
-
 
   // ── Voucher upload ───────────────────────────────────────────────────────────
   const voucherFile     = document.getElementById('voucher-file');
@@ -179,46 +158,81 @@
     }
   }
 
-  // ── Load & render payment config ─────────────────────────────────────────────
+  // ── Medios de pago: solo los encendidos en el panel ─────────────────────────
+  const instrucciones = document.getElementById('pay-instructions');
+  const dato = (nombre, valor, copiar) => (valor ? `<tr><td>${nombre}</td><td>${escStr(valor)}${copiar ? ` <button type="button" class="pay-copy" data-copy="${escStr(copiar)}" aria-label="Copiar ${nombre}">Copiar</button>` : ''}</td></tr>` : '');
+  const pasos = {
+    transferencia: m => m.cuentas.map(c => `
+      <div class="pay-instr-box bank-card">
+        <div class="bank-card-header"><span class="bank-card-name">${escStr(c.bank_name)}</span>${c.currency ? `<span class="bank-card-currency">${escStr(c.currency)}</span>` : ''}</div>
+        <table class="bank-table">${dato('Titular', c.holder)}${dato('N.º de cuenta', c.account, c.account)}${dato('CCI', c.cci, String(c.cci || '').replace(/\D/g, ''))}</table>
+      </div>`).join(''),
+    billetera: m => `
+      <div class="pay-instr-box pay-wallet-box">
+        ${m.qr_url ? `<div class="pay-wallet-qr"><img class="pay-qr-img" src="${escStr(m.qr_url)}" alt="Código QR de ${m.nombre}" /></div>` : ''}
+        <div class="pay-wallet-info"><p class="pay-wallet-label">${m.qr_url ? 'Escanea el código o paga a este número' : `Paga con ${m.nombre} a este número`}</p>
+          <p class="pay-account-num">${escStr(m.numero.replace(/(\d{3})(?=\d)/g, '$1 '))}</p>
+          <button type="button" class="pay-copy" data-copy="${escStr(m.numero)}">Copiar número</button></div>
+      </div>`,
+    tarjeta: m => `
+      <div class="pay-instr-box"><p>Paga en la página segura de tarjetas, guarda la constancia y vuelve aquí para adjuntarla.</p>
+        <p><a class="pay-card-btn" href="${escStr(m.enlace)}" target="_blank" rel="noopener">Pagar con tarjeta</a></p></div>`,
+  };
+  let medio = null;
+
+  function elegirMedio(m) {
+    medio = m;
+    instrucciones.innerHTML = (pasos[m.clave] || pasos.billetera)(m);
+    document.querySelectorAll('.pay-method-opt').forEach(el => el.classList.toggle('selected', el.control.value === m.clave));
+    document.getElementById('grupo-operacion').hidden = m.clave === 'tarjeta';
+  }
+
   async function loadPaymentConfig() {
     try {
       const resp = await fetch(`${window.API_BASE}/api/payment-config`);
-      if (!resp.ok) return;
-      paymentConfig = await resp.json();
-
-      // Bank accounts
-      const bankList = document.getElementById('bank-accounts-list');
-      const accounts = paymentConfig.bank_accounts || [];
-      if (accounts.length) {
-        bankList.innerHTML = accounts.map(acc => `
-          <div class="pay-instr-box bank-card">
-            <div class="bank-card-header">
-              <span class="bank-card-name">🏦 ${escStr(acc.bank_name || '')}</span>
-              ${acc.currency ? `<span class="bank-card-currency">${escStr(acc.currency)}</span>` : ''}
-            </div>
-            <table class="bank-table">
-              <tr><td>Titular</td><td>${escStr(acc.holder || '')}</td></tr>
-              <tr><td>N° de cuenta</td><td>${escStr(acc.account || '')}</td></tr>
-              <tr><td>CCI</td><td>${escStr(acc.cci || '')}</td></tr>
-            </table>
-          </div>`).join('');
-      } else {
-        bankList.innerHTML = '<div class="pay-instr-box"><p class="muted small">Datos bancarios no configurados aún.</p></div>';
-      }
-
-      // Card link
-      const cardLink = document.getElementById('card-pay-link');
-      if (cardLink && paymentConfig.card_link) cardLink.href = paymentConfig.card_link;
-
-      // Show/hide payment methods
+      if (!resp.ok) throw new Error();
+      const { medios = [] } = await resp.json();
+      if (!medios.length) throw new Error();
+      const picker = document.getElementById('pay-picker');
+      picker.hidden = medios.length < 2;
+      picker.insertAdjacentHTML('beforeend', medios.map((m, i) =>
+        `<label class="pay-method-opt"><input type="radio" name="pay_method" value="${m.clave}"${i ? '' : ' checked'} /> ${m.nombre}</label>`).join(''));
+      picker.addEventListener('change', ev => elegirMedio(medios.find(m => m.clave === ev.target.value)));
+      elegirMedio(medios[0]);
     } catch (_) {
-      // silent fail — page still works without payment config
+      instrucciones.innerHTML = '<div class="pay-instr-box"><p>No pudimos cargar los datos de pago. Recarga la página o <a href="contacto.html">escríbenos</a>.</p></div>';
     }
   }
 
+  instrucciones.addEventListener('click', async ev => {
+    const boton = ev.target.closest('[data-copy]');
+    if (!boton) return;
+    const texto = boton.textContent;
+    try { await navigator.clipboard.writeText(boton.dataset.copy); boton.textContent = 'Copiado'; } catch (_) { return; }
+    setTimeout(() => { boton.textContent = texto; }, 2000);
+  });
+
   function escStr(s) {
-    return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
   }
+
+  // Con el RUC completo se trae la razón social; si alguien ya la escribió, no se pisa
+  const ruc = document.getElementById('taxpayer_ruc');
+  const razon = document.getElementById('taxpayer_razon');
+  const notaRuc = document.getElementById('nota-ruc');
+  let razonPuesta = '';
+  ruc.addEventListener('input', async () => {
+    const numero = ruc.value.replace(/\D/g, '');
+    notaRuc.textContent = '';
+    if (razonPuesta && razon.value === razonPuesta) razon.value = '';
+    razonPuesta = '';
+    if (!persona || numero.length !== 11) return;
+    const previa = persona.facturacion || {};
+    const d = previa.ruc === numero ? previa : await window.sesion.llamar('/ruc', 'POST', { ruc: numero }).catch(() => ({}));
+    if (numero !== ruc.value.replace(/\D/g, '')) return;
+    if (d.razon_social && !razon.value) razon.value = razonPuesta = d.razon_social;
+    notaRuc.textContent = d.aviso || '';
+  });
 
   // ── Load course ─────────────────────────────────────────────────────────────
   // No impide comprar: también sirve para renovar
@@ -251,7 +265,7 @@
       document.getElementById('summary-price').textContent   = fmt(course.price);
       document.getElementById('summary-subtotal').textContent = fmt(course.price);
       document.getElementById('summary-total').textContent   = fmt(course.price);
-      document.title = `Inscripción — ${course.title} | Academia Katarzyna`;
+      document.title = `Inscripción — ${course.title} | Akatdemy by Katarzyna`;
 
       const imgEl = document.getElementById('summary-img');
       if (course.image_url) {
@@ -291,6 +305,11 @@
     document.getElementById('pagar-cuenta').textContent = `Te inscribes como ${persona.nombres} ${persona.apellidos}, con el correo ${persona.email}.`;
     const dni = document.getElementById('taxpayer_id_boleta');
     if (persona.tipo_doc === 'DNI' && persona.num_doc && !dni.value) dni.value = persona.num_doc;
+    document.getElementById('grupo-celular').hidden = !!persona.celular;
+    // Su última factura: la misma empresa, lista para usar
+    const { tipo, ruc: suRuc, razon_social: suRazon } = persona.facturacion || {};
+    if (suRuc && !ruc.value) { ruc.value = suRuc; razon.value = razonPuesta = suRazon; }
+    if (suRuc && tipo === 'factura') document.querySelector('input[name="comprobante_type"][value="factura"]').click();
   }
 
   // ── Validation ──────────────────────────────────────────────────────────────
@@ -300,10 +319,10 @@
     const email2 = document.getElementById('student_email2');
     const isFact = document.querySelector('input[name="comprobante_type"]:checked')?.value === 'factura';
 
-    ['err-nombres','err-apellidos','err-email','err-email2','err-taxpayer-boleta','err-ruc','err-razon','err-voucher']
+    ['err-nombres','err-apellidos','err-email','err-email2','err-taxpayer-boleta','err-ruc','err-razon','err-voucher','err-celular']
       .forEach(id => { const el = document.getElementById(id); if (el) el.textContent = ''; });
     ['nombres','apellidos'].forEach(id => document.getElementById(id)?.classList.remove('invalid'));
-    [email, email2].forEach(el => el?.classList.remove('invalid'));
+    [email, email2, document.getElementById('celular')].forEach(el => el?.classList.remove('invalid'));
     document.getElementById('voucher-dropzone')?.classList.remove('invalid');
 
     if (!persona) {
@@ -358,11 +377,6 @@
     return ok;
   }
 
-  // ── Get active payment method ────────────────────────────────────────────────
-  function getPaymentMethod() {
-    return { method: 'transferencia', detail: null };
-  }
-
   // ── Form submit ──────────────────────────────────────────────────────────────
   if (!form) {
     console.error('[pagar] #pagar-form not found in DOM');
@@ -381,8 +395,6 @@
         ? (document.getElementById('taxpayer_razon')?.value || '').trim()
         : `${alumno('nombres')} ${alumno('apellidos')}`.trim();
 
-      const { method: payment_method } = getPaymentMethod();
-
       overlay?.classList.remove('hidden');
       btnPay.disabled = true;
 
@@ -398,7 +410,9 @@
             comprobante_type:   isFact ? 'factura' : 'boleta',
             taxpayer_id,
             taxpayer_name,
-            payment_method,
+            payment_method:     medio?.clave,
+            operation_number:   medio?.clave === 'tarjeta' ? undefined : document.getElementById('operation_number').value.trim() || undefined,
+            celular:            persona?.celular ? undefined : document.getElementById('celular').value.trim() || undefined,
             voucher_url:        voucherUrl || undefined,
           }),
         });
@@ -408,6 +422,7 @@
         const data = await resp.json().catch(() => ({}));
 
         if (!resp.ok) {
+          if (data.campo === 'celular') setField('celular', false, 'err-celular', data.error);
           showError(data.error || `Error ${resp.status} al procesar la solicitud.`);
           btnPay.disabled = false;
           return;

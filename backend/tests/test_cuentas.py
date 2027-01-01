@@ -3,6 +3,7 @@ import re
 import app as aplicacion
 import cuentas_db as cdb
 import db
+import ecosistema
 import models
 import moodle_service
 
@@ -149,7 +150,7 @@ def test_paso_al_moodle(web, alumna):
     ajeno = aplicacion.app.test_client()
     assert ajeno.post("/api/moodle/canje", json={"code": codigo}).status_code == 401
     cabecera = {"X-Akatdemy-Secret": "s" * 40}
-    assert ajeno.post("/api/moodle/canje", json={"code": codigo}, headers=cabecera).json == {"moodle_user_id": 42}
+    assert ajeno.post("/api/moodle/canje", json={"code": codigo}, headers=cabecera).json == {"moodle_user_id": 42, "admin": False}
     assert ajeno.post("/api/moodle/canje", json={"code": codigo}, headers=cabecera).status_code == 404
 
 
@@ -220,3 +221,92 @@ def test_cuenta_sin_compras(web, enviados):
     r = web.get("/api/cuenta/resumen").json
     assert (r["cursos"], r["pedidos"], r["comprobantes"]) == ([], [], [])
     assert [s["id"] for s in r["secciones"]] == ["cursos", "datos", "pagos", "comprobantes"]
+
+
+def test_recuperar_funciona_con_cualquier_cuenta(web, alumna, enviados, monkeypatch):
+    """La web, el panel o el Moodle: quien tiene cuenta en alguno recibe su enlace. Quien no, se entera por correo."""
+    monkeypatch.setattr(ecosistema, "en_segundo_plano", lambda f, *a: f(*a))
+    monkeypatch.setattr(moodle_service, "find_moodle_user", lambda e: {"id": 77, "firstname": "Mo", "lastname": "Dle"} if e == "moodle@x.pe" else None)
+    models.create_admin_user("equipo@x.pe", "clave-del-panel")
+    pedir = lambda e: web.post("/api/cuenta/clave/solicitar", json={"email": e})  # noqa: E731
+    respuestas = {(r.status_code, r.data) for r in map(pedir, ("ana@x.pe", "equipo@x.pe", "moodle@x.pe", "nadie@x.pe", "nadie@x.pe"))}
+    assert len(respuestas) == 1  # la pantalla no lo revela
+    assert [(m["To"], "crear-clave" in m.as_string()) for m in enviados] == [
+        ("ana@x.pe", True), ("equipo@x.pe", True), ("moodle@x.pe", True), ("nadie@x.pe", False)]
+    assert cdb.persona_por_email("moodle@x.pe")["moodle_user_id"] == 77
+
+
+def _panel(cliente, email, clave):
+    return cliente.post("/auth/login", json={"username": email, "password": clave})
+
+
+def test_una_sola_cuenta_para_la_web_y_el_panel(web, enviados):
+    """Recorrido de quien ya entraba al panel: su contraseña le sirve en la web, y al cambiarla cambia en los dos."""
+    models.create_admin_user("Equipo@x.pe", "clave-del-panel", role="super")
+    assert web.post("/api/cuenta/ingresar", json={"email": "equipo@x.pe", "clave": "clave-del-panel"}).status_code == 200
+    assert web.get("/api/cuenta").json["persona"]["equipo"] is True
+    assert web.post("/auth/cuenta").status_code == 200  # pasa al panel sin otra contraseña
+    assert web.get("/auth/me").json["role"] == "super"
+    assert web.post("/api/cuenta/cambiar-clave", json={"actual": "clave-del-panel", "clave": "clave-nueva-9"}).status_code == 200
+    assert web.get("/auth/me").status_code == 401  # las sesiones abiertas del panel se cierran
+    otro = aplicacion.app.test_client()
+    assert _panel(otro, "equipo@x.pe", "clave-del-panel").status_code == 401
+    assert _panel(otro, "equipo@x.pe", "clave-nueva-9").status_code == 200
+    assert otro.get("/api/cuenta").json["persona"]["email"] == "equipo@x.pe"  # y entrar al panel abre su cuenta
+    otro.post("/auth/logout")
+    assert otro.get("/api/cuenta").json["persona"] is None and otro.post("/auth/cuenta").status_code == 401
+
+
+def test_quien_tenia_dos_contrasenas_no_queda_fuera(web, alumna):
+    models.create_admin_user("ana@x.pe", "clave-del-panel")
+    otro = aplicacion.app.test_client()
+    assert _panel(otro, "ana@x.pe", "clave-del-panel").status_code == 200
+    assert _panel(otro, "ana@x.pe", "clave-segura-1").status_code == 200  # desde aquí queda solo la de su cuenta
+    assert _panel(otro, "ana@x.pe", "clave-del-panel").status_code == 401
+
+
+def test_el_panel_es_solo_para_el_equipo(web, alumna, panel, enviados, monkeypatch):
+    monkeypatch.setattr(moodle_service, "find_moodle_user", lambda e: None)
+    assert _panel(web, "ana@x.pe", "clave-segura-1").status_code == 403
+    assert web.post("/auth/cuenta").status_code == 401
+    assert panel.post("/auth/admins", json={"email": "nueva@x.pe"}).json["campo"] == "nombres"
+    assert panel.post("/auth/admins", json={"email": "nueva@x.pe", "nombres": "Nue", "apellidos": "Va"}).json["enviado"]
+    assert "crear-clave" in enviados[-1].as_string()
+    permiso = panel.post("/auth/admins", json={"email": "ana@x.pe", "role": "editor"}).json["id"]
+    assert panel.post("/auth/admins", json={"email": "ana@x.pe"}).status_code == 400
+    assert web.post("/auth/cuenta").status_code == 200
+    # Con la sesión de hace días hay que confirmar la contraseña
+    sql("UPDATE persona_sesiones SET created_at='2026-01-01T00:00:00'")
+    assert web.post("/auth/cuenta").json["email"] == "ana@x.pe"
+    # Un editor no puede quedarse con la cuenta de un súper cambiándole el correo
+    jefe = cdb.crear_persona({"email": "jefe@x.pe", "nombres": "Je", "apellidos": "Fe"}, "panel")
+    panel.post("/auth/admins", json={"email": "jefe@x.pe", "role": "super"})
+    assert web.put(f"/api/admin/personas/{jefe}", json={"email": "malo@x.pe"}).status_code == 403
+    assert web.put(f"/api/admin/personas/{jefe}", json={"celular": "999888777"}).status_code == 200
+    assert panel.delete(f"/api/admin/personas/{jefe}").status_code == 409
+    assert panel.put(f"/api/admin/personas/{jefe}", json={"email": "jefa@x.pe"}).status_code == 200
+    assert "jefa@x.pe" in [a["username"] for a in panel.get("/auth/admins").json]
+    # Bloquear la cuenta cierra también el panel
+    panel.put(f"/api/admin/personas/{alumna}", json={"estado": "bloqueado"})
+    assert web.get("/auth/me").status_code == 401
+    panel.put(f"/auth/admins/{permiso}", json={"active": False})
+
+
+def test_siempre_queda_un_super(panel):
+    unico = panel.get("/auth/admins").json[0]["id"]
+    for r in (panel.delete(f"/auth/admins/{unico}"), panel.put(f"/auth/admins/{unico}", json={"role": "editor"}), panel.put(f"/auth/admins/{unico}", json={"active": False})):
+        assert r.status_code == 400
+
+
+def test_administrar_el_moodle_desde_la_cuenta(web, alumna, monkeypatch):
+    monkeypatch.setattr(ecosistema, "es_admin", lambda uid: True)
+    cdb.marcar(alumna, moodle_user_id=2)
+    ir = lambda: web.get("/api/cuenta/moodle?state=abcdefghijklmnop1234").headers["Location"]  # noqa: E731
+    assert "aviso=admin" in ir()
+    models.create_admin_user("ana@x.pe", "x", role="super")
+    web.post("/api/cuenta/ingresar", json={"email": "ana@x.pe", "clave": "clave-segura-1"})
+    codigo = re.search(r"code=([^&]+)", ir()).group(1)
+    r = web.post("/api/moodle/canje", json={"code": codigo}, headers={"X-Akatdemy-Secret": "s" * 40})
+    assert r.json == {"moodle_user_id": 2, "admin": True}
+    sql("UPDATE persona_sesiones SET created_at='2026-01-01T00:00:00'")
+    assert "confirmar=1" in ir()

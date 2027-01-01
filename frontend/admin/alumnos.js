@@ -39,7 +39,7 @@ export function createStudentsSection({ apiFetch, escHtml, openOrders }) {
       return `<tr data-state="${state}">
         <td><strong>${escHtml(name)}</strong><br><span class="small muted">${p.num_doc ? `${escHtml(p.tipo_doc)} ${escHtml(p.num_doc)}` : "Sin documento"}</span></td>
         <td>${escHtml(p.email)}<br><span class="small muted">${escHtml(p.celular || "")}</span></td>
-        <td><span class="${badge}">${label}</span></td>
+        <td><span class="${badge}">${label}</span>${p.equipo ? '<br><span class="small muted">Equipo del panel</span>' : ""}</td>
         <td>${p.pedidos ? `${p.pagados} de ${p.pedidos} pagadas` : "Ninguna"}<br><span class="small muted">${p.matriculas ? "Matriculado" : ""}</span></td>
         <td class="nowrap">S/ ${Number(p.total_pagado).toFixed(2)}</td>
         <td><div class="row-actions">

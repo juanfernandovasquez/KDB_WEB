@@ -180,7 +180,7 @@
     const motivo = new URLSearchParams(location.search).get('aviso');
     const aviso = (texto) => { q('cu-aviso').textContent = texto; q('cu-aviso').hidden = false; };
     if (motivo === 'admin') {
-      aviso('Tu usuario administra el Moodle. Entra con tu contraseña del Moodle en cursos.katarzyna.pe/login/index.php?manual=1.');
+      aviso('Tu usuario administra el Moodle, pero tu cuenta no es súper del panel. Pide ese permiso en Usuarios, dentro del panel.');
     } else if (motivo === 'moodle') {
       aviso('No pudimos abrir la plataforma de cursos. Inténtalo en unos minutos o escríbenos a akatdemy@katarzyna.pe.');
     } else if (yo.nombre_por_revisar) {

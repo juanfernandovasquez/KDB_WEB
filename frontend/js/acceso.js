@@ -19,7 +19,15 @@
   }
 
   if (q('form-ingresar')) {
-    persona().then((p) => { if (p) location.replace(volver()); });
+    // «confirmar»: ya hay sesión, pero lo que sigue pide escribir la contraseña otra vez
+    const confirmar = new URLSearchParams(location.search).has('confirmar');
+    persona().then((p) => {
+      if (!p) return;
+      if (!confirmar) return location.replace(volver());
+      q('form-ingresar').querySelector('h1').textContent = 'Confirma tu contraseña';
+      q('form-ingresar').elements.email.value = p.email;
+      q('form-ingresar').elements.clave.focus();
+    });
     alEnviar(q('form-ingresar'), async (datos) => {
       await llamar('/ingresar', 'POST', { email: datos.get('email'), clave: datos.get('clave') });
       location.assign(volver());

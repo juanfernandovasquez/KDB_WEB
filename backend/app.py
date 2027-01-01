@@ -56,13 +56,8 @@ from models import (
     admins_exist,
     create_admin_session,
     create_admin_user,
-    delete_admin_user,
-    fetch_admin_by_id,
-    fetch_admin_by_username,
     get_admin_by_token,
-    list_admins,
     revoke_admin_session,
-    update_admin_user,
     update_all_url_references,
     # academia
     fetch_courses,
@@ -79,6 +74,7 @@ from models import (
     fetch_student_orders,
     # payment config
     get_payment_config,
+    medios_de_pago,
     save_payment_config,
     # course categories
     get_course_categories,
@@ -154,6 +150,7 @@ import cobranza_db  # noqa: E402
 import cobranza_rutas  # noqa: E402
 import comprobantes  # noqa: E402
 import ecosistema  # noqa: E402
+import equipo  # noqa: E402
 
 APP_ENV = (os.environ.get("APP_ENV") or os.environ.get("FLASK_ENV") or "development").lower()
 DEBUG = (os.environ.get("FLASK_DEBUG") or "").lower() in ("1", "true", "yes", "on")
@@ -404,27 +401,55 @@ def auth_login():
         return jsonify(error="Demasiados intentos, intenta luego"), 429
     payload = request.get_json(silent=True) or {}
     username = (payload.get("username") or "").strip()
-    password = (payload.get("password") or "").strip()
+    password = str(payload.get("password") or "")
     if not username or not password:
-        return jsonify(error="Usuario y password son obligatorios"), 400
-    admin = authenticate_admin(username, password)
+        return jsonify(error="Escribe tu correo y tu contraseña."), 400
+    if "@" not in username:
+        # El usuario del primer arranque no es un correo y no tiene cuenta
+        admin, persona = authenticate_admin(username, password.strip()), None
+        if not admin:
+            return jsonify(error="El correo o la contraseña no coinciden."), 401
+    else:
+        try:
+            persona = equipo.ingresar(username, password)
+        except Exception as exc:  # pylint: disable=broad-except
+            app.logger.error("Ingreso al panel sin comprobar: %s", exc)
+            return jsonify(error="No pudimos comprobar tu contraseña. Inténtalo en unos minutos."), 503
+        if not persona:
+            return jsonify(error="El correo o la contraseña no coinciden."), 401
+        admin = equipo.de_persona(persona["id"])
+        if not admin:
+            return jsonify(error="Tu cuenta no tiene acceso al panel. Pídeselo a un súper, en Usuarios."), 403
+    respuesta = _abrir_panel(admin)
+    return cuentas._con_sesion(respuesta, persona["id"]) if persona else respuesta
+
+
+@app.route("/auth/cuenta", methods=["POST"])
+def auth_desde_la_cuenta():
+    """Quien acaba de ingresar en la web entra al panel sin escribir otra vez su contraseña."""
+    ensure_db()
+    persona = cuentas.persona_actual()
+    admin = equipo.de_persona(persona["id"]) if persona else None
     if not admin:
-        return jsonify(error="Credenciales invalidas"), 401
+        return jsonify(error="No autorizado"), 401
+    if not equipo.sesion_reciente(persona, app.config["ADMIN_SESSION_HOURS"]):
+        return jsonify(error="Confirma tu contraseña para entrar al panel.", email=persona["email"]), 401
+    return _abrir_panel(admin)
+
+
+def _abrir_panel(admin):
     token, expires_at = create_admin_session(admin["id"], ttl_hours=app.config["ADMIN_SESSION_HOURS"])
     response = jsonify(token=token, expires_at=expires_at, admin=_admin_payload(admin))
-    cookie_secure = (os.environ.get("ADMIN_TOKEN_SECURE") or ("1" if APP_ENV == "production" else "0")).lower() in ("1", "true", "yes", "on")
-    cookie_samesite = os.environ.get("ADMIN_TOKEN_SAMESITE", "Strict")
-    max_age = int(app.config["ADMIN_SESSION_HOURS"]) * 3600
     response.set_cookie(
         "admin_token",
         token,
-        max_age=max_age,
+        max_age=int(app.config["ADMIN_SESSION_HOURS"]) * 3600,
         httponly=True,
-        secure=cookie_secure,
-        samesite=cookie_samesite,
+        secure=(os.environ.get("ADMIN_TOKEN_SECURE") or ("1" if APP_ENV == "production" else "0")).lower() in ("1", "true", "yes", "on"),
+        samesite=os.environ.get("ADMIN_TOKEN_SAMESITE", "Strict"),
         path="/",
     )
-    return response, 200
+    return response
 
 
 @app.route("/auth/me", methods=["GET"])
@@ -438,8 +463,10 @@ def auth_me():
 def auth_logout():
     token = _get_auth_token()
     revoke_admin_session(token)
+    cuentas_db.cerrar_sesion(request.cookies.get(cuentas.COOKIE))  # es la misma cuenta: salir es salir de todo
     response = jsonify(message="Sesion cerrada")
     response.delete_cookie("admin_token", path="/")
+    response.delete_cookie(cuentas.COOKIE, path="/")
     return response, 200
 
 
@@ -447,42 +474,30 @@ def auth_logout():
 @require_admin(roles={"super"})
 def auth_admins():
     if request.method == "POST":
-        payload = request.get_json(silent=True) or {}
-        username = (payload.get("username") or "").strip()
-        password = (payload.get("password") or "").strip()
-        role = (payload.get("role") or "editor").strip()
-        active = payload.get("active", True)
-        if not username or not password:
-            return jsonify(error="Usuario y password son obligatorios"), 400
-        if fetch_admin_by_username(username):
-            return jsonify(error="Usuario ya existe"), 409
-        admin_id = create_admin_user(username, password, role=role, active=bool(active))
-        return jsonify(id=admin_id), 201
-    return jsonify(list_admins()), 200
+        try:
+            admin, persona = equipo.dar_acceso(request.get_json(silent=True) or {}, g.admin["username"])
+        except cuentas_db.DatoInvalido as exc:
+            return jsonify(error=str(exc), campo=exc.campo), 400
+        tiene_clave = persona["password_hash"] or cuentas_db.clave_en_el_moodle(persona)
+        aviso = correo.correo_equipo(persona, None if tiene_clave else cuentas_db.crear_token(persona["id"], "invitacion"))
+        try:
+            enviado = correo.enviar(aviso)
+        except Exception as exc:  # pylint: disable=broad-except
+            app.logger.error("Aviso de acceso al panel: %s", exc)
+            enviado = False
+        return jsonify(id=admin["id"], enviado=enviado), 201
+    return jsonify(equipo.listar()), 200
 
 
 @app.route("/auth/admins/<int:admin_id>", methods=["PUT", "DELETE"])
 @require_admin(roles={"super"})
 def auth_admin_modify(admin_id):
-    if request.method == "DELETE":
-        delete_admin_user(admin_id)
-        return jsonify(message="Eliminado"), 200
     payload = request.get_json(silent=True) or {}
-    username = payload.get("username")
-    role = payload.get("role")
-    active = payload.get("active")
-    password = payload.get("password")
-    if username is not None:
-        username = (username or "").strip()
-        if not username:
-            return jsonify(error="Usuario es obligatorio"), 400
-        existing = fetch_admin_by_username(username)
-        if existing and int(existing.get("id")) != int(admin_id):
-            return jsonify(error="Usuario ya existe"), 409
-        if not fetch_admin_by_id(admin_id):
-            return jsonify(error="Usuario no encontrado"), 404
-    update_admin_user(admin_id, role=role, active=active, password=password, username=username)
-    return jsonify(message="Actualizado"), 200
+    try:
+        equipo.cambiar(admin_id, g.admin["username"], payload.get("role"), payload.get("active"), borrar=request.method == "DELETE")
+    except cuentas_db.DatoInvalido as exc:
+        return jsonify(error=str(exc), campo=exc.campo), 400
+    return jsonify(message="Guardado"), 200
 
 
 @app.route("/subscribe", methods=["POST"])
@@ -1670,8 +1685,13 @@ def api_course_by_slug(slug):
 
 @app.route("/api/payment-config", methods=["GET"])
 def api_payment_config():
+    """La página de pago ve solo lo publicado; el panel, todo y lo que falta completar."""
     ensure_db()
-    return jsonify(get_payment_config())
+    config = get_payment_config()
+    medios, faltan = medios_de_pago(config)
+    if get_admin_by_token(_get_auth_token()):
+        return jsonify(**config, publicados=[m["clave"] for m in medios], faltan=faltan)
+    return jsonify(medios=medios, bank_accounts=next((m["cuentas"] for m in medios if m["clave"] == "transferencia"), []))
 
 
 @app.route("/config/payment", methods=["POST"])
@@ -2598,8 +2618,15 @@ def api_checkout():
         return jsonify(error="El DNI tiene 8 dígitos."), 400
     if voucher_url and not voucher_url.startswith("https://"):
         return jsonify(error="La constancia no es válida"), 400
-    if payment_method not in ("yape", "plin", "transferencia", "tarjeta"):
-        payment_method = "transferencia"
+    publicados = [m["clave"] for m in medios_de_pago()[0]] or ["transferencia"]
+    if not data.get("payment_method"):
+        payment_method = publicados[0]
+    if payment_method not in publicados:
+        return jsonify(error="Ese medio de pago ya no está disponible. Recarga la página y elige otro."), 400
+    try:
+        celular = cuentas_db.validar_celular(data.get("celular"))
+    except cuentas_db.DatoInvalido as exc:
+        return jsonify(error=str(exc), campo="celular"), 400
 
     course = fetch_course_by_slug(course_slug, published_only=True)
     if not course:
@@ -2609,6 +2636,7 @@ def api_checkout():
         "persona_id": persona["id"] if persona else None,
         "nombres": None if persona else nombres,
         "apellidos": None if persona else apellidos,
+        "celular": celular,
         "course_id": course["id"],
         "course_title": course["title"],
         "student_name": student_name,

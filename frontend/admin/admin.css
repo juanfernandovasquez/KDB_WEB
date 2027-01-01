@@ -1351,3 +1351,6 @@ details.more > summary p { margin-top: 3px; color: var(--muted); font-size: 13px
 .toolbar #acc-month { flex: 0 0 210px; width: 210px; }
 #acc-control { margin-top: 8px; }
 #acc-delivery { margin-bottom: 26px; }
+
+.pay-state { margin: 4px 0 0; }
+.pay-state.is-missing { color: #8a5a12; font-weight: 600; }

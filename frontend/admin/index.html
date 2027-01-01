@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
   <title>Panel | Akatdemy</title>
-  <link rel="stylesheet" href="./admin.css?v=20270103">
+  <link rel="stylesheet" href="./admin.css?v=20270104">
 </head>
 <body>
   <div class="layout">
@@ -1153,8 +1153,8 @@
 
       <section id="comprobantes-section" class="hidden">
         <div class="card">
-          <p class="bill-note" id="bill-mode" hidden><strong>La plataforma emite de prueba.</strong> «Emitir» no envía nada a SUNAT ni a los alumnos. Para un comprobante válido, usa «Emitir con Clave SOL».</p>
-          <div class="toolbar" data-no-dirty><input type="search" class="table-search" data-filter-table="bill-docs-body" placeholder="Buscar por número, cliente o documento" aria-label="Buscar por número, cliente o documento"><select class="form-select" data-filter-state="bill-docs-body" aria-label="Estado"><option value="">Todos</option><option value="borrador">Borradores</option><option value="emitido">Emitidos</option><option value="rechazado">Rechazados</option><option value="por_verificar">Sin respuesta</option></select><button type="button" class="ghost" id="bill-issuer">Datos del emisor</button><button type="button" class="secondary" id="bill-import">Importar XML de SUNAT</button></div>
+          <p class="bill-note" id="bill-mode" hidden><strong>La plataforma emite de prueba.</strong> Puedes practicar sin riesgo: nada llega a SUNAT ni a los alumnos, y cada prueba se puede borrar. Para un comprobante válido, guarda el borrador y usa «Emitir con Clave SOL».</p>
+          <div class="toolbar" data-no-dirty><input type="search" class="table-search" data-filter-table="bill-docs-body" placeholder="Buscar por número, cliente o documento" aria-label="Buscar por número, cliente o documento"><select class="form-select" data-filter-state="bill-docs-body" aria-label="Estado"><option value="">Todos</option><option value="borrador">Borradores</option><option value="emitido">Emitidos</option><option value="rechazado">Rechazados</option><option value="por_verificar">Sin respuesta</option></select><button type="button" class="cta" id="bill-new">Nuevo comprobante</button><button type="button" class="ghost" id="bill-issuer">Datos del emisor</button><button type="button" class="secondary" id="bill-import">Importar XML de SUNAT</button></div>
           <div class="table-responsive"><table class="subs-table scroll-table"><thead><tr><th>Número</th><th>Emisión</th><th>Cliente</th><th>Detalle</th><th>Total</th><th>Cobro</th><th>Estado</th><th>Acciones</th></tr></thead><tbody id="bill-docs-body"></tbody></table></div>
         </div>
       </section>
@@ -1200,11 +1200,11 @@
 
       <section id="pagos-section" class="hidden">
         <div class="card">
-          <div class="card-head"><div><h2>Transferencia interbancaria</h2><p>Las cuentas que ve el alumno en la página de pago.</p></div><div class="row"><label class="pay-toggle"><input type="checkbox" id="pay-bank-enabled"><span class="pay-toggle-track"><span class="pay-toggle-thumb"></span></span><span class="pay-toggle-label" id="pay-bank-enabled-label">Deshabilitado</span></label><button type="button" class="secondary small-btn" id="pay-add-bank">Agregar cuenta</button></div></div>
+          <div class="card-head"><div><h2>Transferencia interbancaria</h2><p>Las cuentas que ve el alumno en la página de pago.</p><p class="small pay-state" id="pay-bank-state"></p></div><div class="row"><label class="pay-toggle"><input type="checkbox" id="pay-bank-enabled"><span class="pay-toggle-track"><span class="pay-toggle-thumb"></span></span><span class="pay-toggle-label" id="pay-bank-enabled-label">Deshabilitado</span></label><button type="button" class="secondary small-btn" id="pay-add-bank">Agregar cuenta</button></div></div>
           <div id="pay-banks-list" class="rep-list"></div>
         </div>
-        <details class="card more"><summary><h2>Otros medios de pago</h2><p>Yape, Plin y tarjeta. La página de pago actual solo muestra la transferencia, así que hoy no aparecen.</p></summary>
-          <div class="pay-method"><div class="card-head"><div><h3>Yape</h3></div><label class="pay-toggle"><input type="checkbox" id="pay-yape-enabled"><span class="pay-toggle-track"><span class="pay-toggle-thumb"></span></span><span class="pay-toggle-label" id="pay-yape-enabled-label">Deshabilitado</span></label></div><div class="form-grid"><div class="field"><label for="pay-yape-number">Número de Yape</label><input type="text" id="pay-yape-number"></div><div class="field">
+        <details class="card more" open><summary><h2>Otros medios de pago</h2><p>Yape, Plin y tarjeta. Los que actives y completes aparecen en la página de pago al guardar.</p></summary>
+          <div class="pay-method"><div class="card-head"><div><h3>Yape</h3><p class="small pay-state" id="pay-yape-state"></p></div><label class="pay-toggle"><input type="checkbox" id="pay-yape-enabled"><span class="pay-toggle-track"><span class="pay-toggle-thumb"></span></span><span class="pay-toggle-label" id="pay-yape-enabled-label">Deshabilitado</span></label></div><div class="form-grid"><div class="field"><label for="pay-yape-number">Número de Yape</label><input type="text" id="pay-yape-number"></div><div class="field">
               <label>Código QR</label>
               <div class="image-picker-field">
                 <input type="hidden" id="pay-yape-qr-url">
@@ -1218,7 +1218,7 @@
                 </div>
               </div>
             </div></div></div>
-          <div class="pay-method"><div class="card-head"><div><h3>Plin</h3></div><label class="pay-toggle"><input type="checkbox" id="pay-plin-enabled"><span class="pay-toggle-track"><span class="pay-toggle-thumb"></span></span><span class="pay-toggle-label" id="pay-plin-enabled-label">Deshabilitado</span></label></div><div class="form-grid"><div class="field"><label for="pay-plin-number">Número de Plin</label><input type="text" id="pay-plin-number"></div><div class="field">
+          <div class="pay-method"><div class="card-head"><div><h3>Plin</h3><p class="small pay-state" id="pay-plin-state"></p></div><label class="pay-toggle"><input type="checkbox" id="pay-plin-enabled"><span class="pay-toggle-track"><span class="pay-toggle-thumb"></span></span><span class="pay-toggle-label" id="pay-plin-enabled-label">Deshabilitado</span></label></div><div class="form-grid"><div class="field"><label for="pay-plin-number">Número de Plin</label><input type="text" id="pay-plin-number"></div><div class="field">
               <label>Código QR</label>
               <div class="image-picker-field">
                 <input type="hidden" id="pay-plin-qr-url">
@@ -1232,7 +1232,7 @@
                 </div>
               </div>
             </div></div></div>
-          <div class="pay-method"><div class="card-head"><div><h3>Tarjeta</h3></div><label class="pay-toggle"><input type="checkbox" id="pay-card-enabled"><span class="pay-toggle-track"><span class="pay-toggle-thumb"></span></span><span class="pay-toggle-label" id="pay-card-enabled-label">Deshabilitado</span></label></div><div class="form-grid"><div class="field full"><label for="pay-card-link">Enlace de pago</label><input type="url" id="pay-card-link"></div></div></div>
+          <div class="pay-method"><div class="card-head"><div><h3>Tarjeta</h3><p class="small pay-state" id="pay-card-state"></p></div><label class="pay-toggle"><input type="checkbox" id="pay-card-enabled"><span class="pay-toggle-track"><span class="pay-toggle-thumb"></span></span><span class="pay-toggle-label" id="pay-card-enabled-label">Deshabilitado</span></label></div><div class="form-grid"><div class="field full"><label for="pay-card-link">Enlace de pago</label><input type="url" id="pay-card-link"></div></div></div>
         </details>
       </section>
 
@@ -1316,13 +1316,13 @@
       <section id="users-section" class="hidden">
         <div class="card list-view">
           <div class="toolbar"><span class="status" id="admin-user-status"></span><button type="button" class="cta" id="admin-user-new">Nuevo usuario</button></div>
-          <div class="table-responsive"><table class="subs-table"><thead><tr><th>Usuario</th><th>Rol</th><th>Activo</th><th>Acciones</th></tr></thead><tbody id="admin-user-table"></tbody></table></div>
+          <div class="table-responsive"><table class="subs-table"><thead><tr><th>Persona</th><th>Rol</th><th>Acceso</th><th>Último ingreso</th><th>Acciones</th></tr></thead><tbody id="admin-user-table"></tbody></table></div>
         </div>
         <div class="edit-panel hidden" id="admin-user-panel">
           <div class="edit-panel-bar"><button type="button" class="back-link" id="admin-user-cancel"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Volver a usuarios</button><button type="button" class="cta" id="admin-user-save">Guardar usuario</button></div>
           <div class="card"><div class="card-head"><div><h2 id="admin-user-title">Nuevo usuario</h2></div></div>
-            <div class="form-grid"><div class="field"><label for="admin-user-username">Usuario</label><input type="text" id="admin-user-username" autocomplete="off"></div><div class="field"><label for="admin-user-password">Contraseña</label><input type="password" id="admin-user-password" autocomplete="new-password"><p class="hint">Al editar, déjala vacía para no cambiarla.</p></div>
-            <div class="field"><label for="admin-user-role">Rol</label><select id="admin-user-role" class="form-select"><option value="editor">Editor: edita el contenido</option><option value="super">Súper: también gestiona usuarios</option></select></div>
+            <div class="form-grid"><div class="field"><label for="admin-user-username">Correo</label><input type="email" id="admin-user-username" autocomplete="off"><p class="hint">Si ya tiene cuenta, entra con su misma contraseña. Si no, le llega un enlace para crearla.</p></div><div class="field" data-new-user><label for="admin-user-nombres">Nombres</label><input type="text" id="admin-user-nombres" maxlength="80"></div><div class="field" data-new-user><label for="admin-user-apellidos">Apellidos</label><input type="text" id="admin-user-apellidos" maxlength="80"></div>
+            <div class="field"><label for="admin-user-role">Rol</label><select id="admin-user-role" class="form-select"><option value="editor">Editor: usa todo el panel</option><option value="super">Súper: también da accesos y administra el Moodle</option></select></div>
             <div class="field"><label for="admin-user-active">Acceso</label><select id="admin-user-active" class="form-select"><option value="1">Activo</option><option value="0">Desactivado</option></select></div></div>
           </div>
         </div>
@@ -1405,7 +1405,7 @@
               </div>
               <button type="button" class="modal-close-x" id="ac-new-student-close" aria-label="Cerrar">✕</button>
             </div>
-            <form id="ac-new-student-form" autocomplete="off">
+            <form id="ac-new-student-form" autocomplete="off"><datalist id="ns-people"></datalist>
               <div style="display:flex;flex-direction:column;gap:.8rem;">
 
                 <p class="small" style="font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);margin:0;">Datos del alumno</p>
@@ -1416,7 +1416,7 @@
                   </div>
                   <div>
                     <label class="form-label" style="display:block;margin-bottom:.25rem;font-size:.8rem;">Email <span style="color:red">*</span></label>
-                    <input type="email" id="ns-email" placeholder="alumno@email.com" required style="width:100%;box-sizing:border-box;" autocomplete="off">
+                    <input type="email" id="ns-email" list="ns-people" placeholder="alumno@email.com" required style="width:100%;box-sizing:border-box;" autocomplete="off">
                   </div>
                 </div>
 
@@ -1640,10 +1640,11 @@
       <img src="../assets/akatdemy-logo.png" alt="Akatdemy" height="34">
       <h2 id="auth-title">Ingresa al panel</h2>
       <form id="admin-login-form">
-        <div class="field"><label for="admin-login-username">Usuario</label><input type="text" id="admin-login-username" autocomplete="username" required></div>
+        <div class="field"><label for="admin-login-username">Correo</label><input type="text" id="admin-login-username" autocomplete="username" required></div>
         <div class="field"><label for="admin-login-password">Contraseña</label><input type="password" id="admin-login-password" autocomplete="current-password" required></div>
         <p class="status" id="admin-login-status" role="alert"></p>
         <button type="submit" class="cta">Ingresar</button>
+        <p class="small muted">Es la misma cuenta de katarzyna.pe. <a href="../recuperar.html">Olvidé mi contraseña</a></p>
       </form>
     </div>
   </div>
@@ -1652,7 +1653,7 @@
 
   <script src="../js/config.js"></script>
   <script src="../js/home.js?v=20261231"></script>
-  <script type="module" src="./admin.js?v=20270103"></script>
+  <script type="module" src="./admin.js?v=20270104"></script>
   <script src="./katweb-admin.js?v=20261231b"></script>
 </body>
 </html>
