@@ -1,0 +1,349 @@
+"""Cobranzas: pagos de cada pedido, comprobantes, cuentas y movimientos del banco.
+
+- El dinero de estas tablas va en céntimos enteros. `orders.amount` sigue en soles.
+- El estado del pedido sale de sus pagos confirmados: no se escribe a mano.
+- Nada se une por nombre ni por parecido: pedido, pago, comprobante y movimiento se ligan por su id.
+"""
+import json
+import re
+import sqlite3
+from contextlib import contextmanager
+from datetime import date, datetime, timedelta, timezone
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+
+from cuentas_db import DatoInvalido, ahora, ruc_valido, texto
+
+MEDIOS = {"transferencia": "Transferencia", "deposito": "Depósito", "yape": "Yape", "plin": "Plin", "tarjeta": "Tarjeta", "efectivo": "Efectivo"}
+CATEGORIAS = {"comision": "Comisión del banco", "itf": "ITF", "gasto": "Gasto", "propia": "Entre cuentas propias", "otro_ingreso": "Otro ingreso", "devolucion": "Devolución"}
+_LIMA = timezone(timedelta(hours=-5))
+
+
+def hoy():
+    return datetime.now(_LIMA).date().isoformat()
+
+
+def centimos(valor):
+    try:
+        monto = Decimal(str(valor).replace(",", "").strip())
+        if not monto.is_finite():
+            raise InvalidOperation
+    except InvalidOperation as exc:
+        raise DatoInvalido("monto", "Escribe un monto válido.") from exc
+    return int((monto * 100).quantize(Decimal(1), ROUND_HALF_UP))
+
+
+def fecha_valida(valor, campo="fecha"):
+    try:
+        return date.fromisoformat(str(valor or "")).isoformat()
+    except ValueError as exc:
+        raise DatoInvalido(campo, "Elige una fecha válida.") from exc
+
+
+def normal_operacion(valor):
+    """«00410601» y «410601» son la misma operación."""
+    return re.sub(r"[^0-9A-Z]", "", str(valor or "").upper()).lstrip("0")
+
+
+@contextmanager
+def transaccion():
+    """Toma el candado de escritura desde el inicio: lo que se lee dentro no cambia hasta guardar."""
+    from db import get_conn
+
+    conn = get_conn()
+    conn.isolation_level = None
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        yield conn
+        conn.execute("COMMIT")
+    except BaseException:
+        if conn.in_transaction:
+            conn.execute("ROLLBACK")
+        raise
+    finally:
+        conn.close()
+
+
+def consultar(sql, args=()):
+    from db import get_conn
+
+    conn = get_conn()
+    try:
+        return [dict(f) for f in conn.execute(sql, args).fetchall()]
+    finally:
+        conn.close()
+
+
+# ── Esquema ──────────────────────────────────────────────────────────────────
+
+def crear_tablas():
+    with transaccion() as conn:
+        for sentencia in _ESQUEMA:
+            conn.execute(sentencia)
+        try:
+            conn.execute("ALTER TABLE orders ADD COLUMN vence_at TEXT")
+        except sqlite3.OperationalError:
+            pass  # ya existe
+        # Datos publicados en la propia web (política de privacidad y medios de pago)
+        conn.execute(
+            "INSERT OR IGNORE INTO emisor (id, ruc, razon_social, nombre_comercial, direccion, distrito, provincia, departamento, ubigeo) "
+            "VALUES (1, '20613579436', 'KATARZYNA S.A.C.', 'Akatdemy by Katarzyna', '', 'MIRAFLORES', 'LIMA', 'LIMA', '150122')"
+        )
+        if conn.execute(
+            "INSERT OR IGNORE INTO db_migrations (name, applied_at) VALUES ('cobranza_inicial_v1', ?)", (ahora(),)
+        ).rowcount:
+            _migrar(conn)
+
+
+_ESQUEMA = (
+    """CREATE TABLE IF NOT EXISTS emisor (
+      id INTEGER PRIMARY KEY CHECK (id = 1), ruc TEXT NOT NULL, razon_social TEXT NOT NULL, nombre_comercial TEXT,
+      direccion TEXT, distrito TEXT, provincia TEXT, departamento TEXT, ubigeo TEXT, tasa_igv INTEGER NOT NULL DEFAULT 18)""",
+    """CREATE TABLE IF NOT EXISTS cuentas_banco (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, banco TEXT NOT NULL, numero TEXT NOT NULL UNIQUE, cci TEXT,
+      moneda TEXT NOT NULL DEFAULT 'PEN', titular TEXT, activa INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL)""",
+    # fecha vacía = pago anterior a esta tabla: no se inventa cuándo entró
+    """CREATE TABLE IF NOT EXISTS pagos (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, order_id INTEGER NOT NULL REFERENCES orders(id), fecha TEXT,
+      monto INTEGER NOT NULL CHECK (monto > 0), medio TEXT NOT NULL, operacion TEXT, constancia_url TEXT,
+      estado TEXT NOT NULL CHECK (estado IN ('por_verificar','confirmado','rechazado')), nota TEXT,
+      origen TEXT NOT NULL, registrado_por TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)""",
+    "CREATE INDEX IF NOT EXISTS ix_pagos_order ON pagos(order_id)",
+    # modo: lo simulado lleva su propia numeración y nunca se mezcla con lo que tiene SUNAT
+    """CREATE TABLE IF NOT EXISTS comprobantes (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, modo TEXT CHECK (modo IN ('simulado','real')),
+      tipo TEXT NOT NULL CHECK (tipo IN ('boleta','factura','nota_credito')), serie TEXT, correlativo INTEGER,
+      estado TEXT NOT NULL DEFAULT 'borrador' CHECK (estado IN ('borrador','enviando','emitido','rechazado','por_verificar')),
+      fecha_emision TEXT, cliente_tipo_doc TEXT NOT NULL, cliente_doc TEXT NOT NULL, cliente_nombre TEXT NOT NULL,
+      cliente_direccion TEXT, cliente_email TEXT, empresa_id INTEGER REFERENCES empresas(id), persona_id INTEGER REFERENCES personas(id),
+      total INTEGER NOT NULL, base INTEGER NOT NULL, igv INTEGER NOT NULL, tasa_igv INTEGER NOT NULL,
+      forma_pago TEXT NOT NULL DEFAULT 'contado', vence_at TEXT, orden_compra TEXT,
+      ref_id INTEGER REFERENCES comprobantes(id), motivo_codigo TEXT, motivo TEXT,
+      hash TEXT, xml TEXT, respuesta TEXT, enviado_at TEXT, creado_por TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)""",
+    "CREATE UNIQUE INDEX IF NOT EXISTS ux_comprobante_numero ON comprobantes(modo, tipo, serie, correlativo) WHERE correlativo IS NOT NULL",
+    """CREATE TABLE IF NOT EXISTS comprobante_lineas (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, comprobante_id INTEGER NOT NULL REFERENCES comprobantes(id),
+      order_id INTEGER REFERENCES orders(id), descripcion TEXT NOT NULL, total INTEGER NOT NULL, base INTEGER NOT NULL, igv INTEGER NOT NULL)""",
+    "CREATE INDEX IF NOT EXISTS ix_lineas_order ON comprobante_lineas(order_id)",
+    "CREATE INDEX IF NOT EXISTS ix_lineas_comprobante ON comprobante_lineas(comprobante_id)",
+    """CREATE TABLE IF NOT EXISTS movimientos_banco (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, cuenta_id INTEGER NOT NULL REFERENCES cuentas_banco(id), fecha TEXT NOT NULL,
+      descripcion TEXT NOT NULL, operacion TEXT, monto INTEGER NOT NULL, saldo INTEGER, huella TEXT NOT NULL UNIQUE,
+      categoria TEXT, nota TEXT, created_at TEXT NOT NULL)""",
+    # Un pago entra una sola vez al banco; un depósito puede juntar varios pagos
+    """CREATE TABLE IF NOT EXISTS conciliaciones (
+      pago_id INTEGER PRIMARY KEY REFERENCES pagos(id), movimiento_id INTEGER NOT NULL REFERENCES movimientos_banco(id),
+      hecho_por TEXT, created_at TEXT NOT NULL)""",
+)
+
+
+def _migrar(conn):
+    for o in conn.execute("SELECT * FROM orders WHERE amount > 0").fetchall():
+        if o["status"] == "paid" or o["voucher_url"]:
+            _insertar_pago(
+                conn, o["id"], None, centimos(o["amount"]), o["payment_method"], o["operation_number"], o["voucher_url"],
+                "confirmado" if o["status"] == "paid" else "por_verificar", "migracion", None,
+            )
+    fila = conn.execute("SELECT bank_accounts FROM payment_config WHERE id=1").fetchone()
+    for c in json.loads((fila and fila["bank_accounts"]) or "[]"):
+        if c.get("account"):
+            conn.execute(
+                "INSERT OR IGNORE INTO cuentas_banco (banco, numero, cci, moneda, titular, created_at) VALUES (?,?,?,?,?,?)",
+                (c.get("bank_name") or "Banco", c["account"], c.get("cci"), c.get("currency") or "PEN", c.get("holder"), ahora()),
+            )
+
+
+# ── Pagos ────────────────────────────────────────────────────────────────────
+
+def _insertar_pago(conn, order_id, fecha, monto, medio, operacion, constancia, estado, origen, quien, nota=None):
+    return conn.execute(
+        "INSERT INTO pagos (order_id, fecha, monto, medio, operacion, constancia_url, estado, nota, origen, registrado_por, created_at, updated_at) "
+        "VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+        (order_id, fecha, monto, medio if medio in MEDIOS else "transferencia", texto(operacion, 40) or None, constancia, estado,
+         texto(nota, 300) or None, origen, quien, ahora(), ahora()),
+    ).lastrowid
+
+
+def _confirmado(conn, order_id):
+    return conn.execute("SELECT COALESCE(SUM(monto),0) t FROM pagos WHERE order_id=? AND estado='confirmado'", (order_id,)).fetchone()["t"]
+
+
+def _pedido(conn, order_id):
+    fila = conn.execute("SELECT * FROM orders WHERE id=?", (order_id,)).fetchone()
+    if not fila:
+        raise DatoInvalido("", "El pedido no existe.")
+    return fila
+
+
+def _sincronizar(conn, order_id):
+    pedido = _pedido(conn, order_id)
+    if pedido["amount"] <= 0:
+        return  # matrícula sin costo: no depende de pagos
+    pagado = _confirmado(conn, order_id) >= centimos(pedido["amount"])
+    conn.execute("UPDATE orders SET status=?, updated_at=? WHERE id=?", ("paid" if pagado else "pending", ahora(), order_id))
+
+
+def pago_de_la_web(order_id, monto, medio, operacion, constancia):
+    """El alumno dice que pagó: alguien lo comprueba en el banco."""
+    if centimos(monto) > 0:
+        with transaccion() as conn:
+            _insertar_pago(conn, order_id, hoy(), centimos(monto), medio, operacion, constancia, "por_verificar", "web", None)
+
+
+def registrar_pago(order_id, datos, quien):
+    monto, fecha = centimos(datos.get("monto")), fecha_valida(datos.get("fecha"))
+    if monto <= 0:
+        raise DatoInvalido("monto", "El monto debe ser mayor que cero.")
+    if fecha > hoy():
+        raise DatoInvalido("fecha", "La fecha todavía no llega.")
+    if datos.get("medio") not in MEDIOS:
+        raise DatoInvalido("medio", "Elige un medio de pago.")
+    with transaccion() as conn:
+        saldo = centimos(_pedido(conn, order_id)["amount"]) - _confirmado(conn, order_id)
+        if monto > saldo:
+            raise DatoInvalido("monto", f"El pedido solo debe S/ {saldo / 100:.2f}.")
+        pago = _insertar_pago(conn, order_id, fecha, monto, datos["medio"], datos.get("operacion"), None, "confirmado", "panel", quien, datos.get("nota"))
+        _sincronizar(conn, order_id)
+        return pago
+
+
+def _pago(conn, pago_id):
+    fila = conn.execute("SELECT * FROM pagos WHERE id=?", (pago_id,)).fetchone()
+    if not fila:
+        raise DatoInvalido("", "El pago no existe.")
+    return fila
+
+
+def resolver_pago(pago_id, estado, datos, quien):
+    if estado not in ("confirmado", "rechazado", "por_verificar"):
+        raise DatoInvalido("", "Estado no válido.")
+    with transaccion() as conn:
+        pago = _pago(conn, pago_id)
+        if estado != "confirmado" and conn.execute("SELECT 1 FROM conciliaciones WHERE pago_id=?", (pago_id,)).fetchone():
+            raise DatoInvalido("", "Está unido a un movimiento del banco. Sepáralo primero en Bancos.")
+        fecha = fecha_valida(datos["fecha"]) if datos.get("fecha") else pago["fecha"]
+        operacion = texto(datos["operacion"], 40) or None if "operacion" in datos else pago["operacion"]
+        if estado == "confirmado" and pago["estado"] != "confirmado":
+            saldo = centimos(_pedido(conn, pago["order_id"])["amount"]) - _confirmado(conn, pago["order_id"])
+            if pago["monto"] > saldo:
+                raise DatoInvalido("", "El pedido ya no debe ese monto. Revisa si el pago está repetido.")
+        conn.execute(
+            "UPDATE pagos SET estado=?, fecha=?, operacion=?, nota=COALESCE(?, nota), registrado_por=?, updated_at=? WHERE id=?",
+            (estado, fecha, operacion, texto(datos.get("nota"), 300) or None, quien, ahora(), pago_id),
+        )
+        _sincronizar(conn, pago["order_id"])
+        return pago["order_id"]
+
+
+def marcar_pagado(order_id, quien):
+    """«Confirmar pago» de Órdenes: confirma lo que envió el alumno o registra lo que falta."""
+    with transaccion() as conn:
+        pedido = _pedido(conn, order_id)
+        falta = centimos(pedido["amount"]) - _confirmado(conn, order_id)
+        for p in conn.execute("SELECT * FROM pagos WHERE order_id=? AND estado='por_verificar' ORDER BY id", (order_id,)).fetchall():
+            if p["monto"] <= falta:
+                conn.execute("UPDATE pagos SET estado='confirmado', registrado_por=?, updated_at=? WHERE id=?", (quien, ahora(), p["id"]))
+                falta -= p["monto"]
+        if falta > 0:
+            _insertar_pago(conn, order_id, hoy(), falta, pedido["payment_method"], pedido["operation_number"], pedido["voucher_url"], "confirmado", "panel", quien)
+        if pedido["amount"] <= 0:
+            conn.execute("UPDATE orders SET status='paid', updated_at=? WHERE id=?", (ahora(), order_id))
+        _sincronizar(conn, order_id)
+
+
+def quitar_cobranza_de(order_id):
+    """Antes de eliminar un pedido. Lo emitido o conciliado no se borra."""
+    with transaccion() as conn:
+        if conn.execute(
+            "SELECT 1 FROM comprobante_lineas l JOIN comprobantes c ON c.id=l.comprobante_id WHERE l.order_id=?", (order_id,)
+        ).fetchone():
+            raise DatoInvalido("", "El pedido tiene un comprobante. No se puede eliminar.")
+        if conn.execute("SELECT 1 FROM conciliaciones WHERE pago_id IN (SELECT id FROM pagos WHERE order_id=?)", (order_id,)).fetchone():
+            raise DatoInvalido("", "El pago del pedido está unido al banco. No se puede eliminar.")
+        conn.execute("DELETE FROM pagos WHERE order_id=?", (order_id,))
+
+
+def fijar_vencimiento(order_id, vence):
+    vence = fecha_valida(vence, "vence_at") if vence else None
+    with transaccion() as conn:
+        _pedido(conn, order_id)
+        conn.execute("UPDATE orders SET vence_at=?, updated_at=? WHERE id=?", (vence, ahora(), order_id))
+
+
+def cobranzas():
+    """Pedidos con costo, lo pagado, lo que deben y su comprobante vigente."""
+    pedidos = consultar(
+        """
+        SELECT o.id, o.course_title AS curso, o.amount, o.created_at, o.vence_at, o.comprobante_type AS tipo, o.taxpayer_id, o.taxpayer_name,
+               o.comprobante_number AS comprobante_anterior, o.moodle_enrolled AS matriculado, o.matricula_estado, o.comprobante_url, o.xml_url, cu.image_url AS imagen, o.persona_id, o.empresa_id,
+               p.nombres || ' ' || p.apellidos AS alumno, p.email, e.razon_social AS empresa, e.ruc
+        FROM orders o JOIN personas p ON p.id=o.persona_id LEFT JOIN empresas e ON e.id=o.empresa_id
+        LEFT JOIN courses cu ON cu.id=o.course_id WHERE o.amount > 0 ORDER BY o.created_at DESC
+        """
+    )
+    pagos, comprobantes = {}, {}
+    for p in consultar("SELECT pg.*, c.movimiento_id FROM pagos pg LEFT JOIN conciliaciones c ON c.pago_id=pg.id ORDER BY pg.id"):
+        pagos.setdefault(p["order_id"], []).append(p)
+    for c in consultar(_VIGENTES):
+        comprobantes[c["order_id"]] = c
+    for o in pedidos:
+        o["total"] = centimos(o.pop("amount"))
+        o["pagos"] = pagos.get(o["id"], [])
+        o["pagado"] = sum(p["monto"] for p in o["pagos"] if p["estado"] == "confirmado")
+        o["saldo"] = max(o["total"] - o["pagado"], 0)
+        o["comprobante"] = comprobantes.get(o["id"])
+        if not o["saldo"]:
+            o["estado"] = "pagado"
+        elif any(p["estado"] == "por_verificar" for p in o["pagos"]):
+            o["estado"] = "por_verificar"
+        elif o["vence_at"] and o["vence_at"] < hoy():
+            o["estado"] = "vencido"
+        else:
+            o["estado"] = "parcial" if o["pagado"] else "debe"
+    return pedidos
+
+
+# Un comprobante deja de estar vigente cuando sus notas de crédito emitidas cubren todo su total
+_VIGENTES = """
+    SELECT l.order_id, c.id, c.tipo, c.serie, c.correlativo, c.estado, c.modo
+    FROM comprobante_lineas l JOIN comprobantes c ON c.id=l.comprobante_id
+    WHERE c.tipo <> 'nota_credito' AND l.order_id IS NOT NULL AND c.total > (
+      SELECT COALESCE(SUM(n.total),0) FROM comprobantes n WHERE n.ref_id=c.id AND n.estado='emitido')
+"""
+
+
+# ── Emisor y cuentas ─────────────────────────────────────────────────────────
+
+def emisor():
+    return consultar("SELECT * FROM emisor WHERE id=1")[0]
+
+
+def guardar_emisor(datos):
+    ruc = re.sub(r"\D", "", str(datos.get("ruc") or ""))
+    if not ruc_valido(ruc):
+        raise DatoInvalido("ruc", "El RUC no es válido.")
+    if not texto(datos.get("razon_social")):
+        raise DatoInvalido("razon_social", "Escribe la razón social.")
+    if not re.fullmatch(r"\d{6}", str(datos.get("ubigeo") or "")):
+        raise DatoInvalido("ubigeo", "El ubigeo tiene 6 dígitos.")
+    campos = ("razon_social", "nombre_comercial", "direccion", "distrito", "provincia", "departamento", "ubigeo")
+    with transaccion() as conn:
+        conn.execute(
+            f"UPDATE emisor SET ruc=?, {', '.join(f'{c}=?' for c in campos)} WHERE id=1",
+            (ruc, *(texto(datos.get(c), 200) for c in campos)),
+        )
+
+
+def guardar_cuenta(datos):
+    numero, banco = texto(datos.get("numero"), 40), texto(datos.get("banco"), 60)
+    if not banco:
+        raise DatoInvalido("banco", "Escribe el banco.")
+    if len(re.sub(r"\D", "", numero)) < 8:
+        raise DatoInvalido("numero", "Revisa el número de cuenta.")
+    try:
+        with transaccion() as conn:
+            return conn.execute(
+                "INSERT INTO cuentas_banco (banco, numero, cci, moneda, titular, created_at) VALUES (?,?,?,?,?,?)",
+                (banco, numero, texto(datos.get("cci"), 40) or None, "USD" if datos.get("moneda") == "USD" else "PEN", texto(datos.get("titular")) or None, ahora()),
+            ).lastrowid
+    except sqlite3.IntegrityError as exc:
+        raise DatoInvalido("numero", "Esa cuenta ya está registrada.") from exc

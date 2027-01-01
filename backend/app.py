@@ -74,12 +74,10 @@ from models import (
     set_course_moodle_id,
     delete_course,
     create_order,
-    update_order_status,
     admin_update_order,
     delete_order,
     fetch_orders,
     fetch_order_by_id,
-    fetch_students,
     fetch_student_orders,
     # payment config
     get_payment_config,
@@ -149,6 +147,14 @@ def _load_env_file():
 
 
 _load_env_file()
+
+# Leen las variables de entorno al importarse
+import correo  # noqa: E402
+import cuentas  # noqa: E402
+import cuentas_db  # noqa: E402
+import cobranza_db  # noqa: E402
+import cobranza_rutas  # noqa: E402
+import ecosistema  # noqa: E402
 
 APP_ENV = (os.environ.get("APP_ENV") or os.environ.get("FLASK_ENV") or "development").lower()
 DEBUG = (os.environ.get("FLASK_DEBUG") or "").lower() in ("1", "true", "yes", "on")
@@ -2160,13 +2166,6 @@ def api_admin_toggle_moodle_visibility(course_id):
 
 # ─── Academia: Students ───────────────────────────────────────────────────────
 
-@app.route("/api/admin/students", methods=["GET"])
-@require_admin()
-def api_admin_students():
-    ensure_db()
-    return jsonify(fetch_students())
-
-
 @app.route("/api/admin/students/<path:email>/orders", methods=["GET"])
 @require_admin()
 def api_admin_student_orders(email):
@@ -2391,28 +2390,37 @@ def _send_moodle_credentials(student_email, student_name, course_title,
         app.logger.error("moodle credentials email error: %s", exc)
 
 
+def _matricular(order_id):
+    """Da acceso al curso en segundo plano. Un pedido sin pagar o ya matriculado no hace nada."""
+    ecosistema.en_segundo_plano(_provision_moodle_and_notify, order_id)
+
+
 def _provision_moodle_and_notify(order_id):
     """
     Crea cuenta Moodle + matricula + envía credenciales.
     Se llama en background thread cuando el admin confirma el pago.
     """
+    if not ecosistema.tomar_matricula(order_id):
+        return
+    matriculado = False
     try:
-        from moodle_service import provision_student
+        from moodle_service import enroll_user_in_course, provision_student
         order = fetch_order_by_id(order_id)
         if not order:
-            app.logger.error("provision_moodle: orden %s no encontrada", order_id)
             return
         moodle_course_id = order.get("moodle_course_id")
         if not moodle_course_id:
-            app.logger.warning("provision_moodle: orden %s sin moodle_course_id", order_id)
+            ecosistema.cerrar_matricula(order_id, "El curso no está vinculado al Moodle.")
             return
 
-        email = order["student_email"]
-        name_parts = (order.get("student_name") or "").split(" ", 1)
-        firstname = name_parts[0]
-        lastname = name_parts[1] if len(name_parts) > 1 else "."
-
-        result = provision_student(email, firstname, lastname, moodle_course_id)
+        persona = cuentas_db.persona_por_id(order["persona_id"])
+        email = persona["email"]
+        if persona["moodle_user_id"]:
+            enroll_user_in_course(persona["moodle_user_id"], moodle_course_id)
+            result = {"moodle_user_id": persona["moodle_user_id"], "username": email, "password": None, "was_created": False}
+        else:
+            result = provision_student(email, persona["nombres"], persona["apellidos"], moodle_course_id)
+            cuentas_db.marcar(persona["id"], moodle_user_id=result["moodle_user_id"])
 
         updates = {
             "moodle_enrolled": 1,
@@ -2421,7 +2429,18 @@ def _provision_moodle_and_notify(order_id):
             "moodle_user_id": result["moodle_user_id"],
         }
         admin_update_order(order_id, updates)
+        ecosistema.cerrar_matricula(order_id)
+        matriculado = True
+        ecosistema.refrescar([result["moodle_user_id"]], 0)
         app.logger.info("provision_moodle: orden %s matriculada user_id=%s", order_id, result["moodle_user_id"])
+
+        if cuentas.ingreso_unico():
+            # Se entra desde Mi cuenta: no hace falta una clave aparte para el Moodle
+            correo.enviar(correo.correo_matricula(
+                persona, order.get("course_title", ""),
+                None if persona["password_hash"] or cuentas_db.clave_en_el_moodle(persona) else cuentas_db.crear_token(persona["id"], "invitacion"),
+            ))
+            return
 
         moodle_url = f"https://cursos.katarzyna.pe/course/view.php?id={moodle_course_id}"
         if result["was_created"] and result["password"]:
@@ -2445,6 +2464,8 @@ def _provision_moodle_and_notify(order_id):
             )
     except Exception as exc:
         app.logger.error("provision_moodle error order %s: %s", order_id, exc)
+        if not matriculado:
+            ecosistema.cerrar_matricula(order_id, str(exc))
 
 
 def _send_moodle_enrollment_notification(student_email, student_name, course_title,
@@ -2557,8 +2578,8 @@ def _send_checkout_emails(order_id, student_name, student_email, course_title, a
         "¿Qué sigue?",
         "  1. Nuestro equipo verificará tu pago en las próximas horas hábiles.",
         "  2. Se emitirá tu comprobante de pago y te lo enviaremos.",
-        "  3. Recibirás un correo con tus credenciales de acceso a:",
-        f"     {moodle_url}",
+        "  3. Te avisaremos por correo cuando tu curso esté listo. Lo verás en:",
+        "     https://katarzyna.pe/cuenta.html",
         "",
         "Si tienes alguna consulta, escríbenos a akatdemy@katarzyna.pe",
         "",
@@ -2589,10 +2610,19 @@ def _send_checkout_emails(order_id, student_name, student_email, course_title, a
 @app.route("/api/checkout", methods=["POST"])
 def api_checkout():
     ensure_db()
+    if _is_rate_limited("contact"):
+        return jsonify(error="Demasiadas solicitudes"), 429
     data = request.get_json(silent=True) or {}
 
-    student_name = (data.get("student_name") or "").strip()
-    student_email = (data.get("student_email") or "").strip().lower()
+    persona = cuentas.persona_actual()
+    if persona:
+        # Con sesión, el alumno es el dueño de la cuenta: no se toma lo que venga escrito
+        student_name = f"{persona['nombres']} {persona['apellidos']}".strip()
+        student_email = persona["email"]
+    else:
+        nombres, apellidos = cuentas_db.texto(data.get("nombres"), 80), cuentas_db.texto(data.get("apellidos"), 80)
+        student_name = f"{nombres} {apellidos}".strip() or cuentas_db.texto(data.get("student_name"))
+        student_email = (data.get("student_email") or "").strip().lower()
     course_slug = (data.get("course_slug") or "").strip()
     comprobante_type = (data.get("comprobante_type") or "boleta").strip().lower()
     taxpayer_id = (data.get("taxpayer_id") or "").strip()
@@ -2608,6 +2638,12 @@ def api_checkout():
         return jsonify(error="Email inválido"), 400
     if comprobante_type not in ("boleta", "factura"):
         comprobante_type = "boleta"
+    if comprobante_type == "factura" and not cuentas_db.ruc_valido(taxpayer_id):
+        return jsonify(error="El RUC no es válido. Revisa los 11 dígitos."), 400
+    if comprobante_type == "boleta" and not re.fullmatch(r"\d{8}", taxpayer_id):
+        return jsonify(error="El DNI tiene 8 dígitos."), 400
+    if voucher_url and not voucher_url.startswith("https://"):
+        return jsonify(error="La constancia no es válida"), 400
     if payment_method not in ("yape", "plin", "transferencia", "tarjeta"):
         payment_method = "transferencia"
 
@@ -2616,6 +2652,9 @@ def api_checkout():
         return jsonify(error="Curso no encontrado"), 404
 
     order_id = create_order({
+        "persona_id": persona["id"] if persona else None,
+        "nombres": None if persona else nombres,
+        "apellidos": None if persona else apellidos,
         "course_id": course["id"],
         "course_title": course["title"],
         "student_name": student_name,
@@ -2642,6 +2681,10 @@ def api_checkout():
         daemon=True,
     ).start()
 
+    cobranza_db.pago_de_la_web(order_id, course["price"], payment_method, operation_number, voucher_url or None)
+    if not persona:
+        cuentas.invitar_si_falta(fetch_order_by_id(order_id)["persona_id"])
+
     order_ref = f"ORD-{order_id:04d}"
     return jsonify(
         order_id=order_id,
@@ -2651,19 +2694,6 @@ def api_checkout():
         amount=course["price"],
         moodle_course_id=course.get("moodle_course_id"),
     ), 201
-
-
-# Webhook stub: listo para conectar gateway real (Culqi/Izipay)
-@app.route("/api/payment/webhook", methods=["POST"])
-def api_payment_webhook():
-    # TODO: validar firma del gateway, actualizar estado de la orden a 'paid'
-    # y llamar a moodle_service.enroll_student() para matrícula automática.
-    data = request.get_json(silent=True) or {}
-    order_id = data.get("order_id")
-    gateway_ref = data.get("gateway_ref")
-    if order_id and gateway_ref:
-        update_order_status(order_id, "paid", gateway_ref=gateway_ref)
-    return jsonify(received=True), 200
 
 
 # ─── Academia: Orders (admin) ─────────────────────────────────────────────────
@@ -2688,6 +2718,10 @@ def api_admin_create_order():
     student_name = (data.get("student_name") or "").strip()
     if not course_id or not student_email or not student_name:
         return jsonify(error="course_id, student_email y student_name son requeridos"), 400
+    try:
+        student_email = cuentas_db.validar_email(student_email)
+    except cuentas_db.DatoInvalido as exc:
+        return jsonify(error=str(exc)), 400
 
     course = fetch_course_by_id(int(course_id))
     if not course:
@@ -2716,7 +2750,10 @@ def api_admin_update_order(order_id):
     data = request.get_json(silent=True) or {}
     from datetime import datetime as _dt
 
-    confirm_payment = data.get("status") == "paid"
+    # El estado sale de los pagos: confirmar aquí registra el pago; lo demás se hace en Cobranzas
+    if data.pop("status", None) == "paid":
+        cobranza_db.marcar_pagado(order_id, g.admin["username"])
+        _matricular(order_id)
 
     if data.get("comprobante_number") and not data.get("comprobante_issued_at"):
         data["comprobante_issued_at"] = _dt.utcnow().isoformat()
@@ -2737,11 +2774,7 @@ def api_admin_provision_order(order_id):
         return jsonify(error="Orden no encontrada"), 404
     if order.get("status") != "paid":
         return jsonify(error="La orden debe estar en estado 'paid' antes de enviar credenciales"), 400
-    threading.Thread(
-        target=_provision_moodle_and_notify,
-        args=(order_id,),
-        daemon=True,
-    ).start()
+    _matricular(order_id)
     return jsonify(message="Procesando matrícula y envío de credenciales..."), 200
 
 
@@ -2767,15 +2800,11 @@ def api_admin_unenroll_order(order_id):
         if not moodle_email:
             return jsonify(error="No hay email Moodle asociado a esta orden"), 400
         try:
-            from moodle_service import _call as moodle_call
-            result = moodle_call(
-                "core_user_get_users",
-                **{"criteria[0][key]": "email", "criteria[0][value]": moodle_email},
-            )
-            users = result.get("users", [])
-            if not users:
+            from moodle_service import find_moodle_user
+            usuario = find_moodle_user(moodle_email)
+            if not usuario:
                 return jsonify(error=f"No se encontró usuario Moodle con email {moodle_email}"), 404
-            moodle_user_id = users[0]["id"]
+            moodle_user_id = usuario["id"]
         except Exception as exc:
             app.logger.error("unenroll: lookup error order %s: %s", order_id, exc)
             return jsonify(error=f"Error al buscar usuario en Moodle: {exc}"), 500
@@ -2787,7 +2816,8 @@ def api_admin_unenroll_order(order_id):
         app.logger.error("unenroll: error order %s: %s", order_id, exc)
         return jsonify(error=f"Error al desmatricular en Moodle: {exc}"), 500
 
-    admin_update_order(order_id, {"moodle_enrolled": 0})
+    ecosistema.retirar(order_id)
+    ecosistema.en_segundo_plano(ecosistema.refrescar, [moodle_user_id], 0)
     return jsonify(message="Alumno desmatriculado correctamente"), 200
 
 
@@ -2860,22 +2890,21 @@ def api_admin_delete_order(order_id):
     order = fetch_order_by_id(order_id)
     if not order:
         return jsonify(error="Orden no encontrada"), 404
+    try:
+        cobranza_db.quitar_cobranza_de(order_id)
+    except cuentas_db.DatoInvalido as exc:
+        return jsonify(error=str(exc)), 409
 
     moodle_warning = None
-    if order.get("moodle_enrolled"):
+    # Si otro pedido suyo da acceso al mismo curso, la matrícula se queda
+    if order.get("moodle_enrolled") and not ecosistema.otro_pedido_del_curso(order_id):
         moodle_course_id = order.get("moodle_course_id")
         moodle_user_id = order.get("moodle_user_id")
         if not moodle_user_id:
             moodle_email = order.get("moodle_user_email") or order.get("student_email")
             try:
-                from moodle_service import _call as moodle_call
-                result = moodle_call(
-                    "core_user_get_users",
-                    **{"criteria[0][key]": "email", "criteria[0][value]": moodle_email},
-                )
-                users = result.get("users", [])
-                if users:
-                    moodle_user_id = users[0]["id"]
+                from moodle_service import find_moodle_user
+                moodle_user_id = (find_moodle_user(moodle_email) or {}).get("id")
             except Exception as exc:
                 app.logger.error("delete_order: moodle lookup error %s: %s", order_id, exc)
 
@@ -3144,6 +3173,10 @@ def api_admin_send_xml_pdf(order_id):
         return jsonify(error=f"Error al enviar correo: {exc}"), 500
 
 
+cuentas.registrar(app, require_admin)
+cobranza_rutas.registrar(app, require_admin, lambda order_id: _matricular(order_id))
+
+
 @app.before_request
 def before():
     ensure_db()
@@ -3154,6 +3187,8 @@ def before():
         payload = request.get_json(silent=True)
     except Exception:
         payload = None
+    if request.path.startswith(("/api/cuenta", "/api/moodle", "/auth/")):
+        payload = "<oculto>"
     args = dict(request.args)
     print(f"[request] {request.method} {request.path} from {request.remote_addr} args={args} json={payload}")
 

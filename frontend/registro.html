@@ -6,20 +6,38 @@
   <title>Regístrate | Akatdemy by Katarzyna</title>
   <meta name="description" content="Crea tu cuenta de alumno en Akatdemy." />
   <link rel="stylesheet" href="./css/style.css?v=20261231" />
-  <link rel="stylesheet" href="./css/header.css?v=20261231" />
-  <link rel="stylesheet" href="./css/academia.css?v=20261231" />
+  <link rel="stylesheet" href="./css/header.css?v=20261231b" />
   <link rel="stylesheet" href="./css/footer.css?v=20261231" />
+  <link rel="stylesheet" href="./css/cuenta.css?v=20261231b" />
 </head>
-<body data-page="registro">
+<body data-page="registro" data-header-solid="true">
   <div id="site-header"></div>
 
-  <main>
-    <section class="catalog-hero register-hero">
-      <div class="catalog-hero-inner">
-        <h1>Regístrate</h1>
-        <p>Por ahora tu cuenta de alumno se crea al comprar tu primer curso. Elige uno del catálogo y te enviaremos los datos de acceso por correo.</p>
-        <a class="register-btn" href="academia.html">Ver todos los cursos</a>
-      </div>
+  <main class="ac-main">
+    <aside class="ac-side">
+      <h2>Tus cursos, pagos y comprobantes en un solo lugar</h2>
+      <ul>
+        <li>Entra a tus clases sin otra contraseña</li>
+        <li>Revisa el estado de tus compras</li>
+        <li>Descarga tus boletas y facturas</li>
+      </ul>
+    </aside>
+    <section class="ac-panel">
+      <form id="form-registro" class="ac-form" novalidate>
+        <h1>Crea tu cuenta</h1>
+        <p class="ac-aviso" role="alert" hidden></p>
+        <div class="campos-2">
+          <div class="campo"><label for="nombres">Nombres</label><input id="nombres" name="nombres" autocomplete="given-name" maxlength="80" required /></div>
+          <div class="campo"><label for="apellidos">Apellidos</label><input id="apellidos" name="apellidos" autocomplete="family-name" maxlength="80" required /></div>
+        </div>
+        <div class="campo"><label for="email">Correo</label><input id="email" name="email" type="email" autocomplete="email" required /><small>Te enviaremos un enlace para crear tu contraseña.</small></div>
+        <div class="campo"><label for="celular">Celular (opcional)</label><input id="celular" name="celular" type="tel" autocomplete="tel" /></div>
+        <div class="campo"><label class="ac-check"><input type="checkbox" name="acepta_terminos" /> <span>Acepto los <a href="terminos.html" target="_blank">términos</a> y la <a href="privacidad.html" target="_blank">política de privacidad</a></span></label></div>
+        <div class="campo"><label class="ac-check"><input type="checkbox" name="acepta_comunicaciones" /> <span>Quiero recibir novedades y nuevos cursos</span></label></div>
+        <button type="submit" class="ac-btn">Crear cuenta</button>
+        <p class="ac-pie">¿Ya tienes cuenta? <a href="ingresar.html" data-conserva-volver>Inicia sesión</a></p>
+      </form>
+      <div class="ac-form" id="enviado" tabindex="-1" hidden><h1>Revisa tu correo</h1><p>Enviamos un enlace a <strong data-email></strong> para que crees tu contraseña.</p><p>Si no llega en unos minutos, mira en correo no deseado o <a href="registro.html">inténtalo otra vez</a>.</p></div>
     </section>
   </main>
 
@@ -27,9 +45,9 @@
 
   <script src="./js/config.js"></script>
   <script src="./js/api.js"></script>
-  <script src="./js/header.js?v=20261231"></script>
+  <script src="./js/sesion.js?v=20261231b"></script>
+  <script src="./js/header.js?v=20261231b"></script>
   <script src="./js/footer.js?v=20261231"></script>
-  <script src="./js/page-reveal.js?v=20261231"></script>
-  <script src="./js/img-reveal.js"></script>
+  <script src="./js/acceso.js?v=20261231b"></script>
 </body>
 </html>

@@ -5,13 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
   <title>Panel | Akatdemy</title>
-  <link rel="stylesheet" href="./admin.css?v=20261231">
+  <link rel="stylesheet" href="./admin.css?v=20261231d">
 </head>
 <body>
   <div class="layout">
     <aside class="sidebar" id="sidebar">
       <div class="sidebar-brand"><img src="../assets/akatdemy-logo-blanco.png" alt="Akatdemy" width="287" height="42"><span>Panel de administración</span></div>
       <nav aria-label="Secciones del panel">
+        <ul>
+          <li><button type="button" data-page="inicio"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l5 5L20 6"/></svg><span>Pendientes</span></button></li>
+        </ul>
         <p class="nav-label">Sitio web</p>
         <ul>
           <li><button type="button" data-page="home"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.500L12 3l9 7.500V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Portada</span></button></li>
@@ -27,6 +30,10 @@
           <li><button type="button" data-page="cursos"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 9L12 4 2 9l10 5zM6 11.500V17c3 2.700 9 2.700 12 0v-5.500"/></svg><span>Cursos</span></button></li>
           <li><button type="button" data-page="ordenes"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2zM9 8h6M9 12h6"/></svg><span>Órdenes</span></button></li>
           <li><button type="button" data-page="alumnos"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.500"/><path d="M2.500 20a6.500 6.500 0 0 1 13 0M16 4.800a3.500 3.500 0 0 1 0 6.400M18 14.200a6.500 6.500 0 0 1 3.500 5.800"/></svg><span>Alumnos</span></button></li>
+          <li><button type="button" data-page="perfil"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M6 16a3 3 0 0 1 6 0M15 9h3M15 13h3"/></svg><span>Perfil del alumno</span></button></li>
+          <li><button type="button" data-page="cobranzas"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="3"/></svg><span>Cobranzas</span></button></li>
+          <li><button type="button" data-page="comprobantes"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></svg><span>Comprobantes</span></button></li>
+          <li><button type="button" data-page="bancos"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h15l-4-4M20 16H5l4 4"/></svg><span>Bancos</span></button></li>
           <li><button type="button" data-page="pagos"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10l9-6 9 6zM5 10v8M10 10v8M14 10v8M19 10v8M3 21h18"/></svg><span>Medios de pago</span></button></li>
         </ul>
         <p class="nav-label">Mensajes</p>
@@ -1078,8 +1085,77 @@
 
       <section id="alumnos-section" class="hidden">
         <div class="card">
-          <div class="toolbar" data-no-dirty><input type="search" class="table-search" data-filter-table="ac-students-body" placeholder="Buscar por nombre o correo" aria-label="Buscar por nombre o correo"><span class="count"><span id="ac-students-count">0</span> alumnos</span></div>
-          <div class="table-responsive"><table class="subs-table scroll-table"><thead><tr><th>Alumno</th><th>Correo</th><th>Órdenes</th><th>Pagadas</th><th>Total pagado</th><th>Matriculado</th><th>Acciones</th></tr></thead><tbody id="ac-students-body"></tbody></table></div>
+          <div class="toolbar" data-no-dirty><input type="search" class="table-search" data-filter-table="ac-students-body" placeholder="Buscar por nombre, correo o documento" aria-label="Buscar por nombre, correo o documento">
+            <select class="form-select" data-filter-state="ac-students-body" aria-label="Estado de la cuenta"><option value="">Todas las cuentas</option><option value="activa">Activas</option><option value="moodle">Con contraseña del Moodle</option><option value="sin-clave">Sin contraseña</option><option value="bloqueada">Bloqueadas</option></select>
+            <span class="count"><span id="ac-students-count">0</span> alumnos</span>
+            <button type="button" class="secondary" id="student-import">Traer del Moodle</button><button type="button" class="cta" id="student-new">Nuevo alumno</button></div>
+          <div class="table-responsive"><table class="subs-table scroll-table"><thead><tr><th>Alumno</th><th>Contacto</th><th>Cuenta</th><th>Compras</th><th>Total pagado</th><th>Acciones</th></tr></thead><tbody id="ac-students-body"></tbody></table></div>
+        </div>
+        <dialog class="ui-dialog student-dialog" id="student-dialog" aria-labelledby="student-title">
+          <form id="student-form" data-no-dirty novalidate>
+            <h2 id="student-title"></h2>
+            <p class="small" id="student-error" role="alert"></p>
+            <div class="form-grid">
+              <div class="field"><label for="student-nombres">Nombres</label><input id="student-nombres" type="text" maxlength="80"></div>
+              <div class="field"><label for="student-apellidos">Apellidos</label><input id="student-apellidos" type="text" maxlength="80"></div>
+              <div class="field"><label for="student-email">Correo</label><input id="student-email" type="email"></div>
+              <div class="field"><label for="student-celular">Celular</label><input id="student-celular" type="tel"></div>
+              <div class="field"><label for="student-tipo_doc">Documento</label><select id="student-tipo_doc" class="form-select"><option value="DNI">DNI</option><option value="CE">Carné de extranjería</option><option value="PASAPORTE">Pasaporte</option></select></div>
+              <div class="field"><label for="student-num_doc">Número</label><input id="student-num_doc" type="text" maxlength="15"></div>
+              <div class="field"><label for="student-ciudad">Ciudad</label><input id="student-ciudad" type="text"></div>
+              <div class="field"><label for="student-profesion">Profesión</label><input id="student-profesion" type="text"></div>
+              <div class="field full"><label for="student-notas">Notas internas</label><textarea id="student-notas" rows="2"></textarea></div>
+            </div>
+            <label class="student-invite" id="student-invite-row"><input type="checkbox" id="student-invite"> Enviarle un correo para que cree su contraseña</label>
+            <div class="student-account" id="student-history">
+              <h3>Cursos</h3><ul class="bill-list" id="student-courses"></ul>
+              <h3>Compras</h3><ul class="bill-list" id="student-purchases"></ul>
+              <h3>Documentos</h3><ul class="bill-list" id="student-documents"></ul>
+              <div class="form-grid"><div class="field"><label for="student-doc-title">Nombre del documento</label><input id="student-doc-title" type="text" maxlength="120" placeholder="Certificado, contrato…"></div><div class="field"><label for="student-doc-file">Archivo PDF, JPG o PNG</label><input id="student-doc-file" type="file" accept="application/pdf,image/jpeg,image/png"></div></div>
+              <button type="button" class="secondary small-btn" id="student-doc-add">Agregar documento</button>
+            </div>
+            <div class="student-account" id="student-account">
+              <p class="small" id="student-origin"></p>
+              <div class="row"><button type="button" class="secondary small-btn" id="student-send"></button><button type="button" class="ghost small-btn" id="student-block"></button><button type="button" class="danger small-btn" id="student-delete">Eliminar</button></div>
+            </div>
+            <div class="ui-dialog-actions"><button type="button" class="ghost" id="student-cancel">Cancelar</button><button type="submit" class="cta" id="student-save">Guardar</button></div>
+          </form>
+        </dialog>
+      </section>
+
+      <section id="perfil-section" class="hidden">
+        <div class="card">
+          <div class="card-head"><div><h2>Secciones</h2><p>Cámbiales el nombre o el orden, ocúltalas o agrega las tuyas con texto, imágenes y enlaces.</p></div><button type="button" class="secondary small-btn" id="perfil-add">Agregar sección</button></div>
+          <div class="rep-list" id="perfil-list"></div>
+        </div>
+      </section>
+
+      <section id="inicio-section" class="hidden">
+        <p class="bill-note" id="todo-moodle" hidden></p>
+        <div id="todo-list"></div>
+      </section>
+
+      <section id="cobranzas-section" class="hidden">
+        <div class="card">
+          <dl class="bill-totals"><div><dt>Por cobrar</dt><dd id="bill-due"></dd></div><div><dt>Vencido</dt><dd id="bill-overdue"></dd></div><div><dt>Pagos por verificar</dt><dd id="bill-check"></dd></div></dl>
+          <div class="toolbar" data-no-dirty><input type="search" class="table-search" data-filter-table="bill-orders-body" placeholder="Buscar por alumno, empresa o pedido" aria-label="Buscar por alumno, empresa o pedido"><select class="form-select" data-filter-state="bill-orders-body" aria-label="Estado"><option value="">Todos</option><option value="por_verificar">Por verificar</option><option value="vencido">Vencidos</option><option value="debe">Por cobrar</option><option value="parcial">Pago parcial</option><option value="pagado">Pagados</option></select></div>
+          <div class="table-responsive"><table class="subs-table scroll-table"><thead><tr><th>Pedido</th><th>Alumno</th><th>Curso</th><th>Total</th><th>Cobro</th><th>Comprobante</th><th>Acciones</th></tr></thead><tbody id="bill-orders-body"></tbody></table></div>
+        </div>
+      </section>
+
+      <section id="comprobantes-section" class="hidden">
+        <div class="card">
+          <p class="bill-note" id="bill-mode" hidden><strong>Modo de prueba.</strong> Los comprobantes no se envían a SUNAT ni a los alumnos. Llevan su propia numeración.</p>
+          <div class="toolbar" data-no-dirty><input type="search" class="table-search" data-filter-table="bill-docs-body" placeholder="Buscar por número, cliente o documento" aria-label="Buscar por número, cliente o documento"><select class="form-select" data-filter-state="bill-docs-body" aria-label="Estado"><option value="">Todos</option><option value="borrador">Borradores</option><option value="emitido">Emitidos</option><option value="rechazado">Rechazados</option><option value="por_verificar">Sin respuesta</option></select><button type="button" class="ghost" id="bill-issuer">Datos del emisor</button><input type="month" id="bill-month" aria-label="Mes para contabilidad"><button type="button" class="secondary" id="bill-excel">Excel contable</button></div>
+          <div class="table-responsive"><table class="subs-table scroll-table"><thead><tr><th>Número</th><th>Emisión</th><th>Cliente</th><th>Detalle</th><th>Total</th><th>Estado</th><th>Acciones</th></tr></thead><tbody id="bill-docs-body"></tbody></table></div>
+        </div>
+      </section>
+
+      <section id="bancos-section" class="hidden">
+        <div class="card">
+          <div class="toolbar" data-no-dirty><select class="form-select" id="bill-account" aria-label="Cuenta bancaria"></select><button type="button" class="ghost" id="bill-new-account">Nueva cuenta</button><input type="file" id="bill-file" accept=".xlsx,.csv,.txt" hidden><button type="button" class="cta" id="bill-upload">Subir movimientos</button></div>
+          <div class="toolbar" data-no-dirty><input type="search" class="table-search" data-filter-table="bill-moves-body" placeholder="Buscar por descripción, operación o alumno" aria-label="Buscar por descripción, operación o alumno"><select class="form-select" data-filter-state="bill-moves-body" aria-label="Estado"><option value="">Todos</option><option value="propuesta">Con cruce propuesto</option><option value="pendiente">Pendientes</option><option value="conciliado">Cruzados</option><option value="clasificado">Clasificados</option></select><span class="count"><span id="bill-pending">0</span> pendientes</span></div>
+          <div class="table-responsive"><table class="subs-table scroll-table"><thead><tr><th>Fecha</th><th>Movimiento</th><th>Monto</th><th>Corresponde a</th><th>Acciones</th></tr></thead><tbody id="bill-moves-body"></tbody></table></div>
         </div>
       </section>
 
@@ -1537,7 +1613,7 @@
 
   <script src="../js/config.js"></script>
   <script src="../js/home.js?v=20261231"></script>
-  <script type="module" src="./admin.js?v=20261231"></script>
-  <script src="./katweb-admin.js?v=20261231"></script>
+  <script type="module" src="./admin.js?v=20270101"></script>
+  <script src="./katweb-admin.js?v=20261231b"></script>
 </body>
 </html>

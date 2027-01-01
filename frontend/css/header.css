@@ -136,6 +136,11 @@
   transition: background-color 0.2s ease, color 0.2s ease;
 }
 
+.ak-btn-login[hidden],
+.ak-btn-register[hidden] {
+  display: none;
+}
+
 .ak-btn-login {
   background: #fff;
   color: #05186d;

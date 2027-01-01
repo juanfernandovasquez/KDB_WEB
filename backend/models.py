@@ -4,6 +4,7 @@ from datetime import datetime, timedelta
 
 from flask import current_app
 
+from cuentas_db import vincular_pedido
 from db import get_conn
 
 # sanitize/normalize HTML content stored by admin editors
@@ -1332,25 +1333,9 @@ def create_order(payload):
             ),
         )
         order_id = cur.lastrowid
+        vincular_pedido(conn, order_id, payload, persona_id=payload.get("persona_id"))
     conn.close()
     return order_id
-
-
-def update_order_status(order_id, status, gateway_ref=None):
-    now = datetime.utcnow().isoformat()
-    conn = get_conn()
-    with conn:
-        if gateway_ref:
-            conn.execute(
-                "UPDATE orders SET status=?, gateway_ref=?, updated_at=? WHERE id=?",
-                (status, gateway_ref, now, order_id),
-            )
-        else:
-            conn.execute(
-                "UPDATE orders SET status=?, updated_at=? WHERE id=?",
-                (status, now, order_id),
-            )
-    conn.close()
 
 
 def admin_update_order(order_id, data):
@@ -1402,27 +1387,6 @@ def fetch_orders(status=None):
     return [dict(r) for r in rows]
 
 
-def fetch_students():
-    """Retorna alumnos únicos (por email) con resumen de sus órdenes."""
-    conn = get_conn()
-    rows = conn.execute("""
-        SELECT
-            o.student_email,
-            o.student_name,
-            o.moodle_user_email,
-            COUNT(o.id)                                          AS total_orders,
-            SUM(CASE WHEN o.status='paid' THEN 1 ELSE 0 END)    AS paid_orders,
-            SUM(CASE WHEN o.status='paid' THEN o.amount ELSE 0 END) AS total_paid,
-            SUM(CASE WHEN o.moodle_enrolled=1 THEN 1 ELSE 0 END) AS enrolled_count,
-            MAX(o.created_at)                                    AS last_order_at
-        FROM orders o
-        GROUP BY o.student_email
-        ORDER BY last_order_at DESC
-    """).fetchall()
-    conn.close()
-    return [dict(r) for r in rows]
-
-
 def fetch_student_orders(student_email):
     """Retorna todas las órdenes de un alumno específico."""
     conn = get_conn()
@@ -1430,7 +1394,7 @@ def fetch_student_orders(student_email):
         SELECT o.*, c.slug AS course_slug, c.moodle_course_id
         FROM orders o
         LEFT JOIN courses c ON o.course_id = c.id
-        WHERE o.student_email = ?
+        WHERE o.persona_id = (SELECT id FROM personas WHERE email = ?)
         ORDER BY o.created_at DESC
     """, (student_email,)).fetchall()
     conn.close()
@@ -1652,3 +1616,11 @@ def save_payment_config(payload):
             ),
         )
     conn.close()
+
+
+def clean_rich_html(html):
+    """HTML de un editor del panel, sin nada que pueda ejecutarse."""
+    return bleach.clean(
+        html, tags=ALLOWED_TAGS, attributes=ALLOWED_ATTRIBUTES, protocols=list(bleach.sanitizer.ALLOWED_PROTOCOLS),
+        css_sanitizer=IMG_CSS_SANITIZER, strip=True,
+    )

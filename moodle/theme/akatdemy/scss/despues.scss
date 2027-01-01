@@ -1,0 +1,86 @@
+/* Cabecera: la misma de katarzyna.pe */
+.navbar.fixed-top {
+    padding: 0 28px;
+    border-bottom: 1px solid #d9dfeb;
+    box-shadow: none;
+    background: #fff !important;
+
+    .navbar-brand {
+        display: block;
+        flex: none;
+        width: 150px;
+        height: 44px;
+        margin-right: 24px;
+        background: url('[[pix:theme|logo]]') left center / contain no-repeat;
+        font-size: 0;
+    }
+
+    .navbar-brand > * { display: none; }
+}
+
+.primary-navigation .nav-link,
+.navbar .usermenu .nav-link {
+    color: #05186d;
+    font-weight: 600;
+}
+
+:focus-visible {
+    outline: 3px solid #c99a4f !important;
+    outline-offset: 2px;
+}
+
+/* Botones: dorado para avanzar en un formulario, azul para lo demás */
+.btn { min-height: 40px; }
+.btn.btn-icon { min-height: 0; }
+.mform .btn-primary,
+#page-mod-quiz-view .btn-primary,
+.submissionaction .btn-primary {
+    border-color: #b07d2f;
+    background: #b07d2f;
+
+    &:hover { border-color: #946725; background: #946725; }
+}
+
+.progress { height: 8px; background: #e4e9f4; }
+.progress-bar { background: #b07d2f; }
+
+/* Contenido */
+#region-main { border: 0; }
+.pagelayout-mycourses, .pagelayout-mydashboard {
+    #page { background: #f5f7fa; }
+}
+.dashboard-card { overflow: hidden; border: 0; box-shadow: 0 1px 3px rgba(3, 23, 66, 0.14); }
+.course-section .sectionname a { color: #05186d; }
+.activity-item:hover { background: #eef1fa; }
+.courseindex .courseindex-item.pageitem { background: #05186d; }
+
+/* Pie */
+#page-footer { border-top: 0; background: #031742; color: #fff; }
+#page-footer a { color: #fff; }
+
+@media (max-width: 767px) {
+    .navbar.fixed-top { padding: 0 12px; }
+    .navbar.fixed-top .navbar-brand { width: 120px; margin-right: 8px; }
+}
+
+/* Alumno que viene de la web: su menú solo tiene lo que usa */
+.akatdemy-alumno .usermenu a[href*='/user/preferences.php'] { display: none; }
+.usermenu .dropdown-menu {
+    min-width: 230px;
+    padding: 8px;
+    border: 1px solid #d9dfeb;
+    border-radius: 9px;
+    box-shadow: 0 6px 20px rgba(3, 23, 66, 0.12);
+
+    .dropdown-item { padding: 10px 12px; border-radius: 7px; color: #05186d; font-weight: 600; }
+    .dropdown-item:hover, .dropdown-item:focus { background: #eef1fa; color: #05186d; }
+}
+.userinitials { background: #05186d; color: #fff; font-weight: 700; }
+
+/* Mi perfil: la página de la web ocupa todo el contenido */
+#akatdemy-perfil { display: block; width: 100%; min-height: 620px; border: 0; }
+#page-auth-akatdemy-perfil {
+    #page-header { display: none; }
+    &.limitedwidth #page.drawers .main-inner, .main-inner { max-width: 1160px; padding: 0; background: transparent; }
+    #region-main { padding: 0; background: transparent; }
+}

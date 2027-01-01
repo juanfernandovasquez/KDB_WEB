@@ -1,4 +1,8 @@
 import { confirmDialog, initUi, promptDialog, repTools, toast } from "./ui.js?v=20261231";
+import { createStudentsSection } from "./alumnos.js?v=20270101";
+import { createProfileSection } from "./perfil.js?v=20270101";
+import { createBillingSections } from "./cobranza.js?v=20261231d";
+import { createTodoSection } from "./inicio.js?v=20261231d";
 import { createCatalogEditor, createHomeEditor } from "./page-editors.js?v=20261231";
 
 (() => {
@@ -1024,11 +1028,11 @@ import { createCatalogEditor, createHomeEditor } from "./page-editors.js?v=20261
       return "legales";
     }
     if (hash && SECTIONS[hash]) return hash;
-    return "home";
+    return "inicio";
   };
   const buildAdminUrl = (section) => {
     const base = window.location.pathname;
-    return section === "home" ? base : `${base}?section=${encodeURIComponent(section)}`;
+    return section === "inicio" ? base : `${base}?section=${encodeURIComponent(section)}`;
   };
   const pushAdminState = (section, replace = false) => {
     const url = buildAdminUrl(section);
@@ -2406,40 +2410,7 @@ let currentAdminUserId = null;
   }
 
   // Lo hecho en una orden también cambia los totales del alumno
-  const reloadOrdersAndStudents = () => Promise.all([loadOrdersAdmin(), loadStudentsAdmin()]);
-
-  async function loadStudentsAdmin() {
-    const tbody = q('ac-students-body');
-    const countEl = q('ac-students-count');
-    if (!tbody) return;
-    tbody.innerHTML = '<tr><td colspan="7" class="muted small">Cargando…</td></tr>';
-    try {
-      const res = await apiFetch('/api/admin/students');
-      const students = await res.json().catch(() => []);
-      countEl.textContent = Array.isArray(students) ? students.length : 0;
-      if (!Array.isArray(students) || !students.length) {
-        tbody.innerHTML = '<tr><td colspan="7" class="muted small">Sin alumnos registrados aún.</td></tr>';
-        return;
-      }
-      tbody.innerHTML = students.map(s => `
-        <tr>
-          <td><strong>${escHtml(s.student_name || '—')}</strong></td>
-          <td>${escHtml(s.student_email)}</td>
-          <td style="text-align:center;">${s.total_orders}</td>
-          <td style="text-align:center;">${s.paid_orders}</td>
-          <td>S/ ${Number(s.total_paid || 0).toFixed(2)}</td>
-          <td style="text-align:center;">${s.enrolled_count > 0 ? '<span class="badge-active">Sí</span>' : '<span class="badge-inactive">No</span>'}</td>
-          <td>
-            <button type="button" class="secondary small-btn ac-student-detail-btn" data-email="${escHtml(s.student_email)}" data-name="${escHtml(s.student_name || '')}">Ver detalle</button>
-          </td>
-        </tr>`).join('');
-      tbody.querySelectorAll('.ac-student-detail-btn').forEach(btn => {
-        btn.addEventListener('click', () => showStudentDetail(btn.dataset.email, btn.dataset.name));
-      });
-    } catch {
-      tbody.innerHTML = '<tr><td colspan="7" class="muted small">Error al cargar alumnos.</td></tr>';
-    }
-  }
+  const reloadOrdersAndStudents = () => Promise.all([loadOrdersAdmin(), students.load()]);
 
   async function showStudentDetail(email, name) {
     const modal = q('ac-student-modal');
@@ -2724,7 +2695,7 @@ let currentAdminUserId = null;
       ? '<span class="badge-active">Inscrito</span>'
       : '<span class="badge-inactive">No inscrito</span>';
     q('mgmt-provision-btn-wrap').style.display = (o.status === 'paid' && !o.moodle_enrolled) ? '' : 'none';
-    const provBtn = q('mgmt-provision'); provBtn.disabled = false; provBtn.textContent = '📧 Enviar credenciales';
+    const provBtn = q('mgmt-provision'); provBtn.disabled = false; provBtn.textContent = 'Dar acceso al curso';
     q('mgmt-unenroll-btn-wrap').style.display = o.moodle_enrolled ? '' : 'none';
     const unenBtn = q('mgmt-unenroll'); unenBtn.disabled = false; unenBtn.textContent = '🚫 Desmatricular';
     q('mgmt-moodle-status').textContent = '';
@@ -3839,7 +3810,20 @@ let currentAdminUserId = null;
   const homeEditor = createHomeEditor({ apiFetch, setImgPicker, pages: HERO_PAGES });
   const catalogEditor = createCatalogEditor({ apiFetch });
 
+  const students = createStudentsSection({ apiFetch, escHtml, openOrders: showStudentDetail });
+  students.init();
+  const profile = createProfileSection({ apiFetch, escHtml, richDescription, setupRichEditor, editorHtml: serializeEditorContent });
+  profile.init();
+  const billing = createBillingSections({ apiFetch, escHtml });
+  billing.init();
+  const todo = createTodoSection({
+    apiFetch, escHtml, goTo: (key) => navigateToSection(key),
+    openStudent: (id) => students.open(id), openOrder: (id) => billing.openOrder(id),
+  });
+  todo.init();
+
   const SECTIONS = {
+    inicio: { el: "inicio-section", title: "Pendientes", desc: "Lo que espera tu atención en pagos, cursos y comprobantes.", load: todo.load },
     home: { el: "home-section", title: "Portada", desc: "Textos y fotos de la página de inicio.", view: "index.html", load: homeEditor.load, save: homeEditor.save },
     catalogo: { el: "catalogo-section", title: "Página de cursos", desc: "Encabezado, cifras y testimonios del catálogo.", view: "academia.html", load: catalogEditor.load, save: catalogEditor.save },
     nosotros: { el: "page-section", page: "nosotros", title: "Nosotros", desc: "Historia y equipo.", view: "nosotros.html", load: () => loadPage("nosotros"), save: savePage },
@@ -3849,7 +3833,11 @@ let currentAdminUserId = null;
     legales: { el: "legales-section", title: "Textos legales", desc: "Términos, privacidad y cookies.", view: "terminos.html", load: () => loadLegalPage(currentLegalPage), save: saveLegalPage },
     cursos: { el: "cursos-section", title: "Cursos", desc: "Catálogo y categorías, sincronizados con Moodle.", view: "academia.html", load: loadCoursesSection },
     ordenes: { el: "ordenes-section", title: "Órdenes", desc: "Compras de cursos: pago, comprobante y matrícula.", load: loadOrdersSection },
-    alumnos: { el: "alumnos-section", title: "Alumnos", desc: "Personas que compraron o están matriculadas.", load: loadOrdersSection },
+    alumnos: { el: "alumnos-section", title: "Alumnos", desc: "Perfiles, acceso a la web y compras de cada persona.", load: loadOrdersSection },
+    perfil: { el: "perfil-section", title: "Perfil del alumno", desc: "Lo que ve cada alumno en su perfil, en la web y en el Moodle.", view: "cuenta.html", load: profile.load, save: profile.save },
+    cobranzas: { el: "cobranzas-section", title: "Cobranzas", desc: "Qué pagó y qué debe cada pedido.", load: billing.loadCobranzas },
+    comprobantes: { el: "comprobantes-section", title: "Comprobantes", desc: "Boletas, facturas y notas de crédito.", load: billing.loadComprobantes },
+    bancos: { el: "bancos-section", title: "Bancos", desc: "Movimientos de la cuenta y su cruce con los pagos.", load: billing.loadBancos },
     pagos: { el: "pagos-section", title: "Medios de pago", desc: "Cómo pagan los alumnos.", load: loadPagosAdmin, save: savePagosAdmin },
     contacto: { el: "contact-section", title: "Contacto", desc: "Mensajes enviados desde el formulario del sitio.", load: loadContactMessages },
     subs: { el: "subs-section", title: "Suscriptores", desc: "Correos registrados en el boletín.", load: loadSubscriptions },

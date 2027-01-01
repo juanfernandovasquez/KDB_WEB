@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Iniciar sesión | Akatdemy by Katarzyna</title>
+  <meta name="robots" content="noindex" />
+  <link rel="stylesheet" href="./css/style.css?v=20261231" />
+  <link rel="stylesheet" href="./css/header.css?v=20261231b" />
+  <link rel="stylesheet" href="./css/footer.css?v=20261231" />
+  <link rel="stylesheet" href="./css/cuenta.css?v=20261231b" />
+</head>
+<body data-page="ingresar" data-header-solid="true">
+  <div id="site-header"></div>
+
+  <main class="ac-main">
+    <aside class="ac-side">
+      <h2>Tus cursos, pagos y comprobantes en un solo lugar</h2>
+      <ul>
+        <li>Entra a tus clases sin otra contraseña</li>
+        <li>Revisa el estado de tus compras</li>
+        <li>Descarga tus boletas y facturas</li>
+      </ul>
+    </aside>
+    <section class="ac-panel">
+      <form id="form-ingresar" class="ac-form" novalidate>
+        <h1>Iniciar sesión</h1>
+        <p class="ac-aviso" role="alert" hidden></p>
+        <div class="campo"><label for="email">Correo</label><input id="email" name="email" type="email" autocomplete="username" required /></div>
+        <div class="campo"><label for="clave">Contraseña</label><input id="clave" name="clave" type="password" autocomplete="current-password" required /></div>
+        <button type="submit" class="ac-btn">Iniciar sesión</button>
+        <p><a href="recuperar.html">Olvidé mi contraseña</a></p>
+        <p>¿Ya eras alumno? Entra con el mismo correo y la misma contraseña que usabas para ver tus cursos.</p>
+        <p class="ac-pie">¿Primera vez aquí? <a href="registro.html" data-conserva-volver>Regístrate</a></p>
+      </form>
+    </section>
+  </main>
+
+  <div id="site-footer"></div>
+
+  <script src="./js/config.js"></script>
+  <script src="./js/api.js"></script>
+  <script src="./js/sesion.js?v=20261231b"></script>
+  <script src="./js/header.js?v=20261231b"></script>
+  <script src="./js/footer.js?v=20261231"></script>
+  <script src="./js/acceso.js?v=20261231b"></script>
+</body>
+</html>

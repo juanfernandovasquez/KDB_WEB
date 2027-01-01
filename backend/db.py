@@ -1082,6 +1082,20 @@ def init_db():
             except Exception:
                 pass  # column already exists
 
+        # ── Course categories ─────────────────────────────────────────────────────────
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS course_categories (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              slug TEXT NOT NULL UNIQUE,
+              label TEXT NOT NULL,
+              position INTEGER NOT NULL DEFAULT 0,
+              created_at TEXT NOT NULL,
+              updated_at TEXT NOT NULL
+            )
+            """
+        )
+
         # ── FK: category_id en courses ────────────────────────────────────────
         _mig_catid = "courses_category_id_fk_v1"
         if not conn.execute("SELECT 1 FROM db_migrations WHERE name = ?", (_mig_catid,)).fetchone():
@@ -1099,19 +1113,6 @@ def init_db():
                 (_mig_catid, datetime.utcnow().isoformat()),
             )
 
-        # ── Course categories ─────────────────────────────────────────────────────────
-        conn.execute(
-            """
-            CREATE TABLE IF NOT EXISTS course_categories (
-              id INTEGER PRIMARY KEY AUTOINCREMENT,
-              slug TEXT NOT NULL UNIQUE,
-              label TEXT NOT NULL,
-              position INTEGER NOT NULL DEFAULT 0,
-              created_at TEXT NOT NULL,
-              updated_at TEXT NOT NULL
-            )
-            """
-        )
         _cc_migration = "course_categories_seed_v1"
         _cc_done = conn.execute(
             "SELECT 1 FROM db_migrations WHERE name = ?", (_cc_migration,)
@@ -1165,4 +1166,16 @@ def ensure_db():
     global _db_initialized
     if not _db_initialized:
         init_db()
+        from cuentas_db import crear_tablas
+
+        crear_tablas()
+        from cobranza_db import crear_tablas as crear_cobranza
+
+        crear_cobranza()
+        from ecosistema import crear_tablas as crear_ecosistema
+
+        crear_ecosistema()
+        from perfil import crear_tablas as crear_perfil
+
+        crear_perfil()
         _db_initialized = True

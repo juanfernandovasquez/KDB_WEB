@@ -221,9 +221,52 @@ Tablas principales:
 | `contact_messages` | Mensajes del formulario de contacto |
 | `admin_users` | Usuarios administradores |
 | `admin_sessions` | Sesiones activas (tokens) |
+| `personas` | Alumnos: datos, acceso y su usuario del Moodle |
+| `empresas` | Quién paga las facturas (por RUC) |
+| `persona_sesiones`, `persona_tokens` | Sesiones y enlaces de un solo uso (solo su huella) |
+| `pagos` | Pagos de cada pedido; de ellos sale `orders.status` |
+| `comprobantes`, `comprobante_lineas` | Boletas, facturas y notas de crédito |
+| `cuentas_banco`, `movimientos_banco`, `conciliaciones` | Cuentas, movimientos y su cruce con los pagos |
+| `emisor` | Datos fiscales del emisor (fila única) |
 | `db_migrations` | Registro de migraciones de una sola ejecución |
 
 Las migraciones son inline en `db.py:init_db()`. Se ejecutan al iniciar la app con `ensure_db()`.
+
+---
+
+## Cuentas de alumnos (`backend/cuentas.py`, `cuentas_db.py`, `correo.py`)
+
+- **Todo se une por llaves:** `orders.persona_id` → `personas` y `orders.empresa_id` → `empresas` (la que paga la factura, por RUC). Nunca por nombre. `create_order` vincula solo.
+- **Una sola forma de crear la contraseña:** el enlace por correo (registro, invitación o cambio). Abrirlo confirma el correo, así nadie registra el de otro. Las respuestas no revelan si un correo tiene cuenta.
+- La base guarda solo la huella de sesiones y enlaces. Cookie del alumno: `ak_sesion` (30 días); la del panel es otra.
+- Comprar sin sesión crea el perfil y envía una invitación; no cambia los datos de una cuenta que ya existe.
+- **Ingreso único al Moodle:** plugin `moodle/auth/akatdemy` y tema `moodle/theme/akatdemy` (se copian al servidor del Moodle, `104.248.235.172:/var/www/moodle_1click`). `entrar.php` → `/api/cuenta/moodle` → código de un solo uso (60 s) → `/api/moodle/canje` con `MOODLE_SSO_SECRET`. Sin ese secreto todo sigue como antes: claves del Moodle por correo. Los administradores del Moodle entran con `/login/index.php?manual=1`.
+- Pruebas: `cd backend && venv/Scripts/python -m pytest tests` (base temporal; no tocan correo, Moodle ni producción).
+
+---
+
+## Web, panel y Moodle como un solo sistema (`backend/ecosistema.py`)
+
+- **Quién manda en cada dato:** la persona (nombre, correo, bloqueo) vive en la web y se lleva al Moodle; las matrículas (fechas, último acceso, avance) viven en el Moodle y la web guarda una copia (`moodle_matriculas`) que lee de `moodle/auth/akatdemy/estado.php`. Si el Moodle cae, vale la última copia.
+- **Quien ya era alumno conserva su contraseña:** en su primer ingreso la web la comprueba con `auth/akatdemy/clave.php` y guarda su huella. `importar_alumnos()` (botón «Traer del Moodle») da perfil a los matriculados a mano, sin enviar correos.
+- **Pedido pagado = acceso.** Todo lo que confirma un pago llama a `_matricular(order_id)`. `tomar_matricula` reserva el pedido para no matricular ni escribir dos veces. Los errores quedan en `orders.matricula_error` y salen en Pendientes. Un pedido `retirado` no se vuelve a matricular solo.
+- **Buscar usuarios del Moodle solo con `find_moodle_user`**: la búsqueda del Moodle usa comodines.
+- **Un solo usuario.** `ecosistema.llevar_persona()` es la única vía: crea el usuario del Moodle al confirmar el correo (método `akatdemy`) y le lleva nombre, correo y bloqueo. Si falla queda `personas.moodle_pendiente=1` y se reintenta. La contraseña solo vive en la web; el Moodle y su aplicación la consultan en `/api/moodle/clave`. Los administradores del Moodle no se tocan.
+- **Mi perfil (`cuenta.html`) es una sola página** y también se muestra dentro del Moodle (`auth/akatdemy/perfil.php`, marco con `?en=moodle`). `/my/`, `/my/courses.php` y el perfil del Moodle llevan ahí. Por eso Nginx permite el marco solo en `/cuenta.html` y solo a `cursos.katarzyna.pe`.
+- **Sus secciones se arman en el panel** (Perfil del alumno, `backend/perfil.py`, `frontend/admin/perfil.js`): cinco fijas con datos (se renombran, ordenan u ocultan) y las propias, para todos o solo para quienes llevan un curso. Los documentos por alumno se guardan en `backend/data/documentos/`, fuera de la carpeta pública.
+- Instalar o revertir en el Moodle: `auth/akatdemy/cli/configurar.php`.
+- Panel: `frontend/admin/inicio.js` (Pendientes) es la sección de entrada.
+
+---
+
+## Cobranzas y facturación (`cobranza_db.py`, `comprobantes.py`, `bancos.py`, `contabilidad.py`, `cobranza_rutas.py`)
+
+- Montos en **céntimos enteros** (`orders.amount` sigue en soles). Todo precio es final, con IGV; `comprobantes.desglosar()` es el único lugar donde se calcula.
+- `orders.status` sale de los pagos confirmados. No escribirlo a mano: usar `registrar_pago`, `resolver_pago` o `marcar_pagado`.
+- **Emisión simulada por defecto.** Solo es real con `SUNAT_MODO=real` y `APISPERU_TOKEN`. Lo simulado lleva numeración aparte, no se envía por correo ni lo ve el alumno. **No emitir en real sin autorización expresa del usuario.**
+- El número se toma antes de enviar. Sin respuesta clara queda `por_verificar`: se consulta a SUNAT, nunca se reenvía a ciegas. Lo emitido se corrige con nota de crédito.
+- El banco propone cruces solo por N.º de operación y monto exactos, sin ambigüedad. Los confirma una persona.
+- Panel: `frontend/admin/cobranza.js`.
 
 ---
 

@@ -1,10 +1,12 @@
 async function loadHeader() {
   const target = document.getElementById('site-header');
   if (!target) return;
+  const session = hasSession();
   const pages = await fetchPageVisibility();
   const resp = await fetch('./partials/header.html', { cache: 'no-cache' });
   const html = await resp.text();
   target.outerHTML = html;
+  applySession(session);
   initHeaderEvents();
   if (pages) {
     window.pageVisibility = pages;
@@ -17,6 +19,23 @@ async function loadHeader() {
   applyFavicon();
   updateCourseMenu();
   setupGlobalImageReveal(document);
+}
+
+// Con sesión abierta el menú ofrece "Mi cuenta" en vez de ingresar o registrarse
+async function hasSession() {
+  try {
+    if (window.sesion) return !!(await window.sesion.persona());
+    const res = await fetch(`${window.API_BASE || ''}/api/cuenta`, { credentials: 'same-origin' });
+    return res.ok && !!(await res.json()).persona;
+  } catch (_) {
+    return false;
+  }
+}
+
+async function applySession(session) {
+  if (!(await session)) return;
+  document.querySelectorAll('[data-sin-sesion]').forEach((el) => { el.hidden = true; });
+  document.querySelectorAll('[data-con-sesion]').forEach((el) => { el.hidden = false; });
 }
 
 function initHeaderEvents() {

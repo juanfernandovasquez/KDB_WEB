@@ -6,6 +6,7 @@
   let course = null;
   let voucherUrl = null;
   let paymentConfig = null;
+  let persona = null;
 
   // ── DOM refs ────────────────────────────────────────────────────────────────
   const form         = document.getElementById('pagar-form');
@@ -220,6 +221,21 @@
   }
 
   // ── Load course ─────────────────────────────────────────────────────────────
+  // No impide comprar: también sirve para renovar
+  async function avisarSiYaLoTiene() {
+    const mio = await window.sesion.llamar(`/curso/${encodeURIComponent(slug)}`).catch(() => ({}));
+    const [texto, enlace, url] = {
+      activo: ['Ya tienes acceso a este curso.', 'Entrar al curso', mio.url],
+      en_camino: ['Ya registraste una compra de este curso.', 'Ver su estado', 'cuenta.html#pagos'],
+    }[mio.estado] || [];
+    if (!texto) return;
+    const aviso = document.getElementById('pagar-ya');
+    aviso.querySelector('span').textContent = texto;
+    aviso.querySelector('a').textContent = enlace;
+    aviso.querySelector('a').href = url;
+    aviso.hidden = false;
+  }
+
   async function loadCourse() {
     if (!slug) { window.location.href = 'academia.html'; return; }
 
@@ -254,14 +270,6 @@
 
       btnPayText.textContent = `Confirmar inscripción · ${fmt(course.price)}`;
 
-      if (course.moodle_course_id) {
-        const moodleBtn = document.getElementById('btn-go-moodle');
-        if (moodleBtn) {
-          const courseUrl = `/course/view.php?id=${course.moodle_course_id}`;
-          moodleBtn.href = `https://cursos.katarzyna.pe/login/index.php?wantsurl=${encodeURIComponent(courseUrl)}`;
-        }
-      }
-
       summaryLoad.classList.add('hidden');
       summaryBody.classList.remove('hidden');
     } catch {
@@ -269,34 +277,56 @@
     }
   }
 
+  // ── Alumno: el de la sesión o el que se escribe ─────────────────────────────
+  const alumno = campo => (persona ? persona[campo] || '' : document.getElementById(campo).value.trim());
+  const correoAlumno = () => (persona ? persona.email : document.getElementById('student_email').value.trim().toLowerCase());
+
+  async function loadPersona() {
+    const ingresar = document.getElementById('pagar-ingresar');
+    ingresar.href = `ingresar.html?volver=${encodeURIComponent(`/pagar.html?slug=${encodeURIComponent(slug)}`)}`;
+    persona = await window.sesion.persona();
+    if (persona) avisarSiYaLoTiene();
+    if (!persona) return;
+    document.getElementById('datos-alumno').classList.add('hidden');
+    document.getElementById('pagar-cuenta').textContent = `Te inscribes como ${persona.nombres} ${persona.apellidos}, con el correo ${persona.email}.`;
+    const dni = document.getElementById('taxpayer_id_boleta');
+    if (persona.tipo_doc === 'DNI' && persona.num_doc && !dni.value) dni.value = persona.num_doc;
+  }
+
   // ── Validation ──────────────────────────────────────────────────────────────
   function validate() {
     let ok = true;
-    const name   = document.getElementById('student_name');
     const email  = document.getElementById('student_email');
     const email2 = document.getElementById('student_email2');
     const isFact = document.querySelector('input[name="comprobante_type"]:checked')?.value === 'factura';
 
-    ['err-name','err-email','err-email2','err-taxpayer-boleta','err-ruc','err-razon','err-voucher']
+    ['err-nombres','err-apellidos','err-email','err-email2','err-taxpayer-boleta','err-ruc','err-razon','err-voucher']
       .forEach(id => { const el = document.getElementById(id); if (el) el.textContent = ''; });
-    [name, email, email2].forEach(el => el?.classList.remove('invalid'));
+    ['nombres','apellidos'].forEach(id => document.getElementById(id)?.classList.remove('invalid'));
+    [email, email2].forEach(el => el?.classList.remove('invalid'));
     document.getElementById('voucher-dropzone')?.classList.remove('invalid');
 
-    if (!name?.value.trim()) {
-      setField('student_name', false, 'err-name', 'El nombre es requerido.');
-      ok = false;
-    }
+    if (!persona) {
+      if (!alumno('nombres')) {
+        setField('nombres', false, 'err-nombres', 'Escribe tus nombres.');
+        ok = false;
+      }
+      if (!alumno('apellidos')) {
+        setField('apellidos', false, 'err-apellidos', 'Escribe tus apellidos.');
+        ok = false;
+      }
 
-    const emailVal = (email?.value || '').trim().toLowerCase();
-    if (!emailVal || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailVal)) {
-      setField('student_email', false, 'err-email', 'Ingresa un correo válido.');
-      ok = false;
-    }
+      const emailVal = (email?.value || '').trim().toLowerCase();
+      if (!emailVal || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailVal)) {
+        setField('student_email', false, 'err-email', 'Ingresa un correo válido.');
+        ok = false;
+      }
 
-    const email2Val = (email2?.value || '').trim().toLowerCase();
-    if (emailVal !== email2Val) {
-      setField('student_email2', false, 'err-email2', 'Los correos no coinciden.');
-      ok = false;
+      const email2Val = (email2?.value || '').trim().toLowerCase();
+      if (emailVal !== email2Val) {
+        setField('student_email2', false, 'err-email2', 'Los correos no coinciden.');
+        ok = false;
+      }
     }
 
     if (!isFact) {
@@ -349,7 +379,7 @@
         : (document.getElementById('taxpayer_id_boleta')?.value || '').replace(/\D/g, '');
       const taxpayer_name = isFact
         ? (document.getElementById('taxpayer_razon')?.value || '').trim()
-        : (document.getElementById('student_name')?.value || '').trim();
+        : `${alumno('nombres')} ${alumno('apellidos')}`.trim();
 
       const { method: payment_method } = getPaymentMethod();
 
@@ -362,8 +392,9 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             course_slug:        course.slug,
-            student_name:       document.getElementById('student_name').value.trim(),
-            student_email:      document.getElementById('student_email').value.trim().toLowerCase(),
+            nombres:            alumno('nombres'),
+            apellidos:          alumno('apellidos'),
+            student_email:      correoAlumno(),
             comprobante_type:   isFact ? 'factura' : 'boleta',
             taxpayer_id,
             taxpayer_name,
@@ -385,15 +416,7 @@
         document.getElementById('success-order-ref').textContent  = data.order_ref || `#${data.order_id}`;
         document.getElementById('success-course-name').textContent = data.course_title || course.title;
         document.getElementById('success-email-addr').textContent  =
-          document.getElementById('student_email').value.trim().toLowerCase();
-
-        if (data.moodle_course_id) {
-          const btn = document.getElementById('btn-go-moodle');
-          if (btn) {
-            const courseUrl = `/course/view.php?id=${data.moodle_course_id}`;
-            btn.href = `https://cursos.katarzyna.pe/login/index.php?wantsurl=${encodeURIComponent(courseUrl)}`;
-          }
-        }
+          correoAlumno();
 
         form.classList.add('hidden');
         successBox.classList.remove('hidden');
@@ -412,6 +435,7 @@
     });
   }
 
+  loadPersona();
   loadCourse();
   loadPaymentConfig();
 })();

@@ -435,3 +435,9 @@
   .pagar-step { flex-direction: column; gap: .3rem; text-align: center; }
   .step-sep { min-width: 12px; margin: 0 .25rem 1.2rem; }
 }
+
+.pagar-cuenta { margin: 0 0 1.25rem; font-size: .9rem; }
+.pagar-cuenta a { color: var(--brand-blue,#06186d); font-weight: 600; }
+
+.pagar-ya { margin: 0 0 20px; padding: 14px 16px; border-radius: 9px; background: #eef1fa; color: #05186d; }
+.pagar-ya a { color: #05186d; font-weight: 700; }

@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Inscripción | Katarzyna Academia</title>
   <link rel="stylesheet" href="./css/style.css?v=20261231" />
-  <link rel="stylesheet" href="./css/header.css?v=20261231" />
+  <link rel="stylesheet" href="./css/header.css?v=20261231b" />
   <link rel="stylesheet" href="./css/footer.css?v=20261231" />
-  <link rel="stylesheet" href="./css/pagar.css?v=20261231" />
+  <link rel="stylesheet" href="./css/pagar.css?v=20261231c" />
 </head>
 <body data-page="academia" data-header-solid="true">
   <div id="site-header"></div>
@@ -51,17 +51,27 @@
         </div>
 
         <!-- Payment form -->
+        <p class="pagar-ya" id="pagar-ya" role="status" hidden><span></span> <a></a></p>
         <form id="pagar-form" class="pagar-form" novalidate>
 
           <!-- SECCIÓN 1: Datos personales -->
           <section class="form-section">
             <h2 class="form-section-title">Datos del participante</h2>
 
-            <div class="form-group">
-              <label for="student_name">Nombre completo *</label>
-              <input type="text" id="student_name" name="student_name" required
-                     autocomplete="name" placeholder="Ej. Ana García Rivas" />
-              <span class="field-error" id="err-name"></span>
+            <p id="pagar-cuenta" class="pagar-cuenta">¿Ya tienes cuenta? <a id="pagar-ingresar" href="ingresar.html">Inicia sesión</a> y completamos tus datos.</p>
+
+            <div id="datos-alumno">
+            <div class="form-row-2">
+              <div class="form-group">
+                <label for="nombres">Nombres *</label>
+                <input type="text" id="nombres" name="nombres" required autocomplete="given-name" maxlength="80" />
+                <span class="field-error" id="err-nombres"></span>
+              </div>
+              <div class="form-group">
+                <label for="apellidos">Apellidos *</label>
+                <input type="text" id="apellidos" name="apellidos" required autocomplete="family-name" maxlength="80" />
+                <span class="field-error" id="err-apellidos"></span>
+              </div>
             </div>
 
             <div class="form-group">
@@ -69,7 +79,7 @@
               <input type="email" id="student_email" name="student_email" required
                      autocomplete="email" placeholder="tucorreo@empresa.com" />
               <span class="field-error" id="err-email"></span>
-              <span class="field-hint">Recibirás las credenciales de acceso al curso en este correo una vez confirmado el pago.</span>
+              <span class="field-hint">Con este correo entrarás a tu cuenta y a tus cursos.</span>
             </div>
 
             <div class="form-group">
@@ -77,6 +87,7 @@
               <input type="email" id="student_email2" name="student_email2" required
                      autocomplete="off" placeholder="tucorreo@empresa.com" />
               <span class="field-error" id="err-email2"></span>
+            </div>
             </div>
           </section>
 
@@ -230,15 +241,12 @@
             <ol>
               <li>Nuestro equipo verificará tu pago y te confirmará en las próximas <strong>horas hábiles</strong>.</li>
               <li>Se emitirá tu comprobante de pago y te lo enviaremos por correo.</li>
-              <li>Recibirás tus <strong>credenciales de acceso</strong> a la plataforma de cursos.</li>
+              <li>Tu curso aparecerá en <strong>Mi cuenta</strong> y te avisaremos por correo.</li>
             </ol>
           </div>
 
           <div class="success-actions">
-            <a href="https://cursos.katarzyna.pe/login/index.php" id="btn-go-moodle"
-               class="btn-success-primary" target="_blank" rel="noopener">
-              Ir a mis cursos →
-            </a>
+            <a href="cuenta.html#pagos" class="btn-success-primary">Ver mi compra</a>
             <a href="academia.html" class="btn-success-secondary">Ver más cursos</a>
           </div>
 
@@ -289,7 +297,7 @@
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
               <div>
                 <strong>Acceso a la plataforma</strong>
-                <p>Una vez confirmado tu pago, recibirás por correo tu usuario y contraseña para ingresar a la plataforma de cursos.</p>
+                <p>Una vez confirmado tu pago, entrarás al curso desde tu cuenta de Akatdemy.</p>
               </div>
             </div>
           </div>
@@ -304,8 +312,9 @@
   <script src="./js/config.js"></script>
   <script src="./js/api.js"></script>
   <script src="./js/page-reveal.js?v=20261231"></script>
-  <script src="./js/header.js?v=20261231"></script>
+  <script src="./js/header.js?v=20261231b"></script>
   <script src="./js/footer.js?v=20261231"></script>
-  <script src="./js/pagar.js"></script>
+  <script src="./js/sesion.js?v=20261231b"></script>
+  <script src="./js/pagar.js?v=20270101"></script>
 </body>
 </html>

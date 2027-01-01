@@ -52,19 +52,26 @@ def _generate_password():
     return f"Kdb{secrets.token_hex(4)}!9"
 
 
+def find_moodle_user(email):
+    """Usuario con ese correo exacto, o None. El Moodle busca con comodines («_» vale por cualquier letra)."""
+    result = _call("core_user_get_users", **{"criteria[0][key]": "email", "criteria[0][value]": email})
+    return next((u for u in result.get("users", []) if (u.get("email") or "").lower() == email.lower()), None)
+
+
+def all_moodle_users():
+    """Todos los usuarios activos con correo (el «%» es el comodín de la búsqueda del Moodle)."""
+    result = _call("core_user_get_users", **{"criteria[0][key]": "email", "criteria[0][value]": "%"})
+    return [u for u in result.get("users", []) if u.get("email") and u.get("username") != "guest" and not u.get("suspended")]
+
+
 def get_or_create_moodle_user(email, firstname, lastname):
     """
     Busca un usuario por email. Si no existe, lo crea con contraseña aleatoria.
     Retorna: (moodle_user_id, username, password_or_None, was_created)
     - password_or_None: contraseña generada si el usuario fue creado, None si ya existía.
     """
-    result = _call(
-        "core_user_get_users",
-        **{"criteria[0][key]": "email", "criteria[0][value]": email},
-    )
-    users = result.get("users", [])
-    if users:
-        u = users[0]
+    u = find_moodle_user(email)
+    if u:
         logger.info("Moodle: usuario existente id=%s email=%s", u["id"], email)
         return u["id"], u["username"], None, False
 
@@ -82,7 +89,8 @@ def get_or_create_moodle_user(email, firstname, lastname):
             "users[0][firstname]": fn,
             "users[0][lastname]": ln,
             "users[0][email]": email,
-            "users[0][auth]": "manual",
+            # Con ingreso único la contraseña es la de la web: el Moodle la consulta allí
+            "users[0][auth]": "akatdemy" if len((os.environ.get("MOODLE_SSO_SECRET") or "").strip()) >= 32 else "manual",
             "users[0][lang]": "es",
         },
     )
@@ -91,10 +99,28 @@ def get_or_create_moodle_user(email, firstname, lastname):
     return user_id, username, password, True
 
 
-def enroll_user_in_course(moodle_user_id, moodle_course_id):
-    """Matricula al usuario (rol Student=5) con duración de ENROLLMENT_DAYS días."""
-    timestart = int(time.time())
-    timeend = timestart + ENROLLMENT_DAYS * 24 * 3600
+def update_moodle_user(moodle_user_id, email, firstname, lastname, suspended=False, auth=None):
+    """Lleva al Moodle el nombre, el correo y el bloqueo. `auth`: quién comprueba su contraseña."""
+    result = _call(
+        "core_user_update_users",
+        **{
+            "users[0][id]": moodle_user_id,
+            "users[0][email]": email,
+            "users[0][firstname]": firstname,
+            "users[0][lastname]": lastname or ".",
+            "users[0][suspended]": 1 if suspended else 0,
+            **({"users[0][auth]": auth} if auth else {}),
+        },
+    )
+    # El Moodle no responde con un error cuando rechaza un cambio: lo avisa aquí
+    if isinstance(result, dict) and result.get("warnings"):
+        raise RuntimeError(f"Moodle no actualizó al usuario: {result['warnings'][0].get('message')}")
+
+
+def enroll_user_in_course(moodle_user_id, moodle_course_id, timestart=None, timeend=None):
+    """Matricula al usuario (rol Student=5) por ENROLLMENT_DAYS días, o entre las fechas dadas."""
+    timestart = timestart or int(time.time())
+    timeend = timeend or timestart + ENROLLMENT_DAYS * 24 * 3600
     _call(
         "enrol_manual_enrol_users",
         **{
@@ -105,10 +131,7 @@ def enroll_user_in_course(moodle_user_id, moodle_course_id):
             "enrolments[0][timeend]": timeend,
         },
     )
-    logger.info(
-        "Moodle: usuario %s matriculado en curso %s por %s días",
-        moodle_user_id, moodle_course_id, ENROLLMENT_DAYS,
-    )
+    logger.info("Moodle: usuario %s matriculado en curso %s hasta %s", moodle_user_id, moodle_course_id, timeend)
 
 
 def unenroll_user_from_course(moodle_user_id, moodle_course_id):

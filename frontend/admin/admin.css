@@ -1262,3 +1262,41 @@ details.more > summary p { margin-top: 3px; color: var(--muted); font-size: 13px
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
 }
+
+/* Perfil del alumno */
+.student-dialog { width: min(680px, calc(100vw - 40px)); }
+.student-dialog #student-error { min-height: 20px; margin: 6px 0 8px; color: var(--danger); }
+.student-dialog .form-grid input { margin-top: 0; }
+.student-dialog [aria-invalid="true"] { border-color: var(--danger); }
+.student-invite { display: flex; align-items: center; gap: 9px; margin-top: 18px; }
+.ui-dialog .student-invite input { width: 18px; height: 18px; margin: 0; }
+.student-account { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border-light); }
+.student-account p { margin: 0 0 12px; }
+
+/* Cobranzas, comprobantes y bancos */
+.badge-danger { display: inline-flex; padding: 2px 9px; border-radius: 99px; background: var(--danger-bg); color: var(--danger); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.bill-totals { display: flex; flex-wrap: wrap; gap: 14px 44px; margin: 0 0 22px; }
+.bill-totals dt { color: var(--muted); font-size: 13px; }
+.bill-totals dd { margin: 2px 0 0; color: var(--navy); font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.bill-note { margin: 0 0 18px; padding: 12px 16px; border-radius: var(--r-xs); background: #f7eeda; color: #5c3f12; }
+.toolbar input[type="month"] { width: auto; }
+.bill-error { min-height: 20px; }
+.ui-dialog .bill-error { color: var(--danger); }
+.ui-dialog h3 { margin: 22px 0 12px; }
+.bill-list { margin: 16px 0 0; padding: 0; list-style: none; }
+.bill-list li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; padding: 12px 0; border-top: 1px solid var(--border-light); }
+.bill-due { display: flex; align-items: flex-end; gap: 10px; margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--border-light); }
+.bill-due .field { margin: 0; }
+.bill-due input { margin-top: 0; }
+.bill-join { max-height: 240px; margin: 18px 0 0; padding: 0; border: 0; overflow-y: auto; }
+.bill-join legend { font-weight: 600; }
+.bill-join label { display: flex; align-items: flex-start; gap: 9px; padding: 7px 0; }
+.ui-dialog .bill-join input { flex: none; width: 18px; height: 18px; margin: 1px 0 0; }
+.ui-dialog .field[hidden] { display: none; }
+
+/* Pendientes e historia del alumno */
+.todo-n { display: inline-block; min-width: 26px; padding: 1px 8px; border-radius: 99px; background: #f7eeda; color: #76511a; font-size: 14px; text-align: center; }
+.todo .bill-list { margin-top: 0; }
+.todo > button { margin-top: 12px; }
+.student-dialog .bill-list { margin-top: 0; }
+.ui-dialog .bill-list input[type="date"] { width: auto; margin: 0; }

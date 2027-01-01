@@ -280,6 +280,19 @@
     } catch { /* ignore */ }
   }
 
+  // Quien ya tiene el curso entra desde aquí en vez de volver a comprarlo
+  async function reconocerAlumno(currentSlug) {
+    if (!(await window.sesion.persona())) return;
+    const mio = await window.sesion.llamar(`/curso/${encodeURIComponent(currentSlug)}`).catch(() => ({}));
+    const boton = document.getElementById('btn-comprar');
+    const [texto, url] = {
+      activo: ['Entrar al curso', mio.url], en_camino: ['Ver el estado de mi compra', 'cuenta.html#pagos'], vencido: ['Renovar acceso', boton.href],
+    }[mio.estado] || [];
+    if (!texto) return;
+    boton.textContent = texto;
+    boton.href = url;
+  }
+
   async function loadCourse() {
     if (!slug) {
       main.classList.remove('curso-loading-state');
@@ -301,6 +314,7 @@
       renderInstructorsTab(course);
       main.classList.remove('curso-loading-state');
       loadRelated(slug);
+      reconocerAlumno(slug);
     } catch {
       main.classList.remove('curso-loading-state');
       main.classList.add('hidden');

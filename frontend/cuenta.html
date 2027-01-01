@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mi cuenta | Akatdemy by Katarzyna</title>
+  <meta name="robots" content="noindex" />
+  <script>if (new URLSearchParams(location.search).get('en') === 'moodle') document.documentElement.classList.add('en-moodle');</script>
+  <link rel="stylesheet" href="./css/style.css?v=20261231" />
+  <link rel="stylesheet" href="./css/header.css?v=20261231b" />
+  <link rel="stylesheet" href="./css/footer.css?v=20261231" />
+  <link rel="stylesheet" href="./css/cuenta.css?v=20270101" />
+</head>
+<body data-page="cuenta" data-header-solid="true">
+  <div id="site-header"></div>
+
+  <div id="marco-alto">
+  <p class="cu-fuera" id="cu-fuera" hidden>Tu sesión terminó. <a href="ingresar.html" target="_top">Inicia sesión</a> para ver tu perfil.</p>
+  <main class="cu-main" id="cuenta" hidden>
+    <header class="cu-head">
+      <div class="cu-ancho">
+        <div class="cu-quien">
+          <div class="cu-foto"><span id="cu-iniciales" aria-hidden="true"></span><img id="cu-foto" alt="" hidden /></div>
+          <div><h1 id="cu-nombre"></h1><p id="cu-oficio"></p></div>
+        </div><button type="button" class="cu-salir" id="cu-salir">Cerrar sesión</button></div>
+    </header>
+    <div class="cu-ancho">
+      <nav class="cu-tabs" id="cu-tabs" aria-label="Mi cuenta"></nav>
+      <p class="ac-aviso" id="cu-aviso" role="alert" hidden></p>
+      <section id="cursos" class="cu-seccion" hidden><div class="cu-cursos" id="cu-cursos"></div></section>
+      <section id="pagos" class="cu-seccion" hidden></section>
+      <section id="comprobantes" class="cu-seccion" hidden></section>
+      <section id="documentos" class="cu-seccion" hidden></section>
+      <section id="datos" class="cu-seccion cu-datos" hidden>
+        <form id="form-datos" class="cu-form" novalidate>
+          <h2>Datos personales</h2>
+          <p class="ac-aviso" role="alert" hidden></p>
+          <div class="cu-cambiar-foto"><button type="button" class="ac-btn ac-btn--claro" id="cu-elegir-foto">Subir foto</button><small id="cu-foto-nota">JPG o PNG. Se recorta en cuadrado.</small><input type="file" id="cu-archivo-foto" accept="image/jpeg,image/png,image/webp" hidden /></div>
+          <div class="campo"><label for="correo">Correo</label><input id="correo" type="email" disabled /><small>Con este correo ingresas. Para cambiarlo escríbenos.</small></div>
+          <div class="campos-2">
+            <div class="campo"><label for="nombres">Nombres</label><input id="nombres" name="nombres" autocomplete="given-name" maxlength="80" /></div>
+            <div class="campo"><label for="apellidos">Apellidos</label><input id="apellidos" name="apellidos" autocomplete="family-name" maxlength="80" /></div>
+            <div class="campo"><label for="tipo_doc">Documento</label><select id="tipo_doc" name="tipo_doc"><option value="DNI">DNI</option><option value="CE">Carné de extranjería</option><option value="PASAPORTE">Pasaporte</option></select></div>
+            <div class="campo"><label for="num_doc">Número</label><input id="num_doc" name="num_doc" maxlength="15" /></div>
+            <div class="campo"><label for="celular">Celular</label><input id="celular" name="celular" type="tel" autocomplete="tel" /></div>
+            <div class="campo"><label for="ciudad">Ciudad</label><input id="ciudad" name="ciudad" maxlength="120" /></div>
+            <div class="campo ancho"><label for="profesion">Profesión</label><input id="profesion" name="profesion" maxlength="120" /></div>
+          </div>
+          <div class="campo"><label class="ac-check"><input type="checkbox" name="acepta_comunicaciones" /> <span>Quiero recibir novedades y nuevos cursos</span></label></div>
+          <button type="submit" class="ac-btn">Guardar datos</button>
+        </form>
+        <form id="form-cambiar" class="cu-form" novalidate>
+          <h2>Contraseña</h2>
+          <p class="ac-aviso" role="alert" hidden></p>
+          <input type="text" name="usuario" autocomplete="username" hidden />
+          <div class="campo"><label for="actual">Contraseña actual</label><input id="actual" name="actual" type="password" autocomplete="current-password" /></div>
+          <div class="campo"><label for="clave">Contraseña nueva</label><input id="clave" name="clave" type="password" autocomplete="new-password" /></div>
+          <button type="submit" class="ac-btn ac-btn--claro">Cambiar contraseña</button>
+        </form>
+      </section>
+    </div>
+  </main>
+  </div>
+
+  <div id="site-footer"></div>
+
+  <script src="./js/config.js"></script>
+  <script src="./js/api.js"></script>
+  <script src="./js/sesion.js?v=20261231b"></script>
+  <script src="./js/header.js?v=20261231b"></script>
+  <script src="./js/footer.js?v=20261231"></script>
+  <script src="./js/cuenta.js?v=20270101"></script>
+</body>
+</html>

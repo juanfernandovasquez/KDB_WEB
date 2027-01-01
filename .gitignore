@@ -26,3 +26,6 @@ tmp_*
 
 # Node (if added later)
 node_modules/
+
+# Base de datos y documentos de alumnos
+backend/data/
