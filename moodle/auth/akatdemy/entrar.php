@@ -17,10 +17,13 @@ if (!is_enabled_auth('akatdemy') || !auth_plugin_akatdemy::lista()) {
 $config = get_config('auth_akatdemy');
 $sitio = rtrim($config->sitio, '/');
 
+// «Mi perfil» es de los alumnos: quien administra entra a sus cursos del Moodle.
+$deadmin = strpos($destino, '/auth/akatdemy/perfil.php') === 0 ? '/my/courses.php' : $destino;
+
 if ($codigo === '') {
     // Aunque ya haya sesión se vuelve a preguntar a la web: en una computadora compartida puede ser otra persona.
     if (is_siteadmin()) {
-        redirect(new moodle_url($destino));
+        redirect(new moodle_url($deadmin));
     }
     // El estado queda en la sesión: un enlace preparado por otra persona no sirve para ingresar.
     $SESSION->akatdemy_estado = random_string(32);
@@ -51,4 +54,5 @@ if ($USER->id != $usuario->id) {
     complete_user_login($usuario);
 }
 $SESSION->akatdemy = true;
-redirect(new moodle_url($destino));
+$SESSION->akatdemy_equipo = !empty($respuesta->equipo);
+redirect(new moodle_url(is_siteadmin() ? $deadmin : $destino));

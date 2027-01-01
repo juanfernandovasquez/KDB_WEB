@@ -4416,6 +4416,7 @@ let currentAdminUserId = null;
   const startAdmin = () => {
     if (adminInitialized) return;
     adminInitialized = true;
+    q("panel").hidden = false;
     init();
   };
 
@@ -4425,24 +4426,25 @@ let currentAdminUserId = null;
       if (!res.ok) return false;
       const data = await res.json();
       setCurrentAdminLabel(data.username ? data.username : "");
+      if (data.aula) q("ir-al-aula").href = data.aula;
       return true;
     } catch (_) {
       return false;
     }
   };
 
-  // Con la sesión de la web recién iniciada no hace falta otra contraseña
+  // Una sola puerta: se ingresa en la web. Quien no es del equipo vuelve a su cuenta sin ver nada del panel
   const enterFromAccount = async () => {
     try {
       const res = await apiFetch("/auth/cuenta", { method: "POST" });
       const data = await res.json().catch(() => ({}));
-      if (data.email) {
-        q("admin-login-username").value = data.email;
-        setText("admin-login-status", data.error);
-      }
+      if (res.status === 403) location.replace("/cuenta.html");
+      if (res.status === 401) location.replace(`/ingresar.html?${data.email ? "confirmar=1&" : ""}volver=${encodeURIComponent(location.pathname + location.search)}`);
+      if (res.status === 403 || res.status === 401) return null;
       if (!res.ok) return false;
       setAuthToken(data.token || "");
       setCurrentAdminLabel(data.admin?.username || "");
+      if (data.admin?.aula) q("ir-al-aula").href = data.admin.aula;
       return true;
     } catch (_) {
       return false;
@@ -4495,6 +4497,7 @@ let currentAdminUserId = null;
 
   const bootstrapAuth = async () => {
     const ok = (await checkAuth()) || (await enterFromAccount());
+    if (ok === null) return; // va camino a otra página
     if (ok) {
       showAuthOverlay(false);
       startAdmin();
@@ -4541,7 +4544,7 @@ let currentAdminUserId = null;
         const res = await apiFetch("/auth/logout", { method: "POST" });
         const { destino } = await res.json();
         if (destino) {
-          location.assign(destino); // cierra también el Moodle y vuelve al panel
+          location.assign(destino); // cierra también el Moodle y termina en la portada
           return;
         }
       } catch (_) {}

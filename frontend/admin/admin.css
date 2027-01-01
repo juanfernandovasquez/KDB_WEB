@@ -116,7 +116,10 @@ h3, h4 { font-size: 15px; font-weight: 700; }
 .sidebar button.active .ico { color: var(--gold); }
 .sidebar button.is-hidden-page::after { content: "Oculta"; margin-left: auto; padding: 1px 7px; border: 1px solid currentColor; border-radius: 99px; font-size: 11px; font-weight: 500; opacity: 0.75; }
 .sidebar-user { margin-top: auto; padding: 14px 10px 0; }
-.sidebar-user > span { display: block; overflow: hidden; color: #c5cde8; font-size: 13px; text-overflow: ellipsis; }
+.sidebar-sitios { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 0 4px 12px; }
+.sidebar-sitios a { display: grid; place-items: center; min-height: 36px; border: 1px solid rgba(255, 255, 255, 0.28); border-radius: var(--r-md); color: #fff; font-size: 13px; font-weight: 600; text-decoration: none; }
+.sidebar-sitios a:hover { background: rgba(255, 255, 255, 0.12); }
+.sidebar-user > a { display: block; overflow: hidden; color: #c5cde8; font-size: 13px; text-overflow: ellipsis; }
 .sidebar-user button { margin: 4px 0 0 -10px; }
 .sidebar-backdrop { display: none; }
 

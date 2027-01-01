@@ -13,7 +13,7 @@ function theme_akatdemy_scss(): string {
 
 /**
  * Quien viene de la web tiene un menú corto que lo devuelve a su cuenta.
- * Solo cambia en su visita: la configuración del Moodle y el menú de los administradores quedan igual.
+ * Solo cambia en su visita: la configuración del Moodle queda igual. Quien administra conserva su menú, con el paso a la web y al panel.
  */
 function theme_akatdemy_page_init(moodle_page $page) {
     global $CFG, $SESSION;
@@ -24,12 +24,20 @@ function theme_akatdemy_page_init(moodle_page $page) {
         $CFG->additionalhtmlhead = '';
     }
     $sitio = rtrim((string) get_config('auth_akatdemy', 'sitio'), '/');
-    if (empty($SESSION->akatdemy) || $sitio === '') {
+    if ($sitio === '') {
+        return;
+    }
+    if (is_siteadmin()) {
+        $CFG->custommenuitems = trim($CFG->custommenuitems . "\nPágina web|$sitio/index.html\nPanel de administración|$sitio/admin/");
+        return;
+    }
+    if (empty($SESSION->akatdemy)) {
         return;
     }
     $perfil = '/auth/akatdemy/perfil.php';
     $page->theme->removedprimarynavitems = ['home', 'myhome', 'courses'];
-    $CFG->custommenuitems = "Mis cursos|$perfil?ver=cursos\nMás cursos|$sitio/academia.html";
-    $CFG->customusermenuitems = "Mi perfil|$perfil?ver=datos\nMis pagos|$perfil?ver=pagos\nMis facturas|$perfil?ver=comprobantes";
+    $CFG->custommenuitems = "Mis cursos|$perfil?ver=cursos\nPágina web|$sitio/index.html";
+    $CFG->customusermenuitems = "Mi perfil|$perfil?ver=datos\nMis pagos|$perfil?ver=pagos\nMis facturas|$perfil?ver=comprobantes"
+        . (empty($SESSION->akatdemy_equipo) ? '' : "\nPanel de administración|$sitio/admin/");
     $page->add_body_class('akatdemy-alumno');
 }

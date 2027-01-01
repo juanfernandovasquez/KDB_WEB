@@ -25,6 +25,7 @@
       if (!p) return;
       if (!confirmar) return location.replace(volver());
       q('form-ingresar').querySelector('h1').textContent = 'Confirma tu contraseña';
+      window.sesion.avisar(q('form-ingresar'), 'Por seguridad, escríbela otra vez para administrar.', true);
       q('form-ingresar').elements.email.value = p.email;
       q('form-ingresar').elements.clave.focus();
     });

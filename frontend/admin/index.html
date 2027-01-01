@@ -5,12 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
   <title>Panel | Akatdemy</title>
-  <link rel="stylesheet" href="./admin.css?v=20270105">
+  <link rel="stylesheet" href="./admin.css?v=20270107">
 </head>
 <body>
-  <div class="layout">
+  <div class="layout" id="panel" hidden>
     <aside class="sidebar" id="sidebar">
       <div class="sidebar-brand"><img src="../assets/akatdemy-logo-blanco.png" alt="Akatdemy" width="287" height="42"><span>Panel de administración</span></div>
+      <div class="sidebar-sitios" aria-label="Ir a"><a href="/index.html">Página web</a><a id="ir-al-aula" href="/cuenta.html">Aula virtual</a></div>
       <nav aria-label="Secciones del panel">
         <ul>
           <li><button type="button" data-page="inicio"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l5 5L20 6"/></svg><span>Pendientes</span></button></li>
@@ -55,7 +56,7 @@
           <li><button type="button" data-page="usuarios"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="5"/><path d="M11.500 11.500L21 2M16 7l3 3"/></svg><span>Usuarios</span></button></li>
         </ul>
       </nav>
-      <div class="sidebar-user"><span id="admin-user-label"></span><button type="button" id="admin-logout"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg><span>Salir</span></button></div>
+      <div class="sidebar-user"><a href="/cuenta.html" title="Mi cuenta" id="admin-user-label"></a><button type="button" id="admin-logout"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg><span>Cerrar sesión</span></button></div>
     </aside>
     <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
 
@@ -1623,7 +1624,7 @@
   <div class="auth-overlay" id="admin-auth" aria-hidden="true">
     <div class="auth-card" role="dialog" aria-modal="true" aria-labelledby="auth-title">
       <img src="../assets/akatdemy-logo.png" alt="Akatdemy" height="34">
-      <h2 id="auth-title">Ingresa al panel</h2>
+      <h2 id="auth-title">Vuelve a ingresar</h2>
       <form id="admin-login-form">
         <div class="field"><label for="admin-login-username">Correo</label><input type="text" id="admin-login-username" autocomplete="username" required></div>
         <div class="field"><label for="admin-login-password">Contraseña</label><input type="password" id="admin-login-password" autocomplete="current-password" required></div>
@@ -1638,7 +1639,7 @@
 
   <script src="../js/config.js"></script>
   <script src="../js/home.js?v=20261231"></script>
-  <script type="module" src="./admin.js?v=20270106"></script>
+  <script type="module" src="./admin.js?v=20270107"></script>
   <script src="./katweb-admin.js?v=20270105"></script>
 </body>
 </html>

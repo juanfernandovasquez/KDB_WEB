@@ -159,6 +159,92 @@
   background: #031742;
 }
 
+/* Menú de la cuenta */
+.ak-cuenta { position: relative; }
+.ak-cuenta[hidden], .ak-cuenta-menu[hidden], .side-actions [hidden], .ak-cuenta-menu [hidden] { display: none; }
+
+.ak-cuenta-boton {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 0 10px 0 6px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: #05186d;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.ak-cuenta-boton:hover, .ak-cuenta-boton[aria-expanded="true"] { background: #eef1fa; }
+.ak-cuenta-nombre { max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ak-cuenta-boton .nav-caret { width: 12px; height: 8px; }
+
+.ak-cuenta-inicial {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: #05186d;
+  color: #fff;
+  font-size: 14px;
+}
+
+.ak-cuenta-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 240px;
+  padding: 8px;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 12px 32px rgba(3, 23, 66, 0.2);
+}
+.ak-cuenta-menu a, .ak-cuenta-menu button {
+  display: block;
+  width: 100%;
+  padding: 11px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: #05186d;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.ak-cuenta-menu a:hover, .ak-cuenta-menu button:hover { background: #f5f7fa; }
+.ak-cuenta-menu [data-equipo] { margin: 6px 0; padding: 6px 0; border-block: 1px solid #e1e6f0; }
+.ak-cuenta-menu [data-equipo] p, .side-equipo p { margin: 0; padding: 6px 12px 2px; color: #946725; font-size: 13px; font-weight: 700; }
+
+.side-equipo { display: grid; }
+.side-equipo p { padding: 8px 0 0; color: #dcae63; }
+.side-equipo a {
+  display: flex;
+  align-items: center;
+  color: #fff;
+  font-weight: 600;
+  text-decoration: none;
+}
+.side-salir {
+  min-height: 46px;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  border-radius: 9px;
+  background: none;
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ak-cuenta-boton:focus-visible,
+.ak-cuenta-menu button:focus-visible,
+.side-salir:focus-visible,
 .header-container a:focus-visible,
 .hamburger:focus-visible,
 .side-panel a:focus-visible,

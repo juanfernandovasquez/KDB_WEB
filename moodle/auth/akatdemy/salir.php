@@ -8,5 +8,4 @@ require_once($CFG->dirroot . '/auth/akatdemy/auth.php');
 if (isloggedin()) {
     require_logout();
 }
-$vuelta = optional_param('a', '', PARAM_ALPHA) === 'panel' ? '/admin/' : '/index.html';
-redirect(auth_plugin_akatdemy::lista() ? rtrim(get_config('auth_akatdemy', 'sitio'), '/') . $vuelta : $CFG->wwwroot);
+redirect(auth_plugin_akatdemy::lista() ? rtrim(get_config('auth_akatdemy', 'sitio'), '/') . '/index.html' : $CFG->wwwroot);

@@ -22,8 +22,18 @@
     <div class="header-actions">
       <a class="ak-btn-login" href="ingresar.html" data-sin-sesion>Iniciar sesión</a>
       <a class="ak-btn-register" href="registro.html" data-sin-sesion>Regístrate</a>
-      <a class="ak-btn-login" href="/admin/" data-equipo hidden>Panel</a>
-      <a class="ak-btn-register" href="cuenta.html" data-con-sesion hidden>Mi cuenta</a>
+      <div class="ak-cuenta" data-con-sesion hidden>
+        <button type="button" class="ak-cuenta-boton" id="cuenta-boton" aria-expanded="false" aria-controls="cuenta-menu">
+          <span class="ak-cuenta-inicial" data-inicial aria-hidden="true"></span>
+          <span class="ak-cuenta-nombre" data-nombre>Mi cuenta</span>
+          <svg class="nav-caret" viewBox="0 0 16 10" aria-hidden="true"><path d="M2 2l6 6 6-6" /></svg>
+        </button>
+        <div class="ak-cuenta-menu" id="cuenta-menu" hidden>
+          <a href="cuenta.html">Mi cuenta</a>
+          <div data-equipo hidden></div>
+          <button type="button" data-salir>Cerrar sesión</button>
+        </div>
+      </div>
     </div>
 
     <button class="hamburger" id="menu-btn" aria-label="Abrir menú" aria-expanded="false" aria-controls="side-panel">
@@ -46,8 +56,9 @@
   <div class="side-actions">
     <a class="ak-btn-login" href="ingresar.html" data-sin-sesion>Iniciar sesión</a>
     <a class="ak-btn-register" href="registro.html" data-sin-sesion>Regístrate</a>
-    <a class="ak-btn-login" href="/admin/" data-equipo hidden>Panel</a>
     <a class="ak-btn-register" href="cuenta.html" data-con-sesion hidden>Mi cuenta</a>
+    <div class="side-equipo" data-equipo hidden></div>
+    <button type="button" class="side-salir" data-con-sesion data-salir hidden>Cerrar sesión</button>
   </div>
 </div>
 

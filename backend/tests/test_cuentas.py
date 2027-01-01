@@ -150,7 +150,7 @@ def test_paso_al_moodle(web, alumna):
     ajeno = aplicacion.app.test_client()
     assert ajeno.post("/api/moodle/canje", json={"code": codigo}).status_code == 401
     cabecera = {"X-Akatdemy-Secret": "s" * 40}
-    assert ajeno.post("/api/moodle/canje", json={"code": codigo}, headers=cabecera).json == {"moodle_user_id": 42, "admin": False}
+    assert ajeno.post("/api/moodle/canje", json={"code": codigo}, headers=cabecera).json == {"moodle_user_id": 42, "admin": False, "equipo": False}
     assert ajeno.post("/api/moodle/canje", json={"code": codigo}, headers=cabecera).status_code == 404
 
 
@@ -283,7 +283,7 @@ def test_salir_de_un_lado_cierra_todos(web):
     entrar()
     assert web.post("/api/cuenta/salir", json={}).json["destino"].endswith("/salir.php") and abierta() == (False, False)
     entrar()
-    assert web.post("/auth/logout").json["destino"].endswith("/salir.php?a=panel") and abierta() == (False, False)
+    assert web.post("/auth/logout").json["destino"].endswith("/salir.php") and abierta() == (False, False)
 
 
 def test_quien_tenia_dos_contrasenas_no_queda_fuera(web, alumna):
@@ -297,7 +297,8 @@ def test_quien_tenia_dos_contrasenas_no_queda_fuera(web, alumna):
 def test_el_panel_es_solo_para_el_equipo(web, alumna, panel, enviados, monkeypatch):
     monkeypatch.setattr(moodle_service, "find_moodle_user", lambda e: None)
     assert _panel(web, "ana@x.pe", "clave-segura-1").status_code == 403
-    assert web.post("/auth/cuenta").status_code == 401
+    assert web.post("/auth/cuenta").status_code == 403
+    assert "aula" not in web.get("/api/cuenta").json["persona"]
     assert panel.post("/auth/admins", json={"email": "nueva@x.pe"}).json["campo"] == "nombres"
     assert panel.post("/auth/admins", json={"email": "nueva@x.pe", "nombres": "Nue", "apellidos": "Va"}).json["enviado"]
     assert "crear-clave" in enviados[-1].as_string()
@@ -336,6 +337,6 @@ def test_administrar_el_moodle_desde_la_cuenta(web, alumna, monkeypatch):
     web.post("/api/cuenta/ingresar", json={"email": "ana@x.pe", "clave": "clave-segura-1"})
     codigo = re.search(r"code=([^&]+)", ir()).group(1)
     r = web.post("/api/moodle/canje", json={"code": codigo}, headers={"X-Akatdemy-Secret": "s" * 40})
-    assert r.json == {"moodle_user_id": 2, "admin": True}
+    assert r.json == {"moodle_user_id": 2, "admin": True, "equipo": True}
     sql("UPDATE persona_sesiones SET created_at='2026-01-01T00:00:00'")
     assert "confirmar=1" in ir()

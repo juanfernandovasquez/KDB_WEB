@@ -98,8 +98,14 @@ def invitar_si_falta(persona_id):
 
 def _perfil(p):
     campos = ("email", "nombres", "apellidos", "tipo_doc", "num_doc", "celular", "profesion", "ciudad", "foto_url", "moodle_user_id")
+    es_equipo = bool(equipo.de_persona(p["id"]))
     return {**{c: p[c] for c in campos}, "acepta_comunicaciones": bool(p["acepta_comunicaciones"]), "nombre_por_revisar": bool(p["nombre_por_revisar"]),
-            "equipo": bool(equipo.de_persona(p["id"]))}
+            "equipo": es_equipo, **({"aula": aula()} if es_equipo else {})}
+
+
+def aula():
+    """Por dónde el equipo entra al Moodle sin otra contraseña."""
+    return f"{moodle_service.MOODLE_BASE_URL}/auth/akatdemy/entrar.php" if ingreso_unico() else moodle_service.MOODLE_BASE_URL
 
 
 # ── Cuenta del alumno ────────────────────────────────────────────────────────
@@ -426,7 +432,7 @@ def canje_moodle():
     persona = cdb.canjear_codigo_moodle(_datos().get("code"))
     if not persona or not persona["moodle_user_id"]:
         return jsonify(error="Código vencido"), 404
-    return jsonify(moodle_user_id=persona["moodle_user_id"], admin=persona["como_admin"])
+    return jsonify(moodle_user_id=persona["moodle_user_id"], admin=persona["como_admin"], equipo=bool(equipo.de_persona(persona["id"])))
 
 
 def _es_el_moodle():

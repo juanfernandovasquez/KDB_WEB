@@ -341,6 +341,7 @@ def _admin_payload(admin):
         "username": admin.get("username"),
         "role": admin.get("role"),
         "active": admin.get("active"),
+        "aula": cuentas.aula(),
     }
 
 
@@ -405,9 +406,11 @@ def auth_desde_la_cuenta():
     """Quien acaba de ingresar en la web entra al panel sin escribir otra vez su contraseña."""
     ensure_db()
     persona = cuentas.persona_actual()
-    admin = equipo.de_persona(persona["id"]) if persona else None
+    if not persona:
+        return jsonify(error="Ingresa a tu cuenta."), 401
+    admin = equipo.de_persona(persona["id"])
     if not admin:
-        return jsonify(error="No autorizado"), 401
+        return jsonify(error="Tu cuenta no tiene acceso al panel."), 403
     if not equipo.sesion_reciente(persona, app.config["ADMIN_SESSION_HOURS"]):
         return jsonify(error="Confirma tu contraseña para entrar al panel.", email=persona["email"]), 401
     return _abrir_panel(admin)
@@ -440,8 +443,7 @@ def auth_logout():
     # Sin exigir sesión del panel: aunque haya vencido, salir también cierra la web y el Moodle
     ensure_db()
     revoke_admin_session(_get_auth_token())
-    salida = cuentas.salida_del_moodle()
-    return cuentas.cerrar_todo(jsonify(message="Sesion cerrada", destino=salida and f"{salida}?a=panel"))
+    return cuentas.cerrar_todo(jsonify(message="Sesion cerrada", destino=cuentas.salida_del_moodle() or "/index.html"))
 
 
 @app.route("/auth/admins", methods=["GET", "POST"])

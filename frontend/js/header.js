@@ -41,7 +41,23 @@ async function applySession(session) {
 }
 
 function showSession(persona) {
-  document.querySelectorAll('[data-equipo]').forEach((el) => { el.hidden = !persona?.equipo; });
+  // El panel y el aula solo se escriben en la página de quien es del equipo
+  document.querySelectorAll('[data-equipo]').forEach((el) => {
+    el.hidden = !persona?.equipo;
+    el.replaceChildren();
+    if (!persona?.equipo) return;
+    const titulo = document.createElement('p');
+    titulo.textContent = 'Equipo';
+    el.append(titulo, ...[['Panel de administración', '/admin/'], ['Aula virtual', persona.aula]].filter(([, href]) => href).map(([texto, href]) => {
+      const a = document.createElement('a');
+      a.textContent = texto;
+      a.href = href;
+      return a;
+    }));
+  });
+  const nombre = (persona?.nombres || '').trim().split(/\s+/)[0];
+  document.querySelectorAll('[data-nombre]').forEach((el) => { el.textContent = nombre || 'Mi cuenta'; });
+  document.querySelectorAll('[data-inicial]').forEach((el) => { el.textContent = (nombre || persona?.email || '').charAt(0).toUpperCase(); });
   document.querySelectorAll('[data-sin-sesion]').forEach((el) => { el.hidden = !!persona; });
   document.querySelectorAll('[data-con-sesion]').forEach((el) => { el.hidden = !persona; });
 }
@@ -57,7 +73,37 @@ async function recheckSession() {
   } catch (_) { /* sin conexión se deja como está */ }
 }
 
+function initAccountMenu() {
+  const boton = document.getElementById('cuenta-boton');
+  const menu = document.getElementById('cuenta-menu');
+  const abrir = (si) => {
+    menu.hidden = !si;
+    boton.setAttribute('aria-expanded', String(si));
+  };
+  boton?.addEventListener('click', () => abrir(menu.hidden));
+  document.addEventListener('click', (ev) => { if (menu && !ev.target.closest('.ak-cuenta')) abrir(false); });
+  document.addEventListener('keydown', (ev) => {
+    if (ev.key !== 'Escape' || !menu || menu.hidden) return;
+    abrir(false);
+    boton.focus();
+  });
+  document.querySelectorAll('[data-salir]').forEach((el) => el.addEventListener('click', async () => {
+    el.disabled = true;
+    try {
+      const res = await fetch(`${window.API_BASE || ''}/api/cuenta/salir`, {
+        method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: '{}',
+      });
+      if (!res.ok) throw new Error();
+      location.assign((await res.json()).destino);
+    } catch (_) {
+      el.disabled = false;
+      el.textContent = 'No se pudo cerrar. Intenta otra vez';
+    }
+  }));
+}
+
 function initHeaderEvents() {
+  initAccountMenu();
   const menuBtn = document.getElementById('menu-btn');
   const sidePanel = document.getElementById('side-panel');
   const closeBtn = document.getElementById('close-btn');

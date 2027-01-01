@@ -256,6 +256,8 @@ Las migraciones son inline en `db.py:init_db()`. Se ejecutan al iniciar la app c
 - El mismo correo y contraseña sirven en la web, el Moodle y el panel. `admin_users` es solo el permiso (rol, activo) de una persona, por `persona_id`. El alta pide correo y nombre, nunca contraseña.
 - `equipo.ingresar()` es la única comprobación de contraseña. La que alguien tenía antes en el panel le sirve hasta que usa la de su cuenta. `equipo.reconocer()` halla a la persona aunque solo exista en el Moodle o en el panel.
 - Al panel se pasa desde la web si la contraseña se escribió hace menos de 8 horas (`/auth/cuenta`). Salir en la web, el panel o el Moodle cierra los tres en ese navegador (`cuentas.cerrar_todo`, `auth/akatdemy/salir.php` y, desde el Moodle, `/api/moodle/salida` con firma). Administrar el Moodle desde la web exige ser `super`.
+- **Una sola puerta y una sola portada:** se ingresa en `/ingresar.html`. `/admin/` sin sesión lleva allí, y a quien no es del equipo lo devuelve a su cuenta. La portada del Moodle lleva a la web a quien no ingresó. Salir termina siempre en la portada de la web.
+- **Los pasos entre sitios** están en el menú de la cuenta (`header.js`), arriba en el panel (`.sidebar-sitios`) y en el menú del Moodle (`theme/akatdemy/lib.php`). Nada que ve un alumno menciona el panel.
 - Solo un `super` cambia el correo o bloquea a alguien del equipo. Siempre queda un `super` activo.
 
 ---
