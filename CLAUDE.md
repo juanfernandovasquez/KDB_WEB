@@ -282,6 +282,7 @@ Las migraciones son inline en `db.py:init_db()`. Se ejecutan al iniciar la app c
 - **Un solo usuario.** `ecosistema.llevar_persona()` es la única vía: crea el usuario del Moodle al confirmar el correo (método `akatdemy`) y le lleva nombre, correo y bloqueo. Si falla queda `personas.moodle_pendiente=1` y se reintenta. La contraseña solo vive en la web; el Moodle y su aplicación la consultan en `/api/moodle/clave`. Los administradores del Moodle no se tocan.
 - **Mi perfil (`cuenta.html`) es una sola página** y también se muestra dentro del Moodle (`auth/akatdemy/perfil.php`, marco con `?en=moodle`). `/my/`, `/my/courses.php` y el perfil del Moodle llevan ahí. Por eso Nginx permite el marco solo en `/cuenta.html` y solo a `cursos.katarzyna.pe`.
 - **Sus secciones se arman en el panel** (Perfil del alumno, `backend/perfil.py`, `frontend/admin/perfil.js`): cinco fijas con datos (se renombran, ordenan u ocultan) y las propias, para todos o solo para quienes llevan un curso. Los documentos por alumno se guardan en `backend/data/documentos/`, fuera de la carpeta pública.
+- **Vista del alumno en el Moodle:** el tema le oculta temas vacíos, la barra de una sola pestaña, el pie técnico y el idioma (`.akatdemy-alumno` en `despues.scss` y `lib.php`). Quien administra lo ve todo.
 - Instalar o revertir en el Moodle: `auth/akatdemy/cli/configurar.php`.
 - Panel: `frontend/admin/inicio.js` (Pendientes) es la sección de entrada.
 
@@ -290,7 +291,10 @@ Las migraciones son inline en `db.py:init_db()`. Se ejecutan al iniciar la app c
 ## Finanzas (`cobranza_db.py`, `comprobantes.py`, `ubl.py`, `gastos.py`, `archivos.py`, `bancos.py`, `contabilidad.py`, `cobranza_rutas.py`)
 
 - Montos en **céntimos enteros** (`orders.amount` sigue en soles). Todo precio es final, con IGV; `comprobantes.desglosar()` es el único lugar donde se calcula.
-- `orders.status` sale de los pagos confirmados. No escribirlo a mano: usar `registrar_pago`, `resolver_pago` o `marcar_pagado`.
+- `orders.status` sale de los pagos confirmados. No escribirlo a mano: usar `registrar_pago`, `resolver_pago` (confirma, rechaza o corrige) o `marcar_pagado`.
+- **Ventas y cobros** (`ventas.js`) es la única pantalla de pedidos: lista con el siguiente paso de cada uno y una ficha donde se edita todo. `cob.editar_venta` cambia curso, monto, cliente y notas; con comprobante vigente solo vencimiento y notas. Se da acceso **solo cuando un cambio deja el pedido pagado**, para no devolverlo a quien se le retiró.
+- Un pago registrado en el panel se puede borrar; el que envió el alumno solo se rechaza. Unido al banco, no cambia de monto.
+- Comprobantes: «Por emitir» (una o varias ventas) y borradores editables (`crear_borrador(..., editar=id)`). Lo emitido no se edita.
 - **Emisión simulada por defecto.** Solo es real con `SUNAT_MODO=real` y `APISPERU_TOKEN`. Lo simulado lleva numeración aparte, no se envía por correo ni lo ve el alumno. **No emitir en real sin autorización expresa del usuario.**
 - El número se toma antes de enviar. Sin respuesta clara queda `por_verificar`: se consulta a SUNAT, nunca se reenvía a ciegas. Lo emitido se corrige con nota de crédito.
 - El banco propone cruces solo por N.º de operación y monto exactos, sin ambigüedad. Los confirma una persona.
@@ -299,7 +303,7 @@ Las migraciones son inline en `db.py:init_db()`. Se ejecutan al iniciar la app c
 - **Bancos:** cada cuenta se ve por mes; `bancos.meses` dice si cuadra con el estado de cuenta. Las cuentas salen de Medios de pago (`cuentas_publicadas`). Las reglas solo identifican cargos.
 - **Contabilidad:** `seguimiento(mes)` da las cifras y lo que falta; `paquete(mes)` arma el ZIP para el contador. Lo simulado nunca cuenta. Un pago sin fecha no entra a ningún mes.
 - `transaccion()` no se anida: `archivos.guardar` y `correo.enviar` abren la suya.
-- Panel: `piezas.js` (piezas comunes), `cobranza.js`, `gastos.js`, `bancos.js`, `contabilidad.js`.
+- Panel: `piezas.js` (piezas comunes), `ventas.js`, `cobranza.js` (comprobantes), `gastos.js`, `bancos.js`, `contabilidad.js`.
 
 ---
 
