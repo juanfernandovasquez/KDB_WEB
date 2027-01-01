@@ -19,6 +19,10 @@ function theme_akatdemy_page_init(moodle_page $page) {
     global $CFG, $SESSION;
 
     $page->requires->css(new moodle_url('https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap'));
+    // Los estilos del diseño anterior siguen guardados en «HTML adicional», pero con este tema no se cargan.
+    if (strpos((string) ($CFG->additionalhtmlhead ?? ''), 'id="kdb-custom"') !== false) {
+        $CFG->additionalhtmlhead = '';
+    }
     $sitio = rtrim((string) get_config('auth_akatdemy', 'sitio'), '/');
     if (empty($SESSION->akatdemy) || $sitio === '') {
         return;
@@ -26,6 +30,6 @@ function theme_akatdemy_page_init(moodle_page $page) {
     $perfil = '/auth/akatdemy/perfil.php';
     $page->theme->removedprimarynavitems = ['home', 'myhome', 'courses'];
     $CFG->custommenuitems = "Mis cursos|$perfil?ver=cursos\nMás cursos|$sitio/academia.html";
-    $CFG->customusermenuitems = "Mi perfil|$perfil?ver=datos\nMis pagos|$perfil?ver=pagos\nMis facturas|$perfil?ver=comprobantes\ngrades,grades|/grade/report/overview/index.php";
+    $CFG->customusermenuitems = "Mi perfil|$perfil?ver=datos\nMis pagos|$perfil?ver=pagos\nMis facturas|$perfil?ver=comprobantes";
     $page->add_body_class('akatdemy-alumno');
 }

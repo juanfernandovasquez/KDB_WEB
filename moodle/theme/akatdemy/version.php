@@ -3,7 +3,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'theme_akatdemy';
-$plugin->version = 2027010100;
+$plugin->version = 2027010101;
 $plugin->requires = 2023100900;
 $plugin->maturity = MATURITY_STABLE;
 $plugin->release = '1.0';

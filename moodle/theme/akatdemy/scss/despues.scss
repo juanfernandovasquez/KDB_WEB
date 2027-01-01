@@ -84,3 +84,7 @@
     &.limitedwidth #page.drawers .main-inner, .main-inner { max-width: 1160px; padding: 0; background: transparent; }
     #region-main { padding: 0; background: transparent; }
 }
+
+/* Calificaciones y competencias no se muestran a los alumnos */
+.akatdemy-alumno .secondary-navigation [data-key='grades'],
+.secondary-navigation [data-key='competencies'] { display: none; }
