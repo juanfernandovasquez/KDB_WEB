@@ -6,7 +6,8 @@
     background: #fff !important;
 
     .navbar-brand {
-        display: block;
+        display: block !important;
+        align-self: center;
         flex: none;
         width: 150px;
         height: 44px;
@@ -45,7 +46,8 @@
 .progress-bar { background: #b07d2f; }
 
 /* Contenido */
-#region-main { border: 0; }
+#region-main { border: 0; background: #fff; }
+#page.drawers .main-inner { border-radius: 9px; }
 .pagelayout-mycourses, .pagelayout-mydashboard {
     #page { background: #f5f7fa; }
 }
