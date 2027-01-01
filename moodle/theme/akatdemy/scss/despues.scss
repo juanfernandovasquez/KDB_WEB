@@ -102,3 +102,6 @@
 }
 #page-header h1 { overflow-wrap: anywhere; }
 .breadcrumb { margin-bottom: 10px; font-size: 14px; }
+
+/* En las páginas anchas (foros) la cabecera se alinea con el contenido */
+body:not(.limitedwidth) .header-maxwidth { max-width: none; }

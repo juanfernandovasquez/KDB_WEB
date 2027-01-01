@@ -1307,3 +1307,6 @@ details.more > summary p { margin-top: 3px; color: var(--muted); font-size: 13px
 .bill-acts { margin-top: 18px; }
 #bill-todo-body input[type="checkbox"] { width: 18px; height: 18px; margin: 0; }
 [data-cobro][hidden] { display: none; }
+.ui-dialog p .link-btn { margin-left: 8px; }
+.ui-dialog p + .form-grid, .ui-dialog p + .table-responsive { margin-top: 14px; }
+.wide-dialog .form-grid + .row { margin-top: 16px; }

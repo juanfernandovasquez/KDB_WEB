@@ -131,7 +131,7 @@ export function createSalesSection({ apiFetch, escHtml, docs, openStudent }) {
     const ok = v.pagos.filter((x) => x.estado === "confirmado");
     const pasos = [["Pago", !v.saldo], ["Acceso al curso", !!v.matriculado], ["Comprobante", !!v.comprobante_anterior || (v.comprobante?.estado === "emitido" && v.comprobante.modo === "real")],
       ["Banco", !v.saldo && ok.length > 0 && ok.every((x) => x.movimiento_id || x.medio === "efectivo")]];
-    return `<ol class="bill-path">${pasos.map(([t, hecho]) => `<li class="${hecho ? "done" : ""}">${t}<span class="small">${hecho ? "Listo" : "Pendiente"}</span></li>`).join("")}</ol>`;
+    return `<ol class="bill-path">${pasos.slice(0, v.total ? 4 : 2).map(([t, hecho]) => `<li class="${hecho ? "done" : ""}">${t}<span class="small">${hecho ? "Listo" : "Pendiente"}</span></li>`).join("")}</ol>`;
   }
 
   const boton = (accion, texto, clase = "ghost", id = "") => `<button type="button" class="${clase} small-btn" data-act="${accion}"${id ? ` data-id="${id}"` : ""}>${texto}</button>`;
