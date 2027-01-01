@@ -1690,7 +1690,7 @@ def api_payment_config():
     config = get_payment_config()
     medios, faltan = medios_de_pago(config)
     if get_admin_by_token(_get_auth_token()):
-        return jsonify(**config, publicados=[m["clave"] for m in medios], faltan=faltan)
+        return jsonify(**config, medios=medios, publicados=[m["clave"] for m in medios], faltan=faltan)
     return jsonify(medios=medios, bank_accounts=next((m["cuentas"] for m in medios if m["clave"] == "transferencia"), []))
 
 

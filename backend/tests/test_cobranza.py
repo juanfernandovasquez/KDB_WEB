@@ -305,7 +305,9 @@ def test_la_pagina_de_pago_sigue_al_panel(web, panel):
         assert claves() == ["transferencia", "yape"]
         publico = web.get("/api/payment-config")
         assert "999999999" not in publico.text and "plin" not in publico.text
-        assert set(panel.get("/api/payment-config").json["faltan"]) == {"plin", "tarjeta"}
+        del_panel = panel.get("/api/payment-config").json
+        assert set(del_panel["faltan"]) == {"plin", "tarjeta"}
+        assert del_panel["medios"] == publico.json["medios"]  # quien tiene el panel abierto también ve la página de pago
         compra = {**COMPRA, "celular": "999 111 222"}
         assert web.post("/api/checkout", json={**compra, "payment_method": "plin"}).status_code == 400
         oid = web.post("/api/checkout", json={**compra, "payment_method": "yape", "operation_number": "778"}).json["order_id"]
